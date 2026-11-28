@@ -20,3 +20,4 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet restore "./HamiChap MES_ERP.csproj"
       - run: dotnet build "./HamiChap MES_ERP.csproj" --configuration Release --no-restore
+      - run: dotnet run --project tests/ContractProcessing.Checks/ContractProcessing.Checks.csproj --configuration Release

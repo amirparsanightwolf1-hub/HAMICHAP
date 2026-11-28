@@ -29,6 +29,9 @@
 
     <!-- Runtime customer files must not be part of application publish artifacts. -->
     <ItemGroup>
+        <Compile Remove="tests/**" />
+        <Content Remove="tests/**" />
+        <None Remove="tests/**" />
         <Content Remove="wwwroot/uploads/**" />
         <None Remove="wwwroot/uploads/**" />
     </ItemGroup>

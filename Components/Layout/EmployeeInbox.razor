@@ -4,7 +4,6 @@
 @using static HamiChap_MES_ERP.Services.EmployeeInboxService
 @using static HamiChap_MES_ERP.Services.EmployeeInboxEvents
 @inject EmployeeInboxService Inbox
-@inject WarehouseRequestService Warehouse
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Navigation
 @inject LocalizationService L
@@ -102,15 +101,11 @@
                             <div class="hc-inbox-material">
                                 @foreach (var line in material.Lines)
                                 {
-                                    <div class="d-flex justify-content-between gap-2 small"><span>@line.Item · @line.Required.ToString("0.###") @line.Unit</span><span class="@(line.Available >= line.Required ? "text-success" : "text-danger")">@line.Available.ToString("0.###") @T("available", "موجود")</span></div>
+                                    <div class="d-flex justify-content-between gap-2 small"><span>@line.Item · @line.Required.ToString("0.###") @line.Unit</span><span>@T("Company", "شرکت"): @line.CompanyAvailable.ToString("0.###") · @T("Customer", "مشتری"): @line.CustomerAvailable.ToString("0.###")</span></div>
                                 }
-                                @if (canIssue && material.CanIssue)
+                                @if (canIssue)
                                 {
-                                    <button type="button" class="btn btn-success btn-sm w-100 mt-1" disabled="@busy" @onclick="() => IssueAsync(entry)"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> @T("Issue now", "تحویل مواد")</button>
-                                }
-                                else if (!material.CanIssue)
-                                {
-                                    <span class="small text-warning-emphasis">@T("Waiting for stock", "در انتظار موجودی")</span>
+                                    <a href="/inventory/material-requests" class="btn btn-outline-primary btn-sm w-100 mt-1">@T("Allocate stock in warehouse queue", "تخصیص موجودی در صف انبار")</a>
                                 }
                             </div>
                         }
@@ -206,16 +201,6 @@
         await Inbox.SetReadAsync(await UserAsync(), entry.Id, true);
         open = false;
         Navigation.NavigateTo(entry.Url);
-        await LoadAsync();
-    });
-    private Task IssueAsync(Entry entry) => RunAsync(async () =>
-    {
-        if (!canIssue || entry.Material?.CanIssue != true) return;
-        var user = await UserAsync();
-        await Warehouse.IssueAsync(entry.Material.Id, user);
-        feedback = T("Materials issued. Stock updated.", "مواد تحویل شد و موجودی به‌روزرسانی شد.");
-        failed = false;
-        await Inbox.SetReadAsync(user, entry.Id, true);
         await LoadAsync();
     });
     private Task ToggleComposeAsync() => RunAsync(async () =>
