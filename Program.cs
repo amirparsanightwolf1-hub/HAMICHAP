@@ -89,14 +89,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(
 builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
     options.UseSqlServer(connectionString));
 
-builder.Services.AddIdentityCore<ApplicationUser>(options =>
-{
-    options.SignIn.RequireConfirmedAccount = true;
-    options.Lockout.AllowedForNewUsers = true;
-    options.Lockout.MaxFailedAccessAttempts = 5;
-    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-    options.Stores.SchemaVersion = IdentitySchemaVersions.Version3;
-})
+builder.Services.AddIdentityCore<ApplicationUser>(IdentityConfiguration.Configure)
 .AddRoles<IdentityRole>()
 .AddEntityFrameworkStores<ApplicationDbContext>()
 .AddSignInManager<ActiveEmployeeSignInManager>()

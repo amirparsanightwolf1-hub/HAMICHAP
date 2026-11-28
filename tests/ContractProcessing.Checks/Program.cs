@@ -2,9 +2,12 @@ using HamiChap_MES_ERP.Data;
 using HamiChap_MES_ERP.Models.Production;
 using HamiChap_MES_ERP.Models.Sales;
 using HamiChap_MES_ERP.Services;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using static HamiChap_MES_ERP.Services.WarehouseRequestService;
 
 int checks = 0;
@@ -54,8 +57,15 @@ var revision = new JobCostRevision { Quantity = 4.8m, Currency = "IRR", Amount =
 Check((row with { Latest = revision }).Current("IRR"), "Current consumption cost accepted");
 Check(!(row with { Latest = revision, FixedQuantity = 5m }).Current("IRR"), "Stale consumption quantity rejected");
 Check(!(row with { Latest = revision }).Current("USD"), "Currency mismatch rejected");
-using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
-    .UseSqlServer("Server=localhost;Database=ContractProcessingChecks;Integrated Security=true;TrustServerCertificate=true").Options);
+var checkServices = new ServiceCollection();
+checkServices.AddLogging();
+checkServices.AddDbContext<ApplicationDbContext>(options =>
+    options.UseSqlServer("Server=localhost;Database=ContractProcessingChecks;Integrated Security=true;TrustServerCertificate=true"));
+checkServices.AddIdentityCore<ApplicationUser>(IdentityConfiguration.Configure)
+    .AddRoles<IdentityRole>()
+    .AddEntityFrameworkStores<ApplicationDbContext>();
+using var checkProvider = checkServices.BuildServiceProvider();
+using var db = checkProvider.GetRequiredService<ApplicationDbContext>();
 var migrations = db.Database.GetMigrations().ToArray();
 Check(migrations.Contains("20261128193000_AddCustomerMaterialRequestSource"), "Material source migration discovered");
 Check(migrations.Contains("20261128200000_AddBillableServices"), "Service catalog migration discovered");
@@ -63,6 +73,14 @@ Check(migrations.Contains("20261128210000_AddJobCostRevisions"), "Costing migrat
 var script = db.GetService<IMigrator>().GenerateScript("20261125100000_AddSellerCompanies", migrations.Last(), MigrationsSqlGenerationOptions.Idempotent);
 Check(script.Contains("UseCustomerStock") && script.Contains("BillableServices") && script.Contains("JobCostRevisions"), "Upgrade SQL generated");
 Console.WriteLine($"{checks} contract-processing checks passed. No SQL Server database was modified.");
+
+// Use the same Identity options and DI construction as Program.cs when comparing
+// the migration snapshot with the current model.
+var snapshot = db.GetService<IMigrationsAssembly>().ModelSnapshot!.Model;
+var initializedSnapshot = db.GetService<IModelRuntimeInitializer>().Initialize(snapshot, designTime: true);
+var designModel = db.GetService<Microsoft.EntityFrameworkCore.Metadata.IDesignTimeModel>().Model;
+var differences = db.GetService<IMigrationsModelDiffer>().GetDifferences(initializedSnapshot.GetRelationalModel(), designModel.GetRelationalModel());
+Check(differences.Count == 0, "Migration snapshot matches the application Identity model");
 
 var sql = Environment.GetEnvironmentVariable("CONTRACT_TEST_SQL");
 if (!string.IsNullOrWhiteSpace(sql)) await SqlAcceptance.RunAsync(sql);

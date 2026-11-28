@@ -12,14 +12,28 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 internal static class SqlAcceptance
 {
-    private sealed class Factory(DbContextOptions<ApplicationDbContext> options) : IDbContextFactory<ApplicationDbContext>
+    private sealed class Factory(IServiceProvider services) : IDbContextFactory<ApplicationDbContext>
     {
-        public ApplicationDbContext CreateDbContext() => new(options);
+        public ApplicationDbContext CreateDbContext()
+            => services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>().CreateDbContext();
         public Task<ApplicationDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default)
             => Task.FromResult(CreateDbContext());
+    }
+
+    private static ServiceProvider CreateApplicationServices(string connection)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContextFactory<ApplicationDbContext>(options => options.UseSqlServer(connection));
+        services.AddIdentityCore<ApplicationUser>(IdentityConfiguration.Configure)
+            .AddRoles<IdentityRole>()
+            .AddEntityFrameworkStores<ApplicationDbContext>();
+        return services.BuildServiceProvider();
     }
     private static void Check(bool condition, string label)
     {
@@ -46,8 +60,8 @@ internal static class SqlAcceptance
             try { await using var ready = new SqlConnection(server.ConnectionString); await ready.OpenAsync(); break; }
             catch (SqlException) when (attempt < 29) { await Task.Delay(2000); }
         }
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connection).Options;
-        var factory = new Factory(options);
+        using var applicationServices = CreateApplicationServices(connection);
+        var factory = new Factory(applicationServices);
         await using var db = factory.CreateDbContext();
         if (await db.Database.CanConnectAsync())
             throw new InvalidOperationException("Disposable SQL test database already exists; use a fresh server.");
@@ -198,8 +212,8 @@ internal static class SqlAcceptance
         {
             InitialCatalog = "ContractProcessingUpgradeChecks"
         }.ConnectionString;
-        var upgradeOptions = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(upgradeConnection).Options;
-        await using (var upgrade = new ApplicationDbContext(upgradeOptions))
+        using (var upgradeServices = CreateApplicationServices(upgradeConnection))
+        await using (var upgrade = upgradeServices.GetRequiredService<IDbContextFactory<ApplicationDbContext>>().CreateDbContext())
         {
             if (await upgrade.Database.CanConnectAsync())
                 throw new InvalidOperationException("Disposable SQL upgrade test database already exists; use a fresh server.");

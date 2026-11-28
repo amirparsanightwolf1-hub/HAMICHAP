@@ -1,6 +1,6 @@
 # Contract processing release gate
 
-The pull-request build compiles the web application, runs `dotnet ef migrations has-pending-model-changes`, and runs the ContractProcessing.Checks console project. Checks cover allocation choices, grouped demand, service snapshots, invoice rounding, machine event durations, missing and stale cost records, and migration SQL generation. The previous hand-written relational-model comparison initialized the Identity snapshot twice and reported false passkey and column-length differences; the EF CLI check is the authoritative pending-model check. No Identity schema migration is required. The console checks do not execute SQL or test Blazor browser interaction.
+The pull-request build compiles the web application, runs `dotnet ef migrations has-pending-model-changes`, and runs the ContractProcessing.Checks console project. Checks cover allocation choices, grouped demand, service snapshots, invoice rounding, machine event durations, missing and stale cost records, migration SQL generation, and relational snapshot comparison. The previous test built `ApplicationDbContext` without the application's Identity DI configuration and reported false passkey and column-length differences. Identity configuration is now shared by the app and regression harness; no schema migration is needed. The console checks do not execute SQL or test Blazor browser interaction.
 
 Warehouse notifications and employee inbox now route users to the order allocation queue rather than issuing stock without the manager's explicit owner choice.
 

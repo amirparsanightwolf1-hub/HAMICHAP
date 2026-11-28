@@ -43,6 +43,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - run: dotnet restore "./HamiChap MES_ERP.csproj"
       - run: dotnet tool install --tool-path ./.tools dotnet-ef --version 10.0.10
       - run: ./.tools/dotnet-ef migrations has-pending-model-changes --project "./HamiChap MES_ERP.csproj" --configuration Release
       - run: dotnet run --project tests/ContractProcessing.Checks/ContractProcessing.Checks.csproj --configuration Release
