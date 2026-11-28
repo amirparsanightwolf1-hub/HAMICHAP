@@ -12,11 +12,16 @@ public sealed class WarehouseRequestService(IDbContextFactory<ApplicationDbConte
 {
     public const string Requested = "Requested";
     public const string Issued = "Issued";
-    public sealed record MaterialLine(string Item, string Unit, decimal Required, decimal Available, string Notes, bool CustomerOwned);
-    public sealed record RequestRow(long Id, string JobTitle, string JobReference, string Operation, string RequestedBy,
+    public sealed record MaterialLine(long Id, int ItemId, int UnitId, string Item, string Unit, decimal Required, decimal CompanyAvailable, decimal CustomerAvailable, string Notes, bool? CustomerOwned);
+    public sealed record RequestRow(long Id, long ProductionOrderId, string OrderNumber, string CustomerName, string JobTitle, string JobReference, string Operation, string RequestedBy,
         DateTime RequestedDate, string Status, bool Closed, IReadOnlyList<MaterialLine> Lines)
     {
-        public bool CanIssue => Status == Requested && !Closed && Lines.Count > 0 && Lines.All(x => x.Required > 0 && x.Available >= x.Required);
+        public bool CanIssue(IReadOnlyDictionary<long, bool> sources) =>
+            Status == Requested && !Closed && Lines.Count > 0 &&
+            Lines.All(x => x.Required > 0 && sources.ContainsKey(x.Id)) &&
+            Lines.GroupBy(x => new { x.ItemId, x.UnitId, Customer = sources[x.Id] })
+                .All(g => g.Sum(x => x.Required) <=
+                    (g.Key.Customer ? g.First().CustomerAvailable : g.First().CompanyAvailable));
     }
 
     public async Task<bool> CanViewAsync(ClaimsPrincipal user) =>
@@ -34,6 +39,7 @@ public sealed class WarehouseRequestService(IDbContextFactory<ApplicationDbConte
         db.ProductionMaterialRequests.Include(x => x.Lines).ThenInclude(x => x.Item)
             .Include(x => x.Lines).ThenInclude(x => x.Unit)
             .Include(x => x.ProductionOperation)
+            .Include(x => x.ProductionOrder).ThenInclude(x => x.SalesOrder).ThenInclude(x => x.Customer)
             .Include(x => x.ProductionOrder).ThenInclude(x => x.SalesOrder).ThenInclude(x => x.Quotation).ThenInclude(x => x.SalesRequest)
             .Include(x => x.ProductionOrder).ThenInclude(x => x.SalesOrder).ThenInclude(x => x.Quotation).ThenInclude(x => x.Lines).ThenInclude(x => x.SourceRequest)
             .AsSplitQuery();
@@ -71,30 +77,31 @@ public sealed class WarehouseRequestService(IDbContextFactory<ApplicationDbConte
         var reserved = await db.ProductionMaterialReservations.AsNoTracking().Where(x =>
             orderIds.Contains(x.ProductionOrderId) && itemIds.Contains(x.ItemId) &&
             x.Status == ReservationStatus.Reserved && x.Quantity > 0).ToListAsync();
-        return requests.Select(request => new RequestRow(request.Id,
+        return requests.Select(request => new RequestRow(request.Id, request.ProductionOrderId,
+            request.ProductionOrder.OrderNumber, request.ProductionOrder.SalesOrder.Customer.Name,
             JobReferences.ProductionTitle(request.ProductionOrder), JobReferences.ProductionLabel(request.ProductionOrder),
             request.ProductionOperation?.Name ?? "—", names.GetValueOrDefault(request.RequestedByUserId ?? "") ?? "—",
             request.RequestedDate, request.Status, Closed(request),
-            request.Lines.GroupBy(x => new { x.ItemId, x.UnitId, x.UseCustomerStock }).Select(g =>
+            request.Lines.OrderBy(x => x.Id).Select(line =>
             {
-                var first = g.First();
-                int? owner = g.Key.UseCustomerStock ? request.ProductionOrder.SalesOrder.CustomerId : null;
-                var available = balances.Where(b => b.ItemId == g.Key.ItemId && b.CustomerId == owner).Sum(b =>
-                    Math.Max(0m, b.OnHandQuantity - b.ReservedQuantity) +
-                    (owner.HasValue ? 0m : Math.Min(Math.Min(b.ReservedQuantity, b.OnHandQuantity), reserved.Where(r =>
-                        r.ProductionOrderId == request.ProductionOrderId && r.ItemId == b.ItemId &&
-                        r.InventoryLocationId == b.InventoryLocationId && r.InventoryLotId == b.InventoryLotId &&
-                        r.UnitId == g.Key.UnitId).Sum(r => r.Quantity))));
-                if (!first.Item.IsActive || first.Item.UnitId != g.Key.UnitId) available = 0;
-                return new MaterialLine(first.Item.Name, first.Unit.Symbol, g.Sum(x => x.Quantity),
-                    available, string.Join(" · ", g.Select(x => x.Notes).Where(n => !string.IsNullOrWhiteSpace(n))), g.Key.UseCustomerStock);
+                decimal AvailableFor(int? owner) =>
+                    !line.Item.IsActive || line.Item.UnitId != line.UnitId ? 0m :
+                    balances.Where(b => b.ItemId == line.ItemId && b.CustomerId == owner).Sum(b =>
+                        Math.Max(0m, b.OnHandQuantity - b.ReservedQuantity) +
+                        (owner.HasValue ? 0m : Math.Min(Math.Min(b.ReservedQuantity, b.OnHandQuantity), reserved.Where(r =>
+                            r.ProductionOrderId == request.ProductionOrderId && r.ItemId == b.ItemId &&
+                            r.InventoryLocationId == b.InventoryLocationId && r.InventoryLotId == b.InventoryLotId &&
+                            r.UnitId == line.UnitId).Sum(r => r.Quantity))));
+                return new MaterialLine(line.Id, line.ItemId, line.UnitId, line.Item.Name, line.Unit.Symbol, line.Quantity,
+                    AvailableFor(null), AvailableFor(request.ProductionOrder.SalesOrder.CustomerId), line.Notes,
+                    request.Status == Issued ? line.UseCustomerStock : null);
             }).ToList())).ToList();
     }
 
     // Full fulfilment is atomic: either every requested material moves, or none does.
     // The existing production issue posting path records the same reservation and
     // issue accounting semantics; no separate stock ledger is introduced.
-    public async Task<IReadOnlyList<string>> IssueAsync(long requestId, ClaimsPrincipal user)
+    public async Task<IReadOnlyList<string>> IssueAsync(long requestId, IReadOnlyDictionary<long, bool> sources, ClaimsPrincipal user)
     {
         if (!await CanIssueAsync(user)) throw new UnauthorizedAccessException("Inventory posting permission required.");
         var employee = user.FindFirstValue(ClaimTypes.NameIdentifier)
@@ -109,6 +116,12 @@ public sealed class WarehouseRequestService(IDbContextFactory<ApplicationDbConte
             throw new InvalidOperationException("This request is no longer open.");
         if (request.Lines.Count == 0 || request.Lines.Any(x => x.Quantity <= 0 || decimal.Round(x.Quantity, 3) != x.Quantity || !x.Item.IsActive || x.UnitId != x.Item.UnitId))
             throw new InvalidOperationException("Invalid material request lines.");
+        // Require an explicit warehouse choice for every current request line.
+        // Persist it in the same transaction as issue, not on operator submission.
+        if (sources.Count != request.Lines.Count || request.Lines.Any(x => !sources.ContainsKey(x.Id)))
+            throw new InvalidOperationException("Select company or customer stock for every material line.");
+        foreach (var line in request.Lines)
+            line.UseCustomerStock = sources[line.Id];
         var destination = await db.InventoryLocations.FirstOrDefaultAsync(x => x.Code == "PROD01" &&
             x.IsActive && x.Type == InventoryLocationType.Production)
             ?? throw new InvalidOperationException("Configure the active PROD01 production floor location.");

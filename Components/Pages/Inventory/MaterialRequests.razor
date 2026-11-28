@@ -14,7 +14,7 @@
         <div class="hc-heading-content">
             <span class="hc-heading-icon"><i class="bi bi-inbox" aria-hidden="true"></i></span>
             <div><h1 class="erp-page-title">@T("Warehouse work queue", "صف کار انبار")</h1>
-                <p class="erp-page-subtitle">@T("Issue requested materials directly to the production floor.", "مواد درخواستی را مستقیماً به سالن تولید تحویل دهید.")</p></div>
+                <p class="erp-page-subtitle">@T("Allocate stock by production order and issue materials to production.", "موجودی را بر اساس سفارش تولید تخصیص دهید و مواد را به تولید تحویل دهید.")</p></div>
         </div>
         <button type="button" class="btn btn-outline-primary" disabled="@busy" @onclick="RefreshAsync"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> @L["Refresh"]</button>
     </header>
@@ -40,32 +40,59 @@
             <a class="btn btn-outline-secondary" href="/inventory/stock">@L["InventoryStock"]</a>
             <a class="btn btn-outline-secondary" href="/inventory/documents">@L["Documents"]</a>
         </div>
-        <div class="alert alert-info small">@T("Company-owned materials only. Stock reserved for this job is included; other jobs' reservations, expired lots and production-floor stock are excluded. Issuing is all-or-nothing.", "فقط مواد متعلق به شرکت. رزرو همین کار لحاظ می‌شود؛ رزرو سایر کارها، بچ‌های منقضی و موجودی سالن تولید لحاظ نمی‌شوند. تحویل به صورت کامل انجام می‌شود.")</div>
+        <div class="alert alert-info small">@T("Choose the stock owner for every line. Only this order’s customer and company stock are eligible. Issuing is all-or-nothing.", "مالک موجودی هر ردیف را مشخص کنید. فقط موجودی شرکت یا مشتری همین سفارش قابل تخصیص است. تحویل به صورت کامل انجام می‌شود.")</div>
         @if (rows.Count == 0)
         {
             <div class="card"><div class="card-body text-muted">@T("No requests in this view.", "درخواستی در این نما وجود ندارد.")</div></div>
         }
-        @foreach (var row in rows)
+        @foreach (var order in rows.GroupBy(x => x.ProductionOrderId))
         {
+            var first = order.First();
+            <section class="mb-4" @key="order.Key">
+                <h5 class="mb-2">@first.OrderNumber · @first.CustomerName</h5>
+                @foreach (var row in order)
+                {
             <article class="card mb-3" @key="row.Id">
                 <div class="card-header d-flex flex-wrap align-items-start justify-content-between gap-2">
                     <div><strong>@row.JobTitle</strong><div class="small text-muted">@row.Operation · @row.RequestedBy · @row.RequestedDate.ToString("yyyy-MM-dd HH:mm")</div><div class="small text-muted">@row.JobReference · #@row.Id</div></div>
-                    <span class="badge @(row.Status == Issued ? "bg-success" : row.Closed ? "bg-secondary" : row.CanIssue ? "bg-primary" : "bg-warning text-dark")">
-                        @(row.Status == Issued ? T("Issued", "تحویل شده") : row.Closed ? T("Job closed", "کار بسته شده") : row.Status != Requested ? row.Status : row.CanIssue ? T("Ready to issue", "آماده تحویل") : T("Stock shortage", "کسری موجودی"))
+                    <span class="badge @(row.Status == Issued ? "bg-success" : row.Closed ? "bg-secondary" : row.CanIssue(sources) ? "bg-primary" : "bg-warning text-dark")">
+                        @(row.Status == Issued ? T("Issued", "تحویل شده") : row.Closed ? T("Job closed", "کار بسته شده") : row.Status != Requested ? row.Status : row.CanIssue(sources) ? T("Ready to issue", "آماده تحویل") : T("Allocation required / insufficient stock", "نیاز به تخصیص / کسری موجودی"))
                     </span>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-sm align-middle mb-0">
-                        <thead><tr><th>@L["Item"]</th><th>@L["Quantity"]</th>@if (!history) { <th>@L["Available"]</th> }<th>@L["Notes"]</th></tr></thead>
+                        <thead><tr><th>@L["Item"]</th><th>@L["Quantity"]</th>@if (!history) { <th>@T("Company available", "موجودی شرکت")</th><th>@T("Customer available", "موجودی مشتری")</th> }<th>@T("Stock owner", "مالک موجودی")</th><th>@L["Notes"]</th></tr></thead>
                         <tbody>
                             @foreach (var line in row.Lines)
                             {
-                                <tr><td>@line.Item <small class="text-muted d-block">@(line.CustomerOwned ? T("Customer-owned", "متعلق به مشتری") : T("Company-owned", "متعلق به شرکت"))</small></td><td>@line.Required.ToString("0.###") @line.Unit</td>@if (!history) { <td class="@(line.Available < line.Required ? "text-danger fw-semibold" : "text-success")">@line.Available.ToString("0.###") @line.Unit</td> }<td>@line.Notes</td></tr>
+                                <tr @key="line.Id">
+                                    <td>@line.Item</td><td>@line.Required.ToString("0.###") @line.Unit</td>
+                                    @if (!history)
+                                    {
+                                        <td>@line.CompanyAvailable.ToString("0.###") @line.Unit</td>
+                                        <td>@line.CustomerAvailable.ToString("0.###") @line.Unit</td>
+                                    }
+                                    <td>
+                                        @if (!history && canIssue && !row.Closed && row.Status == Requested)
+                                        {
+                                            <select class="form-select form-select-sm" aria-label="@T("Stock owner", "مالک موجودی")" value="@SourceValue(line.Id)" disabled="@busy" @onchange="e => SetSource(line.Id, e.Value?.ToString())">
+                                                <option value="">@T("Select owner", "انتخاب مالک")</option>
+                                                <option value="company">@T("Company", "شرکت")</option>
+                                                <option value="customer">@row.CustomerName</option>
+                                            </select>
+                                        }
+                                        else
+                                        {
+                                            @(line.CustomerOwned is true ? row.CustomerName : line.CustomerOwned is false ? T("Company", "شرکت") : T("Not allocated", "تخصیص نیافته"))
+                                        }
+                                    </td>
+                                    <td>@line.Notes</td>
+                                </tr>
                             }
                         </tbody>
                     </table>
                 </div>
-                @if (!history && canIssue && row.CanIssue)
+                @if (!history && canIssue && row.CanIssue(sources))
                 {
                     <div class="card-footer d-flex flex-wrap gap-2 align-items-center justify-content-end">
                         @if (confirmId == row.Id)
@@ -81,6 +108,8 @@
                     </div>
                 }
             </article>
+                }
+            </section>
         }
     }
 </div>
@@ -90,6 +119,14 @@
     private bool loading = true, busy, canView, canIssue, history, failed;
     private int openCount;
     private long? confirmId;
+    private readonly Dictionary<long, bool> sources = new();
+    private string SourceValue(long id) => sources.TryGetValue(id, out var customer) ? (customer ? "customer" : "company") : "";
+    private void SetSource(long id, string? value)
+    {
+        confirmId = null;
+        if (value == "customer" || value == "company") sources[id] = value == "customer";
+        else sources.Remove(id);
+    }
     private string? message;
     private string T(string en, string fa) => L.IsPersian ? fa : en;
 
@@ -100,6 +137,7 @@
         if (busy) return;
         history = value;
         confirmId = null;
+        sources.Clear();
         await RefreshAsync();
     }
 
@@ -124,6 +162,8 @@
         canIssue = canView && await Requests.CanIssueAsync(user);
         if (!canView) { rows = Array.Empty<RequestRow>(); return; }
         rows = await Requests.ReadAsync(user, history);
+        var visible = rows.Where(x => x.Status == Requested && !x.Closed).SelectMany(x => x.Lines).Select(x => x.Id).ToHashSet();
+        foreach (var id in sources.Keys.Where(x => !visible.Contains(x)).ToList()) sources.Remove(id);
         openCount = await Requests.PendingCountAsync(user);
     }
 
@@ -135,7 +175,10 @@
         try
         {
             var user = (await Auth.GetAuthenticationStateAsync()).User;
-            var numbers = await Requests.IssueAsync(id, user);
+            var row = rows.Single(x => x.Id == id);
+            if (!row.CanIssue(sources)) throw new InvalidOperationException(T("Select available stock for every line.", "موجودی قابل تخصیص هر ردیف را انتخاب کنید."));
+            var selected = row.Lines.ToDictionary(x => x.Id, x => sources[x.Id]);
+            var numbers = await Requests.IssueAsync(id, selected, user);
             message = T("Materials issued. Posted documents: ", "مواد تحویل شد. اسناد ثبت‌شده: ") + string.Join(", ", numbers);
             failed = false;
             confirmId = null;
