@@ -12,11 +12,24 @@ namespace HamiChap_MES_ERP.Data
 {
     public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : IdentityDbContext<ApplicationUser>(options)
     {
+        public DbSet<JobCostRevision> JobCostRevisions => Set<JobCostRevision>();
         public DbSet<ProductionOperationEvent> ProductionOperationEvents => Set<ProductionOperationEvent>();
         public DbSet<EmployeeInboxItem> EmployeeInboxItems => Set<EmployeeInboxItem>();
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
+            builder.Entity<JobCostRevision>(b =>
+            {
+                b.Property(x => x.Kind).HasMaxLength(16);
+                b.Property(x => x.Currency).HasMaxLength(3);
+                b.Property(x => x.Reference).HasMaxLength(500);
+                b.Property(x => x.RecordedByUserId).HasMaxLength(450);
+                b.Property(x => x.Quantity).HasPrecision(18, 4);
+                b.Property(x => x.UnitRate).HasPrecision(18, 4);
+                b.Property(x => x.Amount).HasPrecision(18, 2);
+                b.HasIndex(x => new { x.SalesOrderId, x.Kind, x.SourceId, x.Revision }).IsUnique();
+                b.HasOne<SalesOrder>().WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
+            });
             builder.Entity<ProductionMaterialRequest>().Property(x => x.RequestedByUserId).HasMaxLength(450);
             builder.Entity<ProductionOperationEvent>().Property(x => x.EventType).HasMaxLength(32);
             builder.Entity<ProductionOperationEvent>().Property(x => x.OperatorUserId).HasMaxLength(450);
@@ -45,6 +58,15 @@ namespace HamiChap_MES_ERP.Data
             });
             builder.Entity<Quotation>().HasOne<SellerCompany>().WithMany()
                 .HasForeignKey(x => x.SellerCompanyId).OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<BillableService>().Property(x => x.Code).HasMaxLength(40);
+            builder.Entity<BillableService>().Property(x => x.Name).HasMaxLength(200);
+            builder.Entity<BillableService>().Property(x => x.PersianName).HasMaxLength(200);
+            builder.Entity<BillableService>().HasIndex(x => x.Code).IsUnique();
+            builder.Entity<QuotationLine>().Property(x => x.ServiceDescription).HasMaxLength(400);
+            builder.Entity<SalesOrderLine>().Property(x => x.ServiceDescription).HasMaxLength(400);
+            builder.Entity<SalesInvoiceLine>().Property(x => x.ServiceDescription).HasMaxLength(400);
+            builder.Entity<QuotationLine>().HasOne<BillableService>().WithMany()
+                .HasForeignKey(x => x.BillableServiceId).OnDelete(DeleteBehavior.Restrict);
             builder.Entity<QuotationLine>().Property(x => x.VatRate).HasPrecision(5, 2);
             builder.Entity<QuotationLine>().Property(x => x.TaxItemCode).HasMaxLength(64);
             builder.Entity<QuotationLine>().Property(x => x.TaxTreatmentReason).HasMaxLength(250);
@@ -807,6 +829,8 @@ namespace HamiChap_MES_ERP.Data
 
         public DbSet<Quotation> Quotations
     => Set<Quotation>();
+
+        public DbSet<BillableService> BillableServices => Set<BillableService>();
 
         public DbSet<QuotationLine> QuotationLines
             => Set<QuotationLine>();

@@ -1,0 +1,86 @@
+using HamiChap_MES_ERP.Data;
+using HamiChap_MES_ERP.Models.Production;
+using HamiChap_MES_ERP.Models.Sales;
+using HamiChap_MES_ERP.Services;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using static HamiChap_MES_ERP.Services.WarehouseRequestService;
+
+int checks = 0;
+void Check(bool value, string label)
+{
+    if (!value) throw new Exception("FAILED: " + label);
+    checks++;
+    Console.WriteLine("PASS: " + label);
+}
+void Reject(Action action, string label)
+{
+    try { action(); }
+    catch (InvalidOperationException) { Check(true, label); return; }
+    throw new Exception("FAILED (accepted invalid input): " + label);
+}
+var lines = new MaterialLine[]
+{
+    new(1, 1, 1, "Paper", "sheet", 10400, 1000, 10500, "", null),
+    new(2, 2, 2, "Ink", "kg", 6, 20, 0, "", null)
+};
+var request = new RequestRow(1, 101, "PO-101", "A", "Job", "Job", "Print", "Operator",
+    DateTime.UtcNow, Requested, false, lines);
+Check(!request.CanIssue(new Dictionary<long, bool>()), "Warehouse must explicitly choose owner");
+Check(!request.CanIssue(new Dictionary<long, bool> { [1] = true }), "Incomplete owner selection rejected");
+Check(!request.CanIssue(new Dictionary<long, bool> { [1] = false, [2] = false }), "No customer stock substitution for company shortage");
+Check(!request.CanIssue(new Dictionary<long, bool> { [1] = true, [2] = true }), "No company stock substitution for customer shortage");
+Check(request.CanIssue(new Dictionary<long, bool> { [1] = true, [2] = false }), "Mixed-owner request valid");
+Check(!(request with { Closed = true }).CanIssue(new Dictionary<long, bool> { [1] = true, [2] = false }), "Closed request cannot issue");
+var duplicate = request with { Lines = new MaterialLine[] { lines[0], lines[0] with { Id = 3, Required = 200 } } };
+Check(!duplicate.CanIssue(new Dictionary<long, bool> { [1] = true, [3] = true }), "Combined lines cannot exceed stock");
+var quote = new QuotationLine { Quantity = 3, UnitPrice = 101, VatRate = 10 };
+Reject(() => ServiceBilling.ValidateSnapshot(quote, true), "New quote requires service");
+ServiceBilling.ValidateSnapshot(quote, false);
+quote.BillableServiceId = 1; quote.ServiceDescription = "Printing";
+ServiceBilling.ValidateSnapshot(quote, true);
+Check(true, "Valid service snapshot");
+var parts = Enumerable.Range(0, 3).Select(i => InvoiceVat.Allocate(quote, i, 1, "IRR")).ToArray();
+Check(parts.Sum(x => x.Net) == InvoiceVat.Net(quote, "IRR") && parts.Sum(x => x.Vat) == InvoiceVat.Tax(quote, "IRR"), "Partial invoice rounding reconciles");
+var day = new DateTime(2026, 11, 28, 8, 0, 0, DateTimeKind.Utc);
+ProductionOperationEvent Event(long id, string type, int minute) => new() { Id = id, EventType = type, OccurredAtUtc = day.AddMinutes(minute) };
+Check(JobCostingService.RecordedHours(new[] { Event(1,"Started",0), Event(2,"Paused",60), Event(3,"Resumed",90), Event(4,"Finished",120) }) == 1.5m, "Machine hours exclude pause");
+Check(JobCostingService.RecordedHours(new[] { Event(1,"Started",0) }) == null, "Open interval not counted as completed cost");
+Check(JobCostingService.RecordedHours(new[] { Event(1,"Resumed",0), Event(2,"Finished",60) }) == null, "Invalid interval rejected");
+var row = new JobCostingService.CostRow("Material", 1, "PO-101", "Ink", "kg", 4.8m, null, Array.Empty<JobCostRevision>());
+Check(!row.Current("IRR"), "Missing cost not zero");
+var revision = new JobCostRevision { Quantity = 4.8m, Currency = "IRR", Amount = 4800 };
+Check((row with { Latest = revision }).Current("IRR"), "Current consumption cost accepted");
+Check(!(row with { Latest = revision, FixedQuantity = 5m }).Current("IRR"), "Stale consumption quantity rejected");
+Check(!(row with { Latest = revision }).Current("USD"), "Currency mismatch rejected");
+var checkServices = new ServiceCollection();
+checkServices.AddLogging();
+checkServices.AddDbContext<ApplicationDbContext>(options =>
+    options.UseSqlServer("Server=localhost;Database=ContractProcessingChecks;Integrated Security=true;TrustServerCertificate=true"));
+checkServices.AddIdentityCore<ApplicationUser>(IdentityConfiguration.Configure)
+    .AddRoles<IdentityRole>()
+    .AddEntityFrameworkStores<ApplicationDbContext>();
+using var checkProvider = checkServices.BuildServiceProvider();
+using var db = checkProvider.GetRequiredService<ApplicationDbContext>();
+var migrations = db.Database.GetMigrations().ToArray();
+Check(migrations.Contains("20261128193000_AddCustomerMaterialRequestSource"), "Material source migration discovered");
+Check(migrations.Contains("20261128200000_AddBillableServices"), "Service catalog migration discovered");
+Check(migrations.Contains("20261128210000_AddJobCostRevisions"), "Costing migration discovered");
+var script = db.GetService<IMigrator>().GenerateScript("20261125100000_AddSellerCompanies", migrations.Last(), MigrationsSqlGenerationOptions.Idempotent);
+Check(script.Contains("UseCustomerStock") && script.Contains("BillableServices") && script.Contains("JobCostRevisions"), "Upgrade SQL generated");
+Console.WriteLine($"{checks} contract-processing checks passed. No SQL Server database was modified.");
+
+// Use the same Identity options and DI construction as Program.cs when comparing
+// the migration snapshot with the current model.
+var snapshot = db.GetService<IMigrationsAssembly>().ModelSnapshot!.Model;
+var initializedSnapshot = db.GetService<IModelRuntimeInitializer>().Initialize(snapshot, designTime: true);
+var designModel = db.GetService<Microsoft.EntityFrameworkCore.Metadata.IDesignTimeModel>().Model;
+var differences = db.GetService<IMigrationsModelDiffer>().GetDifferences(initializedSnapshot.GetRelationalModel(), designModel.GetRelationalModel());
+Check(differences.Count == 0, "Migration snapshot matches the application Identity model");
+
+var sql = Environment.GetEnvironmentVariable("CONTRACT_TEST_SQL");
+if (!string.IsNullOrWhiteSpace(sql)) await SqlAcceptance.RunAsync(sql);

@@ -103,8 +103,9 @@
                                 var vat = HasTaxBreakdown ? InvoiceVat.Tax(line, quotation.CurrencyCode) : 0m;
                                 <tr @key="line.Id">
                                     <td class="hc-quote-center">@index</td>
-                                    <td><strong class="hc-quote-item-title">@(line.Item?.Name ?? $"#{line.ItemId}")</strong>
-                                        @if (!string.IsNullOrWhiteSpace(line.Item?.Code)) { <small class="hc-quote-item-code">@line.Item.Code</small> }
+                                    <td><strong class="hc-quote-item-title">@(line.ServiceDescription ?? line.Item?.Name ?? $"#{line.ItemId}")</strong>
+                                        @if (line.BillableServiceId.HasValue) { <small class="hc-quote-item-code">@Text("Physical job", "سفارش فیزیکی"): @line.Item?.Name</small> }
+                                        else if (!string.IsNullOrWhiteSpace(line.Item?.Code)) { <small class="hc-quote-item-code">@line.Item.Code</small> }
                                         @if (line.SourceRequestId is long source && jobNames.TryGetValue(source, out var job)) { <small class="hc-quote-item-code">@job</small> }
                                         @if (!string.IsNullOrWhiteSpace(line.Notes)) { <div class="hc-quote-description">@line.Notes</div> }
                                     </td>

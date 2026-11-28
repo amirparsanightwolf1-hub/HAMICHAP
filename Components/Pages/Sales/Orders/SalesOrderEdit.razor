@@ -121,7 +121,8 @@
                             {
                                 <tr>
                                     <td>
-                                        <div class="fw-semibold">@line.Item?.Name</div>
+                                        <div class="fw-semibold">@(line.ServiceDescription ?? line.Item?.Name)</div>
+                                        @if (line.BillableServiceId.HasValue) { <div class="small text-muted">@(LocalizationService.IsPersian ? "خروجی فیزیکی" : "Physical output"): @line.Item?.Name</div> }
                                         <small class="text-muted">@line.Item?.Code</small>
                                         @if (line.QuotationLine?.SourceRequestId is long sourceId)
                                         {

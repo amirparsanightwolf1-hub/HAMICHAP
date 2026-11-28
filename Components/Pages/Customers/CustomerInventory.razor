@@ -129,8 +129,19 @@
 
         </div>
 
+        <div class="mb-3">
+            <label class="form-label">@(LocalizationService.IsPersian ? "نوع موجودی" : "Inventory type")</label>
+            <select class="form-select" @bind="stockType">
+                <option value="all">@(LocalizationService.IsPersian ? "همه موجودی نزد ما" : "All stock in our custody")</option>
+                <option value="finished">@(LocalizationService.IsPersian ? "محصولات نهایی مشتری" : "Customer finished goods")</option>
+                <option value="materials">@(LocalizationService.IsPersian ? "مواد مشتری" : "Customer materials")</option>
+                <option value="wip">@(LocalizationService.IsPersian ? "مواد در حال تولید" : "Production / rework stock")</option>
+                <option value="waste">@(LocalizationService.IsPersian ? "ضایعات مشتری" : "Customer waste")</option>
+            </select>
+        </div>
+
         <!-- Inventory -->
-        @if (!inventory.Any())
+        @if (!VisibleInventory.Any())
         {
             <div class="alert alert-info">
                 @LocalizationService["CustomerHasNoInventory"]
@@ -164,7 +175,7 @@
 
                             <tbody>
 
-                                @foreach (var balance in inventory)
+                                @foreach (var balance in VisibleInventory)
                                 {
                                     <tr>
 
@@ -234,6 +245,15 @@
     private Customer? customer;
 
     private List<InventoryBalance> inventory = new();
+    private string stockType = "all";
+    private IEnumerable<InventoryBalance> VisibleInventory => inventory.Where(x => stockType switch
+    {
+        "finished" => x.Item.IsFinishedProduct && x.InventoryLocation.Type == InventoryLocationType.FinishedGoods,
+        "materials" => x.InventoryLocation.Type == InventoryLocationType.Warehouse,
+        "wip" => x.InventoryLocation.Type is InventoryLocationType.Production or InventoryLocationType.Machine or InventoryLocationType.Rework,
+        "waste" => x.InventoryLocation.Type == InventoryLocationType.Waste,
+        _ => true
+    });
 
     private bool loading = true;
 
@@ -258,8 +278,13 @@
                 .Include(x => x.InventoryLot)
                 .Include(x => x.InventoryLocation)
                 .Where(x =>
-                    x.CustomerId == CustomerId &&
-                    x.OnHandQuantity > 0)
+                    x.CustomerId == CustomerId && x.OnHandQuantity > 0 &&
+                    (x.InventoryLocation.Type == InventoryLocationType.Warehouse ||
+                     x.InventoryLocation.Type == InventoryLocationType.FinishedGoods ||
+                     x.InventoryLocation.Type == InventoryLocationType.Production ||
+                     x.InventoryLocation.Type == InventoryLocationType.Machine ||
+                     x.InventoryLocation.Type == InventoryLocationType.Rework ||
+                     x.InventoryLocation.Type == InventoryLocationType.Waste))
                 .OrderBy(x => x.Item.Name)
                 .ThenBy(x => x.InventoryLocation.Name)
                 .ToListAsync();

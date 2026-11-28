@@ -486,6 +486,21 @@
                     else { <strong>@(quotation.CurrencyCode ?? "—")</strong> }
                     <p class="small text-muted mb-0 mt-1">@VatText("Unit prices exclude VAT. Enter the actual billing currency and verified rates and official goods/service identifiers. IRR means rials, not tomans.", "قیمت واحد بدون ارزش افزوده است. واحد پول واقعی، نرخ تأییدشده و شناسه رسمی کالا/خدمت را ثبت کنید. IRR ریال است، نه تومان.")</p>
                 </div>
+                @if (CanEditPricing)
+                {
+                    <div class="p-3 border-bottom">
+                        <p class="small text-muted">@VatText("Select a non-stock service or service bundle for each physical job. Price is per finished output unit; material usage is recorded separately.", "برای هر سفارش فیزیکی، خدمت یا بسته خدمات غیرانباری را انتخاب کنید. قیمت به ازای واحد خروجی نهایی است؛ مصرف مواد جداگانه ثبت می‌شود.")</p>
+                        <details>
+                            <summary>@VatText("Add reusable billing service", "افزودن خدمت قابل استفاده مجدد")</summary>
+                            <div class="row g-2 mt-1">
+                                <div class="col-md-3"><input class="form-control" maxlength="40" placeholder="@VatText("Internal code", "کد داخلی")" @bind="newServiceCode" /></div>
+                                <div class="col-md-4"><input class="form-control" maxlength="200" placeholder="@VatText("Service name", "نام خدمت")" @bind="newServiceName" /></div>
+                                <div class="col-md-3"><input class="form-control" maxlength="200" placeholder="@VatText("Persian name", "نام فارسی")" @bind="newServicePersianName" /></div>
+                                <div class="col-md-2"><button type="button" class="btn btn-outline-primary" disabled="@(IsWriting || savingService)" @onclick="AddBillingServiceAsync">@VatText("Add", "افزودن")</button></div>
+                            </div>
+                        </details>
+                    </div>
+                }
                 <div class="table-responsive">
 
                     <table class="table table-hover align-middle mb-0 quotation-lines-table">
@@ -494,7 +509,7 @@
                             <tr>
 
                                 <th>
-                                    @LocalizationService["Item"]
+                                    @VatText("Billable service / physical job", "خدمت قابل صورتحساب / سفارش فیزیکی")
                                 </th>
 
                                 <th class="text-end">
@@ -523,9 +538,22 @@
                             {
                                 <tr class="quotation-workspace-price-row">
                                     <td>
-                                        <div class="fw-semibold">
-                                            @line.Item?.Name
-                                        </div>
+                                        @if (CanEditPricing)
+                                        {
+                                            <select class="form-select form-select-sm mb-1" aria-label="@VatText("Billable service", "خدمت")" value="@(line.BillableServiceId?.ToString() ?? "")" @onchange="e => SelectBillingService(line, e.Value?.ToString())">
+                                                <option value="">@VatText("Select service", "انتخاب خدمت")</option>
+                                                @foreach (var service in billingServices.Where(x => x.IsActive || x.Id == line.BillableServiceId))
+                                                {
+                                                    <option value="@service.Id">@service.Label(LocalizationService.IsPersian) (@service.Code)</option>
+                                                }
+                                            </select>
+                                            <input class="form-control form-control-sm mb-2" maxlength="400" aria-label="@VatText("Agreed service description", "شرح خدمت توافق‌شده")" placeholder="@VatText("Description on quotation and invoice", "شرح در پیش‌فاکتور و فاکتور")" @bind="line.ServiceDescription" />
+                                        }
+                                        else if (!string.IsNullOrWhiteSpace(line.ServiceDescription))
+                                        {
+                                            <div class="fw-semibold">@line.ServiceDescription</div>
+                                        }
+                                        <div class="small text-muted">@VatText("Physical output", "خروجی فیزیکی"): @line.Item?.Name</div>
 
                                         <small class="text-muted">
                                             @line.Item?.Code
@@ -717,6 +745,52 @@
         x.LegalName.Contains(sellerSearch.Trim(), StringComparison.OrdinalIgnoreCase) ||
         x.NationalId.Contains(sellerSearch.Trim(), StringComparison.OrdinalIgnoreCase));
     private readonly HashSet<long> invalidPriceLineIds = new();
+    private List<BillableService> billingServices = new();
+    private string newServiceCode = "", newServiceName = "", newServicePersianName = "";
+    private bool savingService;
+
+    private void SelectBillingService(QuotationLine line, string? value)
+    {
+        if (!CanEditPricing || IsWriting) return;
+        var service = int.TryParse(value, out var id) ? billingServices.FirstOrDefault(x => x.Id == id && x.IsActive) : null;
+        if (line.BillableServiceId == service?.Id) return;
+        line.BillableServiceId = service?.Id;
+        line.ServiceDescription = service?.Label(LocalizationService.IsPersian);
+        // No price, VAT or statutory identifier is implied by an internal service code.
+        line.UnitPrice = 0;
+        line.VatRate = null;
+        line.TaxItemCode = null;
+        line.TaxTreatmentReason = null;
+        CalculateFinalAmount();
+    }
+
+    private async Task AddBillingServiceAsync()
+    {
+        if (!CanEditPricing || IsWriting || savingService) return;
+        savingService = true;
+        errorMessage = null;
+        try
+        {
+            var principal = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
+            if (!await Permissions.HasPermissionAsync(principal, "Sales.Requests.CreateQuotation"))
+                throw new UnauthorizedAccessException("Quotation permission required.");
+            var code = newServiceCode.Trim().ToUpperInvariant();
+            var name = newServiceName.Trim();
+            var fa = newServicePersianName.Trim();
+            if (code.Length is < 1 or > 40 || !code.All(c => char.IsAsciiLetterOrDigit(c) || c == '-' || c == '_') ||
+                name.Length is < 1 or > 200 || fa.Length > 200)
+                throw new InvalidOperationException("Enter a valid unique internal code and service name.");
+            await using var db = await DbFactory.CreateDbContextAsync();
+            if (await db.BillableServices.AnyAsync(x => x.Code == code))
+                throw new InvalidOperationException("This service code already exists.");
+            db.BillableServices.Add(new BillableService { Code = code, Name = name, PersianName = fa });
+            await db.SaveChangesAsync();
+            billingServices = await db.BillableServices.AsNoTracking().OrderBy(x => x.Name).ToListAsync();
+            newServiceCode = newServiceName = newServicePersianName = "";
+        }
+        catch (Exception ex) { errorMessage = ex.Message; }
+        finally { savingService = false; }
+    }
 
     private bool IsEditable =>
         quotation != null &&
@@ -779,6 +853,7 @@
         try
         {
             Db.ChangeTracker.Clear();
+            billingServices = await Db.BillableServices.AsNoTracking().OrderBy(x => x.Name).ToListAsync();
             sellerDraft = null; sellerError = null; sellerSearch = "";
             sellerCompanies = canManageQuotation
                 ? await Db.SellerCompanies.AsNoTracking().OrderBy(x => x.LegalName).ToListAsync()
@@ -947,6 +1022,7 @@
         await using var db = await DbFactory.CreateDbContextAsync();
         var seller = quotation.SellerCompanyId is int id
             ? await db.SellerCompanies.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id) : null;
+        await ServiceBilling.ValidateForQuotationAsync(Db, quotation);
         QuotationDocument.Capture(quotation, quotation.Customer, Configuration, seller);
     }
 
@@ -1214,6 +1290,7 @@
 
         foreach (var line in quotation.Lines)
         {
+            ServiceBilling.ValidateSnapshot(line, required: false);
             if (line.Quantity <= 0)
             {
                 throw new InvalidOperationException(

@@ -13,5 +13,7 @@ public class ProductionMaterialRequestLine : BaseEntity
     public decimal Quantity { get; set; }
     public int UnitId { get; set; }
     public Unit Unit { get; set; } = null!;
+    // Set only by the authorized warehouse issuer. Meaningful once the request is issued.
+    public bool UseCustomerStock { get; set; }
     public string Notes { get; set; } = string.Empty;
 }

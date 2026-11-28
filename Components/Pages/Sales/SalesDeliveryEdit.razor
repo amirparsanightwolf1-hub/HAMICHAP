@@ -121,7 +121,7 @@
         @if (delivery.Status == SalesDeliveryStatus.Draft)
         {
             <div class="alert @(linkedInvoice?.PaidAtUtc != null ? "alert-success" : "alert-info")">
-                @(linkedInvoice == null ? Text("Prepare an invoice for QC-accepted finished goods.", "برای محصول نهایی تأییدشده فاکتور صادر کنید.") :
+                @(linkedInvoice == null ? Text("Prepare an invoice for QC-accepted finished goods. Customer-owned batches are allocated automatically at invoice creation.", "برای محصول نهایی تأییدشده فاکتور صادر کنید. بچ‌های مشتری هنگام صدور فاکتور تخصیص می‌یابند.") :
                     linkedInvoice.PaidAtUtc == null ? Text("Awaiting full payment — shipment locked.", "در انتظار پرداخت کامل — ارسال مسدود است.") :
                     Text("Payment confirmed — ready for shipment, subject to current stock.", "پرداخت تأیید شد — آماده ارسال با بررسی موجودی."))
             </div>
@@ -417,6 +417,10 @@
                                         <small class="text-muted">
                                             @line.ItemId
                                         </small>
+                                        @foreach (var allocation in line.Allocations)
+                                        {
+                                            <div class="small text-muted">@Text("Customer batch", "بچ مشتری"): @allocation.InventoryLot.LotNumber · @allocation.Quantity.ToString("0.###")</div>
+                                        }
 
                                     </td>
 
@@ -583,6 +587,8 @@
                     .Include(x => x.Lines)
                         .ThenInclude(x => x.Unit)
 
+                    .Include(x => x.Lines)
+                        .ThenInclude(x => x.Allocations).ThenInclude(x => x.InventoryLot)
                     .Include(x => x.Lines)
                         .ThenInclude(x => x.SalesOrderLine)
 

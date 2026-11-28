@@ -135,7 +135,7 @@ public class SalesDeliveryService
                 await _db.SalesDeliveries
                     .Include(x => x.SalesOrder)
                         .ThenInclude(x => x.Lines)
-                    .Include(x => x.Lines)
+                    .Include(x => x.Lines).ThenInclude(x => x.Allocations).ThenInclude(x => x.InventoryLot)
                     .FirstOrDefaultAsync(x =>
                         x.Id == deliveryId);
 
@@ -169,8 +169,6 @@ public class SalesDeliveryService
 
             foreach (var line in delivery.Lines)
             {
-                // Keep your existing inventory posting code here.
-
                 var salesLine =
                     delivery.SalesOrder.Lines
                         .First(x =>
@@ -192,7 +190,7 @@ public class SalesDeliveryService
                             InventoryDocumentType.SalesDelivery,
 
                         DocumentDate =
-                            delivery.DeliveryDate,
+                            DateTime.Now,
 
                         FromLocationId =
                             delivery.FromLocationId,
@@ -210,27 +208,27 @@ public class SalesDeliveryService
                             $"Sales delivery {delivery.DeliveryNumber}"
                     };
 
-                inventoryDocument.Lines.Add(
-                    new InventoryDocumentLine
+                if (line.Allocations.Count > 0)
+                {
+                    foreach (var allocation in line.Allocations)
                     {
-                        ItemId =
-                            line.ItemId,
-
-                        Quantity =
-                            line.Quantity,
-
-                        UnitId =
-                            line.UnitId,
-
-                        FromCustomerId =
-                            null,
-
-                        ToCustomerId =
-                            delivery.CustomerId,
-
-                        Notes =
-                            line.Notes
+                        inventoryDocument.Lines.Add(new InventoryDocumentLine
+                        {
+                            ItemId = line.ItemId, Quantity = allocation.Quantity, UnitId = line.UnitId,
+                            CustomerId = delivery.CustomerId, InventoryLotId = allocation.InventoryLotId,
+                            LotNumber = allocation.InventoryLot.LotNumber,
+                            Notes = line.Notes
+                        });
+                    }
+                }
+                else
+                {
+                    inventoryDocument.Lines.Add(new InventoryDocumentLine
+                    {
+                        ItemId = line.ItemId, Quantity = line.Quantity, UnitId = line.UnitId,
+                        ToCustomerId = delivery.CustomerId, Notes = line.Notes
                     });
+                }
 
                 _db.InventoryDocuments.Add(
                     inventoryDocument);

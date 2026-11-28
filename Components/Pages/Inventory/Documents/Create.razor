@@ -253,6 +253,14 @@
     {
         if (!document.FromLocationId.HasValue || !document.ToLocationId.HasValue || document.FromLocationId == document.ToLocationId)
             return T("Select two different locations.", "دو محل متفاوت برای مبدأ و مقصد انتخاب کنید.");
+        if (document.DocumentType == InventoryDocumentType.CustomerReturn)
+        {
+            var source = locations.FirstOrDefault(x => x.Id == document.FromLocationId);
+            var destination = locations.FirstOrDefault(x => x.Id == document.ToLocationId);
+            if (source?.Type is not (InventoryLocationType.Warehouse or InventoryLocationType.Waste) ||
+                destination?.Type != InventoryLocationType.Customer)
+                return T("Return unused customer materials or waste from storage to a customer location.", "مواد باقی‌مانده یا ضایعات مشتری را از انبار به محل مشتری برگشت دهید.");
+        }
         if (document.Lines.Count == 0)
             return T("Add at least one item.", "حداقل یک قلم کالا اضافه کنید.");
         foreach (var line in document.Lines)

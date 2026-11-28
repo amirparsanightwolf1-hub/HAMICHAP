@@ -243,28 +243,7 @@ public sealed class ProductionPostingService(
 
                 foreach (var reservation in group)
                 {
-                    db.ProductionMaterialConsumptions.Add(
-                        new ProductionMaterialConsumption
-                        {
-                            ProductionOrderId =
-                                productionOrderId,
-
-                            ItemId =
-                                reservation.ItemId,
-
-                            Quantity =
-                                reservation.Quantity,
-
-                            UnitId =
-                                reservation.UnitId,
-
-                            ConsumptionDate =
-                                DateTime.Now,
-
-                            InventoryDocumentId =
-                                document.Id
-                        });
-
+                    // Releasing reserved stock is an issue, not actual consumption.
                     reservation.Quantity = 0;
 
                     reservation.Status =

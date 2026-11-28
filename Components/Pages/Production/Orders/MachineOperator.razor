@@ -184,7 +184,7 @@
                                         <option value="@item.Id">@item.Name (@item.Code)</option>
                                     }
                                 </select>
-                                <label for="@($"quantity-{step.Id}")">@L["Quantity"]</label>
+                                 <label for="@($"quantity-{step.Id}")">@L["Quantity"]</label>
                                 <input id="@($"quantity-{step.Id}")" type="number" min="0.001" step="any"
                                        class="form-control" @bind="requestQuantities[step.Id]" />
                                 <label for="@($"notes-{step.Id}")">@L["Notes"]</label>
@@ -261,7 +261,7 @@
                                         <option value="@item.Id">@item.Name (@item.Code)</option>
                                     }
                                 </select>
-                                <label for="@($"quantity-{step.Id}")">@L["Quantity"]</label>
+                                 <label for="@($"quantity-{step.Id}")">@L["Quantity"]</label>
                                 <input id="@($"quantity-{step.Id}")" type="number" min="0.001" step="any"
                                        class="form-control" @bind="requestQuantities[step.Id]" />
                                 <label for="@($"notes-{step.Id}")">@L["Notes"]</label>
@@ -847,7 +847,7 @@
         {
             var itemId = requestItemIds.GetValueOrDefault(operationId);
             var quantity = requestQuantities.GetValueOrDefault(operationId);
-            if (itemId == 0 || quantity <= 0 || quantity > 100000000)
+            if (itemId == 0 || quantity <= 0 || quantity > 100000000 || decimal.Round(quantity, 3) != quantity)
                 throw new InvalidOperationException(L["OperatorErrItemQuantity"]);
             await using var db = await DbFactory.CreateDbContextAsync();
             var step = await db.ProductionOperations.AsNoTracking()
