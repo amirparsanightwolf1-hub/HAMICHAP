@@ -9,7 +9,7 @@ namespace HamiChap_MES_ERP.Services;
 
 public sealed class MaterialSettlementService(IDbContextFactory<ApplicationDbContext> factory, WarehouseRequestService access)
 {
-    public sealed record IssueRow(long Id, string Job, string Number, string Item, string Lot, string Unit,
+    public sealed record IssueRow(long Id, long OrderId, string OrderNumber, string Job, string Number, string Item, string Lot, string Unit,
         decimal Issued, decimal Consumed, decimal Returned, string? CustomerName)
     {
         public decimal Remaining => Issued - Consumed - Returned;
@@ -23,18 +23,18 @@ public sealed class MaterialSettlementService(IDbContextFactory<ApplicationDbCon
             x.InventoryDocument.ToLocation != null &&
             (x.InventoryDocument.ToLocation.Type == InventoryLocationType.Production || x.InventoryDocument.ToLocation.Type == InventoryLocationType.Machine));
 
-    public async Task<List<IssueRow>> ReadAsync(ClaimsPrincipal user, bool history = false)
+    public async Task<List<IssueRow>> ReadAsync(ClaimsPrincipal user, bool history = false, bool all = false)
     {
         if (!await access.CanViewAsync(user)) throw new UnauthorizedAccessException();
         await using var db = await factory.CreateDbContextAsync();
-        var rows = await Issues(db).AsNoTracking().Where(x => history
+        var rows = await Issues(db).AsNoTracking().Where(x => all || (history
                 ? x.Quantity <= x.ActualConsumedQuantity + x.ReturnedQuantity
-                : x.Quantity > x.ActualConsumedQuantity + x.ReturnedQuantity)
+                : x.Quantity > x.ActualConsumedQuantity + x.ReturnedQuantity))
             .Include(x => x.Customer).Include(x => x.Item).Include(x => x.Unit).Include(x => x.InventoryLot)
             .Include(x => x.InventoryDocument).ThenInclude(x => x.ProductionOrder).ThenInclude(x => x!.SalesOrder).ThenInclude(x => x.Quotation).ThenInclude(x => x.SalesRequest)
             .Include(x => x.InventoryDocument).ThenInclude(x => x.ProductionOrder).ThenInclude(x => x!.SalesOrder).ThenInclude(x => x.Quotation).ThenInclude(x => x.Lines).ThenInclude(x => x.SourceRequest)
             .AsSplitQuery().OrderByDescending(x => x.InventoryDocument.DocumentDate).ToListAsync();
-        return rows.Select(x => new IssueRow(x.Id, JobReferences.ProductionTitle(x.InventoryDocument.ProductionOrder),
+        return rows.Select(x => new IssueRow(x.Id, x.InventoryDocument.ProductionOrderId!.Value, x.InventoryDocument.ProductionOrder!.OrderNumber, JobReferences.ProductionTitle(x.InventoryDocument.ProductionOrder),
             x.InventoryDocument.DocumentNumber, x.Item.Name, x.InventoryLot?.LotNumber ?? "—", x.Unit.Symbol,
             x.Quantity, x.ActualConsumedQuantity, x.ReturnedQuantity, x.Customer?.Name)).ToList();
     }

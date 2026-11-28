@@ -94,6 +94,14 @@ public class InventoryPostingService
                  !string.Equals(location.Code, JobWorkLocation.Code(document.ProductionOrderId.Value), StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("Job production stock cannot be moved for another order.");
 
+        // Customer-owned accepted batches must leave custody via the paid
+        // shipment workflow, never via a generic transfer or return.
+        if (from.Type == InventoryLocationType.FinishedGoods &&
+            (to.Type is InventoryLocationType.Customer or InventoryLocationType.External or InventoryLocationType.Supplier) &&
+            document.Lines.Any(x => (x.FromCustomerId ?? x.CustomerId).HasValue) &&
+            document.DocumentType != InventoryDocumentType.SalesDelivery)
+            throw new InvalidOperationException("Use the paid shipment workflow to release customer finished goods.");
+
         var customerOutput = (document.DocumentType is InventoryDocumentType.ProductionReceipt or InventoryDocumentType.ProductionScrap)
             && document.Lines.Any(x => x.CustomerId.HasValue || x.FromCustomerId.HasValue || x.ToCustomerId.HasValue);
         if (customerOutput || allowCustomerProcessingOutput)
@@ -528,21 +536,18 @@ public class InventoryPostingService
                 break;
 
             case InventoryDocumentType.SalesDelivery:
-
-                if (line.FromCustomerId != null)
+                if (fromLocation.Type != InventoryLocationType.FinishedGoods || toLocation.Type != InventoryLocationType.Customer)
+                    throw new InvalidOperationException("Shipment requires a finished warehouse and customer destination.");
+                if (line.CustomerId.HasValue)
                 {
-                    throw new InvalidOperationException(
-                        $"Sales Delivery source inventory must be company-owned " +
-                        $"for item '{line.Item.Name}'.");
+                    if (line.FromCustomerId.HasValue || line.ToCustomerId.HasValue ||
+                        !line.Item.RequiresLotTracking ||
+                        (toLocation.CustomerId.HasValue && toLocation.CustomerId != line.CustomerId))
+                        throw new InvalidOperationException("Customer shipment must preserve its owner and batch.");
                 }
-
-                if (line.ToCustomerId == null)
-                {
-                    throw new InvalidOperationException(
-                        $"Destination customer ownership is required for item " +
-                        $"'{line.Item.Name}' on a Sales Delivery.");
-                }
-
+                else if (line.FromCustomerId.HasValue || !line.ToCustomerId.HasValue ||
+                    (toLocation.CustomerId.HasValue && toLocation.CustomerId != line.ToCustomerId))
+                    throw new InvalidOperationException("Company stock shipment requires the correct destination customer.");
                 break;
 
             case InventoryDocumentType.ProductionScrap:
@@ -559,12 +564,12 @@ public class InventoryPostingService
 
             case InventoryDocumentType.CustomerReturn:
 
-                if (line.CustomerId == null)
-                {
-                    throw new InvalidOperationException(
-                        $"Customer ownership is required for item '{line.Item.Name}' " +
-                        "on a Customer Return.");
-                }
+                if (!line.CustomerId.HasValue || line.FromCustomerId.HasValue || line.ToCustomerId.HasValue ||
+                    fromLocation.Type is not (InventoryLocationType.Warehouse or InventoryLocationType.Waste) ||
+                    (fromLocation.Type == InventoryLocationType.Warehouse && line.Item.IsFinishedProduct) ||
+                    toLocation.Type != InventoryLocationType.Customer ||
+                    (toLocation.CustomerId.HasValue && toLocation.CustomerId != line.CustomerId))
+                    throw new InvalidOperationException("Customer return must release unused materials or rejected goods to the same owner.");
 
                 break;
 
@@ -608,6 +613,8 @@ public class InventoryPostingService
 
         if (existingLot != null)
         {
+            if (line.InventoryLotId.HasValue && line.InventoryLotId != existingLot.Id)
+                throw new InvalidOperationException("The specified lot ID and lot number do not match.");
             if (existingLot.IsClosed)
             {
                 throw new InvalidOperationException(
@@ -625,6 +632,9 @@ public class InventoryPostingService
 
             return existingLot;
         }
+
+        if (line.InventoryLotId.HasValue)
+            throw new InvalidOperationException("The specified inventory lot was not found.");
 
         var lot = new InventoryLot
         {
@@ -869,7 +879,7 @@ public class InventoryPostingService
                 true,
 
             InventoryDocumentType.CustomerReturn =>
-                false,
+                true,
 
             InventoryDocumentType.SupplierReturn =>
                 true,

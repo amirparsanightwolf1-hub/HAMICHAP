@@ -1,0 +1,11 @@
+# Paid customer batch dispatch and material reconciliation — manual acceptance checks
+
+Not executed. Run on migrated disposable SQL Server.
+
+- Produce 10,000 accepted sheets for A and 10,000 identical sheets for B. Create delivery for A, 6,000. Invoice preparation must allocate only A's QC batch for that sales order, display its lot on delivery details and leave stock unchanged. No other order's lot or company inventory may substitute.
+- Prepare second invoice for remaining 4,000. Reject another invoice for unavailable quantities; concurrent preparation must not double allocate. Other warehouse locations are not interchangeable. Before payment reject dispatch. After payment post first delivery, leaving A 4,000 in custody; external customer location receives 6,000 with unchanged ownership and lot. No second material consumption. Dispatch second; verify custody zero and duplicate dispatch rejected. Recheck closed or moved lot and quantity changes.
+- Legacy company non-lot deliveries still transfer ownership as before. Unsupported lot-tracked company stock and ambiguous duplicate item lines must fail safely.
+- Customer return from raw warehouse: release 200 unused customer sheets to the same customer's location, decrease warehouse balance and preserve owner/lot. Reject insufficient quantity, wrong customer or invalid source/destination. Customer waste from waste location may be returned with a document; retain audit. Finished goods must use paid shipment, not CustomerReturn. Customer external balances are excluded from custody view.
+- Order reconciliation view groups all posted issue lines by production order and displays company/customer ownership, issued, actual usage, return to warehouse and unsettled quantities separately. Do not aggregate incompatible units.
+- Existing historical CustomerReturn postings did not decrease source; audit/reconcile separately. Invoice holds are enforced in shipment readiness, not physical inventory reservations; other authorized internal moves can make a batch unavailable and block dispatch. No automatic substitution or release on failed dispatch.
+- Actual monetary job costing is not implemented: existing item/lot/issue model lacks purchase or valuation cost fields. Do not invent cost data or include customer paper as company acquisition cost.

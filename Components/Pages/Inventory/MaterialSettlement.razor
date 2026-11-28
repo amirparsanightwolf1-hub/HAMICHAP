@@ -23,9 +23,17 @@
     else
     {
         <div class="d-flex gap-2 mb-3"><input type="search" class="form-control" placeholder="@T("Search job or material", "جستجوی کار یا مواد")" @bind="search" @bind:event="oninput" /><button class="btn btn-outline-secondary" disabled="@busy" @onclick="RefreshAsync">@L["Refresh"]</button></div>
-        <div class="btn-group mb-3"><button class="btn @(!history ? "btn-primary" : "btn-outline-secondary")" disabled="@busy" @onclick="() => SetHistoryAsync(false)">@T("Open issues", "تحویل‌های باز")</button><button class="btn @(history ? "btn-primary" : "btn-outline-secondary")" disabled="@busy" @onclick="() => SetHistoryAsync(true)">@T("Settled history", "سوابق تسویه")</button></div>
-        @foreach (var row in rows.Where(x => x.Job.Contains(search, StringComparison.OrdinalIgnoreCase) || x.Item.Contains(search, StringComparison.OrdinalIgnoreCase) || x.Number.Contains(search, StringComparison.OrdinalIgnoreCase) || (x.CustomerName?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)))
+        <div class="btn-group mb-3"><button class="btn @(!history && !all ? "btn-primary" : "btn-outline-secondary")" disabled="@busy" @onclick="() => SetViewAsync(false, false)">@T("Open issues", "تحویل‌های باز")</button><button class="btn @(history && !all ? "btn-primary" : "btn-outline-secondary")" disabled="@busy" @onclick="() => SetViewAsync(true, false)">@T("Settled history", "سوابق تسویه")</button><button class="btn @(all ? "btn-primary" : "btn-outline-secondary")" disabled="@busy" @onclick="() => SetViewAsync(false, true)">@T("Order reconciliation", "تطبیق مواد سفارش")</button></div>
+        @if (all)
         {
+            <p class="small text-muted">@T("Issued, used and returned quantities by order and owner. Returned here means returned to warehouse, not released to the customer.", "مقادیر تحویل، مصرف و برگشت به تفکیک سفارش و مالک. برگشت در این گزارش به انبار است، نه تحویل به مشتری.")</p>
+        }
+        @foreach (var order in rows.Where(x => x.OrderNumber.Contains(search, StringComparison.OrdinalIgnoreCase) || x.Job.Contains(search, StringComparison.OrdinalIgnoreCase) || x.Item.Contains(search, StringComparison.OrdinalIgnoreCase) || x.Number.Contains(search, StringComparison.OrdinalIgnoreCase) || (x.CustomerName?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)).GroupBy(x => x.OrderId))
+        {
+            <section class="mb-4" @key="order.Key">
+            <h5>@order.First().OrderNumber · @order.First().Job</h5>
+            @foreach (var row in order)
+            {
             <article class="card mb-3" @key="row.Id">
                 <div class="card-header"><strong>@row.Job</strong><div class="small text-muted">@row.Number · @row.Item · @row.Lot · @(row.CustomerName ?? T("Company-owned", "متعلق به شرکت"))</div></div>
                 <div class="card-body">
@@ -35,7 +43,7 @@
                         <div class="col"><small>@T("Returned", "برگشت شده")</small><div>@row.Returned.ToString("0.###")</div></div>
                         <div class="col"><small>@T("Remaining", "مانده")</small><div class="fw-semibold">@row.Remaining.ToString("0.###")</div></div>
                     </div>
-                    @if (canIssue && !history && row.Remaining > 0)
+                    @if (canIssue && !history && !all && row.Remaining > 0)
                     {
                         var entry = entries[row.Id];
                         <div class="row g-2 align-items-end">
@@ -47,6 +55,8 @@
                     }
                 </div>
             </article>
+            }
+            </section>
         }
         @if (rows.Count == 0) { <div class="card"><div class="card-body">@(history ? T("No settled material issues.", "سوابق تسویه وجود ندارد.") : T("No unsettled material issues.", "تحویل مواد تسویه‌نشده وجود ندارد."))</div></div> }
     }
@@ -55,7 +65,7 @@
     private sealed class Entry { public decimal Used { get; set; } public decimal Returned { get; set; } }
     private List<IssueRow> rows = new();
     private Dictionary<long, Entry> entries = new();
-    private bool loading = true, busy, canView, canIssue, failed, history;
+    private bool loading = true, busy, canView, canIssue, failed, history, all;
     private string search = "";
     private string? message;
     private string T(string en, string fa) => L.IsPersian ? fa : en;
@@ -65,13 +75,14 @@
         var user = (await Auth.GetAuthenticationStateAsync()).User;
         canView = await Access.CanViewAsync(user);
         canIssue = canView && await Access.CanIssueAsync(user);
-        rows = canView ? await Settlement.ReadAsync(user, history) : new();
+        rows = canView ? await Settlement.ReadAsync(user, history, all) : new();
         entries = rows.ToDictionary(x => x.Id, x => new Entry());
     }
-    private async Task SetHistoryAsync(bool value)
+    private async Task SetViewAsync(bool value, bool showAll)
     {
         if (busy) return;
         history = value;
+        all = showAll;
         await RefreshAsync();
     }
     private async Task RefreshAsync()

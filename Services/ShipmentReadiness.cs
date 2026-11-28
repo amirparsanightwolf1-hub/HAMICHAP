@@ -11,7 +11,7 @@ public static class ShipmentReadiness
     // QC receipts are the evidence of accepted output; do not invoice projected output.
     public static async Task ValidateAsync(ApplicationDbContext db, SalesDelivery delivery, SalesInvoice? invoice)
     {
-        if (delivery.Status != SalesDeliveryStatus.Draft || delivery.SalesOrder.Status == SalesOrderStatus.Cancelled)
+        if (delivery.Status != SalesDeliveryStatus.Draft || delivery.SalesOrder.Status == SalesOrderStatus.Cancelled || delivery.CustomerId != delivery.SalesOrder.CustomerId)
             throw new InvalidOperationException("Shipment or sales order is closed.");
         if (!await db.InventoryLocations.AnyAsync(x => x.Id == delivery.FromLocationId && x.IsActive && x.Type == InventoryLocationType.FinishedGoods) ||
             !await db.InventoryLocations.AnyAsync(x => x.Id == delivery.ToLocationId && x.IsActive && x.Type == InventoryLocationType.Customer &&
@@ -37,9 +37,22 @@ public static class ShipmentReadiness
             var item = await db.Items.AsNoTracking().FirstAsync(x => x.Id == itemId);
             if (!item.IsActive || group.Any(x => x.UnitId != item.UnitId))
                 throw new InvalidOperationException("Invalid finished goods item or unit.");
-            // Current shipment posting has no lot allocator; refuse rather than substitute a lot.
-            if (item.RequiresLotTracking)
-                throw new InvalidOperationException($"Lot-tracked finished item {item.Name} requires a lot allocation before shipment.");
+            var customerOutput = await db.InventoryDocumentLines.AsNoTracking().AnyAsync(x =>
+                x.ItemId == itemId && x.CustomerId == delivery.CustomerId &&
+                x.InventoryDocument.Status == InventoryDocumentStatus.Posted &&
+                x.InventoryDocument.DocumentType == InventoryDocumentType.ProductionReceipt &&
+                x.InventoryDocument.QualityInspectionId.HasValue &&
+                x.InventoryDocument.ProductionOrder != null && x.InventoryDocument.ProductionOrder.SalesOrderId == delivery.SalesOrderId);
+            if (customerOutput)
+            {
+                if (!item.RequiresLotTracking || !item.IsFinishedProduct ||
+                    delivery.SalesOrder.Lines.Count(x => x.ItemId == itemId) != 1)
+                    throw new InvalidOperationException("Customer output requires a lot-tracked finished item with an unambiguous order line.");
+                await CustomerBatchAllocation.ValidateOrAllocateAsync(db, delivery, group.ToList(), invoice != null);
+                continue;
+            }
+            if (item.RequiresLotTracking || group.Any(x => x.Allocations.Count != 0))
+                throw new InvalidOperationException($"No supported customer QC batch is available for {item.Name}.");
             var accepted = await db.InventoryDocumentLines.AsNoTracking().Where(x =>
                 x.ItemId == itemId && x.CustomerId == null && x.InventoryDocument.Status == InventoryDocumentStatus.Posted &&
                 x.InventoryDocument.DocumentType == InventoryDocumentType.ProductionReceipt && x.InventoryDocument.QualityInspectionId.HasValue &&
@@ -56,7 +69,8 @@ public static class ShipmentReadiness
             var held = await db.SalesInvoiceLines.AsNoTracking().Where(x => x.ItemId == itemId &&
                 x.SalesInvoice.Status == SalesInvoiceStatus.Issued && x.SalesInvoice.SalesDeliveryId != delivery.Id &&
                 x.SalesInvoice.SalesDelivery.Status == SalesDeliveryStatus.Draft &&
-                x.SalesInvoice.SalesDelivery.FromLocationId == delivery.FromLocationId).SumAsync(x => (decimal?)x.Quantity) ?? 0m;
+                x.SalesInvoice.SalesDelivery.FromLocationId == delivery.FromLocationId &&
+                !x.SalesDeliveryLine.Allocations.Any()).SumAsync(x => (decimal?)x.Quantity) ?? 0m;
             if (physical - held < quantity)
                 throw new InvalidOperationException($"Insufficient uncommitted finished stock for {item.Name}.");
         }

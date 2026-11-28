@@ -35,7 +35,7 @@ public class SalesInvoiceService
         var delivery = await _db.SalesDeliveries
             .Include(x => x.SalesOrder).ThenInclude(x => x.Quotation).ThenInclude(x => x.Lines)
             .Include(x => x.SalesOrder).ThenInclude(x => x.Lines)
-            .Include(x => x.Lines)
+            .Include(x => x.Lines).ThenInclude(x => x.Allocations)
             .FirstOrDefaultAsync(x => x.Id == deliveryId);
 
         if (delivery == null)
