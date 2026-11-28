@@ -64,5 +64,19 @@ var script = db.GetService<IMigrator>().GenerateScript("20261125100000_AddSeller
 Check(script.Contains("UseCustomerStock") && script.Contains("BillableServices") && script.Contains("JobCostRevisions"), "Upgrade SQL generated");
 Console.WriteLine($"{checks} contract-processing checks passed. No SQL Server database was modified.");
 
+// Print actual relational differences before attempting the migration; never suppress pending-model checks.
+var snapshot = db.GetService<IMigrationsAssembly>().ModelSnapshot!.Model;
+var initializedSnapshot = db.GetService<IModelRuntimeInitializer>().Initialize(snapshot, designTime: true);
+var designModel = db.GetService<Microsoft.EntityFrameworkCore.Metadata.IDesignTimeModel>().Model;
+var differences = db.GetService<IMigrationsModelDiffer>().GetDifferences(initializedSnapshot.GetRelationalModel(), designModel.GetRelationalModel());
+foreach (var operation in differences)
+{
+    var details = operation.GetType().GetProperties()
+        .Where(p => p.Name is "Name" or "Table" or "Schema" or "ColumnType" or "IsNullable" or "MaxLength" or "Precision" or "Scale" or "DefaultValue" or "DefaultValueSql" or "PrincipalTable" or "NewName")
+        .Select(p => p.Name + "=" + (p.GetValue(operation)?.ToString() ?? "null"));
+    Console.WriteLine("MODEL DIFF: " + operation.GetType().Name + " " + string.Join(", ", details));
+}
+Check(differences.Count == 0, "Migration snapshot matches current relational model");
+
 var sql = Environment.GetEnvironmentVariable("CONTRACT_TEST_SQL");
 if (!string.IsNullOrWhiteSpace(sql)) await SqlAcceptance.RunAsync(sql);
