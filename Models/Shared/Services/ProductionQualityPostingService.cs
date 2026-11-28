@@ -37,7 +37,7 @@ public sealed class ProductionQualityPostingService(
             return;
 
         ValidateInspectionForPosting(inspection);
-        var order = await db.ProductionOrders.Include(x => x.SalesOrder).Include(x => x.Lines)
+        var order = await db.ProductionOrders.Include(x => x.SalesOrder).ThenInclude(x => x.Lines).Include(x => x.Lines)
             .SingleAsync(x => x.Id == inspection.ProductionOrderId);
         if (order.Status == ProductionOrderStatus.Cancelled)
             throw new InvalidOperationException("Cancelled orders cannot post quality results.");
@@ -48,7 +48,9 @@ public sealed class ProductionQualityPostingService(
                 x.InventoryDocument.Status == InventoryDocumentStatus.Posted &&
                 x.InventoryDocument.DocumentType == InventoryDocumentType.ProductionIssue).ToListAsync();
         var customerIssues = issues.Where(x => x.CustomerId.HasValue).ToList();
-        var customerProcessing = customerIssues.Count > 0;
+        var commercialLines = await db.SalesOrderLines.AsNoTracking()
+            .Where(x => x.SalesOrderId == order.SalesOrderId && x.ItemId == item.Id).ToListAsync();
+        var customerProcessing = customerIssues.Count > 0 || commercialLines.Any(x => x.BillableServiceId.HasValue);
         string? batch = null;
         if (customerProcessing)
         {
@@ -59,8 +61,8 @@ public sealed class ProductionQualityPostingService(
                 issues.Any(x => x.InventoryDocument.ToLocationId != expectedLocation.Id))
                 throw new InvalidOperationException("Customer processing requires the order's own production location. Reconcile legacy shared-floor issues first.");
             if (customerIssues.Any(x => x.CustomerId != customerId || x.FromCustomerId.HasValue || x.ToCustomerId.HasValue) ||
-                !customerIssues.Any(x => x.ActualConsumedQuantity > 0))
-                throw new InvalidOperationException("Confirmed consumption of this customer's materials is required.");
+                !issues.Any(x => x.ActualConsumedQuantity > 0))
+                throw new InvalidOperationException("Confirmed material consumption with valid job ownership is required.");
             if (issues.Any(x => x.ActualConsumedQuantity < 0 || x.ReturnedQuantity < 0 ||
                 x.ActualConsumedQuantity + x.ReturnedQuantity != x.Quantity))
                 throw new InvalidOperationException("Settle every material issue before posting final customer output.");
@@ -141,6 +143,11 @@ public sealed class ProductionQualityPostingService(
         }
         if (customerProcessing)
         {
+            var salesLine = order.SalesOrder.Lines.SingleOrDefault(x => x.ItemId == item.Id && x.UnitId == unitId)
+                ?? throw new InvalidOperationException("Customer output must match a single sales order line.");
+            if (salesLine.ProducedQuantity + inspection.AcceptedQuantity > salesLine.Quantity)
+                throw new InvalidOperationException("Accepted output exceeds remaining sales order quantity.");
+            salesLine.ProducedQuantity += inspection.AcceptedQuantity;
             order.Lines.Single().ProducedQuantity = inspection.AcceptedQuantity;
             db.ProductionOutputs.Add(new ProductionOutput
             {

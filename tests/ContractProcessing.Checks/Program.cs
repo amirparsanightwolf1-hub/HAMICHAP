@@ -63,3 +63,6 @@ Check(migrations.Contains("20261128210000_AddJobCostRevisions"), "Costing migrat
 var script = db.GetService<IMigrator>().GenerateScript("20261125100000_AddSellerCompanies", migrations.Last(), MigrationsSqlGenerationOptions.Idempotent);
 Check(script.Contains("UseCustomerStock") && script.Contains("BillableServices") && script.Contains("JobCostRevisions"), "Upgrade SQL generated");
 Console.WriteLine($"{checks} contract-processing checks passed. No SQL Server database was modified.");
+
+var sql = Environment.GetEnvironmentVariable("CONTRACT_TEST_SQL");
+if (!string.IsNullOrWhiteSpace(sql)) await SqlAcceptance.RunAsync(sql);

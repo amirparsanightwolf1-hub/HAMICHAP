@@ -21,3 +21,24 @@ jobs:
       - run: dotnet restore "./HamiChap MES_ERP.csproj"
       - run: dotnet build "./HamiChap MES_ERP.csproj" --configuration Release --no-restore
       - run: dotnet run --project tests/ContractProcessing.Checks/ContractProcessing.Checks.csproj --configuration Release
+
+  sql-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: 'Ephemeral_CI_Only!9327'
+        ports:
+          - 1433:1433
+    env:
+      CONTRACT_TEST_SQL: 'Server=127.0.0.1,1433;Database=ContractProcessingChecks;User Id=sa;Password=Ephemeral_CI_Only!9327;TrustServerCertificate=true;Connect Timeout=5'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet run --project tests/ContractProcessing.Checks/ContractProcessing.Checks.csproj --configuration Release
