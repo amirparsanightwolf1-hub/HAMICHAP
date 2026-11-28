@@ -45,6 +45,15 @@ namespace HamiChap_MES_ERP.Data
             });
             builder.Entity<Quotation>().HasOne<SellerCompany>().WithMany()
                 .HasForeignKey(x => x.SellerCompanyId).OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<BillableService>().Property(x => x.Code).HasMaxLength(40);
+            builder.Entity<BillableService>().Property(x => x.Name).HasMaxLength(200);
+            builder.Entity<BillableService>().Property(x => x.PersianName).HasMaxLength(200);
+            builder.Entity<BillableService>().HasIndex(x => x.Code).IsUnique();
+            builder.Entity<QuotationLine>().Property(x => x.ServiceDescription).HasMaxLength(400);
+            builder.Entity<SalesOrderLine>().Property(x => x.ServiceDescription).HasMaxLength(400);
+            builder.Entity<SalesInvoiceLine>().Property(x => x.ServiceDescription).HasMaxLength(400);
+            builder.Entity<QuotationLine>().HasOne<BillableService>().WithMany()
+                .HasForeignKey(x => x.BillableServiceId).OnDelete(DeleteBehavior.Restrict);
             builder.Entity<QuotationLine>().Property(x => x.VatRate).HasPrecision(5, 2);
             builder.Entity<QuotationLine>().Property(x => x.TaxItemCode).HasMaxLength(64);
             builder.Entity<QuotationLine>().Property(x => x.TaxTreatmentReason).HasMaxLength(250);
@@ -807,6 +816,8 @@ namespace HamiChap_MES_ERP.Data
 
         public DbSet<Quotation> Quotations
     => Set<Quotation>();
+
+        public DbSet<BillableService> BillableServices => Set<BillableService>();
 
         public DbSet<QuotationLine> QuotationLines
             => Set<QuotationLine>();

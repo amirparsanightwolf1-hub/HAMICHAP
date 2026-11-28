@@ -1703,6 +1703,20 @@ namespace HamiChap_MES_ERP.Migrations
                     b.ToTable("SellerCompanies");
                 });
 
+            modelBuilder.Entity("HamiChap_MES_ERP.Models.Sales.BillableService", b =>
+                {
+                    b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("int");
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    b.Property<string>("Code").IsRequired().HasMaxLength(40).HasColumnType("nvarchar(40)");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(200).HasColumnType("nvarchar(200)");
+                    b.Property<string>("PersianName").IsRequired().HasMaxLength(200).HasColumnType("nvarchar(200)");
+                    b.Property<bool>("IsActive").HasColumnType("bit");
+                    b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                    b.HasKey("Id");
+                    b.HasIndex("Code").IsUnique();
+                    b.ToTable("BillableServices");
+                });
+
             modelBuilder.Entity("HamiChap_MES_ERP.Models.Sales.QuotationLine", b =>
                 {
                     b.Property<long>("Id")
@@ -1740,7 +1754,12 @@ namespace HamiChap_MES_ERP.Migrations
                     b.Property<string>("TaxItemCode").HasMaxLength(64).HasColumnType("nvarchar(64)");
                     b.Property<string>("TaxTreatmentReason").HasMaxLength(250).HasColumnType("nvarchar(250)");
 
+                    b.Property<int?>("BillableServiceId").HasColumnType("int");
+                    b.Property<string>("ServiceDescription").HasMaxLength(400).HasColumnType("nvarchar(400)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("BillableServiceId");
 
                     b.HasIndex("ItemId");
 
@@ -2120,6 +2139,9 @@ namespace HamiChap_MES_ERP.Migrations
                     b.Property<string>("TaxItemName").HasMaxLength(400).HasColumnType("nvarchar(400)");
                     b.Property<string>("TaxUnit").HasMaxLength(64).HasColumnType("nvarchar(64)");
 
+                    b.Property<int?>("BillableServiceId").HasColumnType("int");
+                    b.Property<string>("ServiceDescription").HasMaxLength(400).HasColumnType("nvarchar(400)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ItemId");
@@ -2222,6 +2244,9 @@ namespace HamiChap_MES_ERP.Migrations
 
                     b.Property<decimal>("UnitPrice")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("BillableServiceId").HasColumnType("int");
+                    b.Property<string>("ServiceDescription").HasMaxLength(400).HasColumnType("nvarchar(400)");
 
                     b.HasKey("Id");
 
@@ -3231,6 +3256,11 @@ namespace HamiChap_MES_ERP.Migrations
 
             modelBuilder.Entity("HamiChap_MES_ERP.Models.Sales.QuotationLine", b =>
                 {
+                    b.HasOne("HamiChap_MES_ERP.Models.Sales.BillableService", null)
+                        .WithMany()
+                        .HasForeignKey("BillableServiceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("HamiChap_MES_ERP.Models.Inventory.Item", "Item")
                         .WithMany()
                         .HasForeignKey("ItemId")
