@@ -23,10 +23,11 @@
     else
     {
         <div class="d-flex gap-2 mb-3"><input type="search" class="form-control" placeholder="@T("Search job or material", "جستجوی کار یا مواد")" @bind="search" @bind:event="oninput" /><button class="btn btn-outline-secondary" disabled="@busy" @onclick="RefreshAsync">@L["Refresh"]</button></div>
-        @foreach (var row in rows.Where(x => x.Job.Contains(search, StringComparison.OrdinalIgnoreCase) || x.Item.Contains(search, StringComparison.OrdinalIgnoreCase) || x.Number.Contains(search, StringComparison.OrdinalIgnoreCase)))
+        <div class="btn-group mb-3"><button class="btn @(!history ? "btn-primary" : "btn-outline-secondary")" disabled="@busy" @onclick="() => SetHistoryAsync(false)">@T("Open issues", "تحویل‌های باز")</button><button class="btn @(history ? "btn-primary" : "btn-outline-secondary")" disabled="@busy" @onclick="() => SetHistoryAsync(true)">@T("Settled history", "سوابق تسویه")</button></div>
+        @foreach (var row in rows.Where(x => x.Job.Contains(search, StringComparison.OrdinalIgnoreCase) || x.Item.Contains(search, StringComparison.OrdinalIgnoreCase) || x.Number.Contains(search, StringComparison.OrdinalIgnoreCase) || (x.CustomerName?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)))
         {
             <article class="card mb-3" @key="row.Id">
-                <div class="card-header"><strong>@row.Job</strong><div class="small text-muted">@row.Number · @row.Item · @row.Lot</div></div>
+                <div class="card-header"><strong>@row.Job</strong><div class="small text-muted">@row.Number · @row.Item · @row.Lot · @(row.CustomerName ?? T("Company-owned", "متعلق به شرکت"))</div></div>
                 <div class="card-body">
                     <div class="row g-2 mb-3">
                         <div class="col"><small>@T("Issued", "تحویل شده")</small><div class="fw-semibold">@row.Issued.ToString("0.###") @row.Unit</div></div>
@@ -34,7 +35,7 @@
                         <div class="col"><small>@T("Returned", "برگشت شده")</small><div>@row.Returned.ToString("0.###")</div></div>
                         <div class="col"><small>@T("Remaining", "مانده")</small><div class="fw-semibold">@row.Remaining.ToString("0.###")</div></div>
                     </div>
-                    @if (canIssue)
+                    @if (canIssue && !history && row.Remaining > 0)
                     {
                         var entry = entries[row.Id];
                         <div class="row g-2 align-items-end">
@@ -47,14 +48,14 @@
                 </div>
             </article>
         }
-        @if (rows.Count == 0) { <div class="card"><div class="card-body">@T("No unsettled material issues.", "تحویل مواد تسویه‌نشده وجود ندارد.")</div></div> }
+        @if (rows.Count == 0) { <div class="card"><div class="card-body">@(history ? T("No settled material issues.", "سوابق تسویه وجود ندارد.") : T("No unsettled material issues.", "تحویل مواد تسویه‌نشده وجود ندارد."))</div></div> }
     }
 </div>
 @code {
     private sealed class Entry { public decimal Used { get; set; } public decimal Returned { get; set; } }
     private List<IssueRow> rows = new();
     private Dictionary<long, Entry> entries = new();
-    private bool loading = true, busy, canView, canIssue, failed;
+    private bool loading = true, busy, canView, canIssue, failed, history;
     private string search = "";
     private string? message;
     private string T(string en, string fa) => L.IsPersian ? fa : en;
@@ -64,8 +65,14 @@
         var user = (await Auth.GetAuthenticationStateAsync()).User;
         canView = await Access.CanViewAsync(user);
         canIssue = canView && await Access.CanIssueAsync(user);
-        rows = canView ? await Settlement.ReadAsync(user) : new();
+        rows = canView ? await Settlement.ReadAsync(user, history) : new();
         entries = rows.ToDictionary(x => x.Id, x => new Entry());
+    }
+    private async Task SetHistoryAsync(bool value)
+    {
+        if (busy) return;
+        history = value;
+        await RefreshAsync();
     }
     private async Task RefreshAsync()
     {

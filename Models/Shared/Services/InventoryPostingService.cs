@@ -86,6 +86,20 @@ public class InventoryPostingService
         ValidateLines(
             document);
 
+        if (document.DocumentType is InventoryDocumentType.ProductionIssue or InventoryDocumentType.ProductionConsumption)
+        {
+            var ownedLines = document.Lines.Where(x => x.CustomerId.HasValue).ToList();
+            if (ownedLines.Count > 0)
+            {
+                if (!document.ProductionOrderId.HasValue)
+                    throw new InvalidOperationException("A production order is required for customer-owned material.");
+                var owner = await _db.ProductionOrders.Where(x => x.Id == document.ProductionOrderId.Value)
+                    .Select(x => (int?)x.SalesOrder.CustomerId).SingleOrDefaultAsync();
+                if (!owner.HasValue || ownedLines.Any(x => x.CustomerId != owner))
+                    throw new InvalidOperationException("Customer material must belong to the production order customer.");
+            }
+        }
+
         foreach (var line in document.Lines)
         {
             await PostLineAsync(
@@ -458,7 +472,7 @@ public class InventoryPostingService
                 break;
 
             case InventoryDocumentType.ProductionConsumption:
-                if (line.CustomerId != null || line.FromCustomerId != null || line.ToCustomerId != null ||
+                if (line.FromCustomerId != null || line.ToCustomerId != null ||
                     fromLocation.Type is not (InventoryLocationType.Production or InventoryLocationType.Machine) ||
                     toLocation.Code != "CONSUMED" || toLocation.Type != InventoryLocationType.External || !document.ProductionOrderId.HasValue)
                     throw new InvalidOperationException("Invalid consumption movement.");
@@ -466,11 +480,11 @@ public class InventoryPostingService
 
             case InventoryDocumentType.ProductionIssue:
 
-                if (line.CustomerId != null)
-                {
-                    throw new InvalidOperationException(
-                        "Production Issue currently supports company-owned inventory only.");
-                }
+                if (line.FromCustomerId != null || line.ToCustomerId != null ||
+                    (line.CustomerId.HasValue && (!document.ProductionOrderId.HasValue ||
+                        fromLocation.Type != InventoryLocationType.Warehouse ||
+                        toLocation.Type is not (InventoryLocationType.Production or InventoryLocationType.Machine))))
+                    throw new InvalidOperationException("Production issue must preserve ownership and move customer stock from warehouse to production for its job.");
 
                 break;
 

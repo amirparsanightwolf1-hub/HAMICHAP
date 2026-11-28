@@ -170,7 +170,7 @@
                                     {
                                         <div class="operator-log-row">
                                             <strong>@(material.Status == "Issued" ? (L.IsPersian ? "تحویل شده" : "Issued") : material.Status == "Requested" ? (L.IsPersian ? "در انتظار انبار" : "Awaiting warehouse") : material.Status)</strong>
-                                            <span>@string.Join(" · ", material.Lines.Select(x => x.Item.Name + ": " + x.Quantity.ToString("0.###") + " " + x.Unit.Symbol))</span>
+                                            <span>@string.Join(" · ", material.Lines.Select(x => x.Item.Name + ": " + x.Quantity.ToString("0.###") + " " + x.Unit.Symbol + (x.UseCustomerStock ? (L.IsPersian ? " (مشتری)" : " (customer)") : (L.IsPersian ? " (شرکت)" : " (company)"))))</span>
                                         </div>
                                     }
                                 </div>
@@ -184,7 +184,8 @@
                                         <option value="@item.Id">@item.Name (@item.Code)</option>
                                     }
                                 </select>
-                                <label for="@($"quantity-{step.Id}")">@L["Quantity"]</label>
+                                <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" @bind="requestCustomerStock[step.Id]" /> @(L.IsPersian ? "مواد متعلق به مشتری این سفارش" : "Use this job’s customer-owned stock")</label>
+                                 <label for="@($"quantity-{step.Id}")">@L["Quantity"]</label>
                                 <input id="@($"quantity-{step.Id}")" type="number" min="0.001" step="any"
                                        class="form-control" @bind="requestQuantities[step.Id]" />
                                 <label for="@($"notes-{step.Id}")">@L["Notes"]</label>
@@ -247,7 +248,7 @@
                                     {
                                         <div class="operator-log-row">
                                             <strong>@(material.Status == "Issued" ? (L.IsPersian ? "تحویل شده" : "Issued") : material.Status == "Requested" ? (L.IsPersian ? "در انتظار انبار" : "Awaiting warehouse") : material.Status)</strong>
-                                            <span>@string.Join(" · ", material.Lines.Select(x => x.Item.Name + ": " + x.Quantity.ToString("0.###") + " " + x.Unit.Symbol))</span>
+                                            <span>@string.Join(" · ", material.Lines.Select(x => x.Item.Name + ": " + x.Quantity.ToString("0.###") + " " + x.Unit.Symbol + (x.UseCustomerStock ? (L.IsPersian ? " (مشتری)" : " (customer)") : (L.IsPersian ? " (شرکت)" : " (company)"))))</span>
                                         </div>
                                     }
                                 </div>
@@ -261,7 +262,8 @@
                                         <option value="@item.Id">@item.Name (@item.Code)</option>
                                     }
                                 </select>
-                                <label for="@($"quantity-{step.Id}")">@L["Quantity"]</label>
+                                <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" @bind="requestCustomerStock[step.Id]" /> @(L.IsPersian ? "مواد متعلق به مشتری این سفارش" : "Use this job’s customer-owned stock")</label>
+                                 <label for="@($"quantity-{step.Id}")">@L["Quantity"]</label>
                                 <input id="@($"quantity-{step.Id}")" type="number" min="0.001" step="any"
                                        class="form-control" @bind="requestQuantities[step.Id]" />
                                 <label for="@($"notes-{step.Id}")">@L["Notes"]</label>
@@ -320,6 +322,7 @@
     private Dictionary<long, List<ProductionMaterialRequest>> materialRequests = new();
     private Dictionary<long, string> pauseReasons = new();
     private Dictionary<long, int> requestItemIds = new();
+    private Dictionary<long, bool> requestCustomerStock = new();
     private Dictionary<long, decimal> requestQuantities = new();
     private Dictionary<long, string> requestNotes = new();
     private Dictionary<long, string> overrunReasons = new();
@@ -570,6 +573,7 @@
         foreach (var step in operations)
         {
             requestItemIds.TryAdd(step.Id, 0);
+            requestCustomerStock.TryAdd(step.Id, false);
             requestQuantities.TryAdd(step.Id, 1m);
             pauseReasons.TryAdd(step.Id, "");
             requestNotes.TryAdd(step.Id, "");
@@ -847,7 +851,7 @@
         {
             var itemId = requestItemIds.GetValueOrDefault(operationId);
             var quantity = requestQuantities.GetValueOrDefault(operationId);
-            if (itemId == 0 || quantity <= 0 || quantity > 100000000)
+            if (itemId == 0 || quantity <= 0 || quantity > 100000000 || decimal.Round(quantity, 3) != quantity)
                 throw new InvalidOperationException(L["OperatorErrItemQuantity"]);
             await using var db = await DbFactory.CreateDbContextAsync();
             var step = await db.ProductionOperations.AsNoTracking()
@@ -878,7 +882,7 @@
                 RequestedByUserId = userId,
                 Lines = new List<ProductionMaterialRequestLine>
                 {
-                    new() { ItemId = item.Id, UnitId = item.UnitId, Quantity = quantity, Notes = notes }
+                    new() { ItemId = item.Id, UnitId = item.UnitId, Quantity = quantity, Notes = notes, UseCustomerStock = requestCustomerStock.GetValueOrDefault(operationId) }
                 }
             };
             db.ProductionMaterialRequests.Add(materialRequest);

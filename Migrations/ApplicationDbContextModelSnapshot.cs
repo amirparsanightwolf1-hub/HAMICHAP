@@ -1077,6 +1077,9 @@ namespace HamiChap_MES_ERP.Migrations
                     b.Property<int>("UnitId")
                         .HasColumnType("int");
 
+                    b.Property<bool>("UseCustomerStock")
+                        .HasColumnType("bit");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ItemId");

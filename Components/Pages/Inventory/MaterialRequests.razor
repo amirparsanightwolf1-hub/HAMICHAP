@@ -60,7 +60,7 @@
                         <tbody>
                             @foreach (var line in row.Lines)
                             {
-                                <tr><td>@line.Item</td><td>@line.Required.ToString("0.###") @line.Unit</td>@if (!history) { <td class="@(line.Available < line.Required ? "text-danger fw-semibold" : "text-success")">@line.Available.ToString("0.###") @line.Unit</td> }<td>@line.Notes</td></tr>
+                                <tr><td>@line.Item <small class="text-muted d-block">@(line.CustomerOwned ? T("Customer-owned", "متعلق به مشتری") : T("Company-owned", "متعلق به شرکت"))</small></td><td>@line.Required.ToString("0.###") @line.Unit</td>@if (!history) { <td class="@(line.Available < line.Required ? "text-danger fw-semibold" : "text-success")">@line.Available.ToString("0.###") @line.Unit</td> }<td>@line.Notes</td></tr>
                             }
                         </tbody>
                     </table>

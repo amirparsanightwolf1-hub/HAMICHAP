@@ -12,7 +12,7 @@ public sealed class WarehouseRequestService(IDbContextFactory<ApplicationDbConte
 {
     public const string Requested = "Requested";
     public const string Issued = "Issued";
-    public sealed record MaterialLine(string Item, string Unit, decimal Required, decimal Available, string Notes);
+    public sealed record MaterialLine(string Item, string Unit, decimal Required, decimal Available, string Notes, bool CustomerOwned);
     public sealed record RequestRow(long Id, string JobTitle, string JobReference, string Operation, string RequestedBy,
         DateTime RequestedDate, string Status, bool Closed, IReadOnlyList<MaterialLine> Lines)
     {
@@ -65,8 +65,9 @@ public sealed class WarehouseRequestService(IDbContextFactory<ApplicationDbConte
         var userIds = requests.Select(x => x.RequestedByUserId).OfType<string>().Distinct().ToArray();
         var names = await db.Users.AsNoTracking().Where(x => userIds.Contains(x.Id))
             .ToDictionaryAsync(x => x.Id, x => x.FirstName + " " + x.LastName);
+        var customerIds = requests.Select(x => x.ProductionOrder.SalesOrder.CustomerId).Distinct().ToArray();
         var balances = await db.InventoryBalances.AsNoTracking().UsableMaterials(DateTime.Today)
-            .Where(x => x.CustomerId == null && itemIds.Contains(x.ItemId)).ToListAsync();
+            .Where(x => itemIds.Contains(x.ItemId) && (x.CustomerId == null || customerIds.Contains(x.CustomerId.Value))).ToListAsync();
         var reserved = await db.ProductionMaterialReservations.AsNoTracking().Where(x =>
             orderIds.Contains(x.ProductionOrderId) && itemIds.Contains(x.ItemId) &&
             x.Status == ReservationStatus.Reserved && x.Quantity > 0).ToListAsync();
@@ -74,18 +75,19 @@ public sealed class WarehouseRequestService(IDbContextFactory<ApplicationDbConte
             JobReferences.ProductionTitle(request.ProductionOrder), JobReferences.ProductionLabel(request.ProductionOrder),
             request.ProductionOperation?.Name ?? "—", names.GetValueOrDefault(request.RequestedByUserId ?? "") ?? "—",
             request.RequestedDate, request.Status, Closed(request),
-            request.Lines.GroupBy(x => new { x.ItemId, x.UnitId }).Select(g =>
+            request.Lines.GroupBy(x => new { x.ItemId, x.UnitId, x.UseCustomerStock }).Select(g =>
             {
                 var first = g.First();
-                var available = balances.Where(b => b.ItemId == g.Key.ItemId).Sum(b =>
+                int? owner = g.Key.UseCustomerStock ? request.ProductionOrder.SalesOrder.CustomerId : null;
+                var available = balances.Where(b => b.ItemId == g.Key.ItemId && b.CustomerId == owner).Sum(b =>
                     Math.Max(0m, b.OnHandQuantity - b.ReservedQuantity) +
-                    Math.Min(Math.Min(b.ReservedQuantity, b.OnHandQuantity), reserved.Where(r =>
+                    (owner.HasValue ? 0m : Math.Min(Math.Min(b.ReservedQuantity, b.OnHandQuantity), reserved.Where(r =>
                         r.ProductionOrderId == request.ProductionOrderId && r.ItemId == b.ItemId &&
                         r.InventoryLocationId == b.InventoryLocationId && r.InventoryLotId == b.InventoryLotId &&
-                        r.UnitId == g.Key.UnitId).Sum(r => r.Quantity)));
+                        r.UnitId == g.Key.UnitId).Sum(r => r.Quantity))));
                 if (!first.Item.IsActive || first.Item.UnitId != g.Key.UnitId) available = 0;
                 return new MaterialLine(first.Item.Name, first.Unit.Symbol, g.Sum(x => x.Quantity),
-                    available, string.Join(" · ", g.Select(x => x.Notes).Where(n => !string.IsNullOrWhiteSpace(n))));
+                    available, string.Join(" · ", g.Select(x => x.Notes).Where(n => !string.IsNullOrWhiteSpace(n))), g.Key.UseCustomerStock);
             }).ToList())).ToList();
     }
 
@@ -105,7 +107,7 @@ public sealed class WarehouseRequestService(IDbContextFactory<ApplicationDbConte
             ?? throw new InvalidOperationException("Material request not found.");
         if (request.Status != Requested || Closed(request))
             throw new InvalidOperationException("This request is no longer open.");
-        if (request.Lines.Count == 0 || request.Lines.Any(x => x.Quantity <= 0 || !x.Item.IsActive || x.UnitId != x.Item.UnitId))
+        if (request.Lines.Count == 0 || request.Lines.Any(x => x.Quantity <= 0 || decimal.Round(x.Quantity, 3) != x.Quantity || !x.Item.IsActive || x.UnitId != x.Item.UnitId))
             throw new InvalidOperationException("Invalid material request lines.");
         var destination = await db.InventoryLocations.FirstOrDefaultAsync(x => x.Code == "PROD01" &&
             x.IsActive && x.Type == InventoryLocationType.Production)
@@ -113,7 +115,7 @@ public sealed class WarehouseRequestService(IDbContextFactory<ApplicationDbConte
         var itemIds = request.Lines.Select(x => x.ItemId).Distinct().ToArray();
         var balances = await db.InventoryBalances.UsableMaterials(DateTime.Today)
             .Include(x => x.InventoryLot)
-            .Where(x => x.CustomerId == null && itemIds.Contains(x.ItemId) && x.OnHandQuantity > 0)
+            .Where(x => (x.CustomerId == null || x.CustomerId == request.ProductionOrder.SalesOrder.CustomerId) && itemIds.Contains(x.ItemId) && x.OnHandQuantity > 0)
             .OrderBy(x => x.InventoryLot == null || !x.InventoryLot.ExpirationDate.HasValue)
             .ThenBy(x => x.InventoryLot!.ExpirationDate).ThenBy(x => x.InventoryLotId)
             .ThenBy(x => x.InventoryLocationId).ThenBy(x => x.Id).ToListAsync();
@@ -121,12 +123,13 @@ public sealed class WarehouseRequestService(IDbContextFactory<ApplicationDbConte
             x.ProductionOrderId == request.ProductionOrderId && x.Status == ReservationStatus.Reserved &&
             itemIds.Contains(x.ItemId) && x.Quantity > 0).OrderBy(x => x.Id).ToListAsync();
         var allocation = new List<(InventoryBalance Balance, int UnitId, decimal Quantity)>();
-        foreach (var requirement in request.Lines.GroupBy(x => new { x.ItemId, x.UnitId }))
+        foreach (var requirement in request.Lines.GroupBy(x => new { x.ItemId, x.UnitId, x.UseCustomerStock }))
         {
             var remaining = requirement.Sum(x => x.Quantity);
-            var eligible = balances.Where(b => b.ItemId == requirement.Key.ItemId).ToList();
+            int? owner = requirement.Key.UseCustomerStock ? request.ProductionOrder.SalesOrder.CustomerId : null;
+            var eligible = balances.Where(b => b.ItemId == requirement.Key.ItemId && b.CustomerId == owner).ToList();
             // First issue stock already reserved for this job, then unreserved stock.
-            foreach (var balance in eligible)
+            foreach (var balance in eligible.Where(b => b.CustomerId == null))
             {
                 var own = reservations.Where(r => r.ItemId == balance.ItemId &&
                     r.InventoryLocationId == balance.InventoryLocationId && r.InventoryLotId == balance.InventoryLotId &&
@@ -171,25 +174,20 @@ public sealed class WarehouseRequestService(IDbContextFactory<ApplicationDbConte
                 ProductionOrderId = request.ProductionOrderId, Status = InventoryDocumentStatus.Draft,
                 UserId = employee, Notes = reference
             };
-            foreach (var group in source.GroupBy(x => new { x.Balance.ItemId, x.Balance.InventoryLotId, x.UnitId }))
+            foreach (var group in source.GroupBy(x => new { x.Balance.ItemId, x.Balance.InventoryLotId, x.Balance.CustomerId, x.UnitId }))
             {
                 var first = group.First().Balance;
                 document.Lines.Add(new InventoryDocumentLine
                 {
                     ItemId = group.Key.ItemId, UnitId = group.Key.UnitId, Quantity = group.Sum(x => x.Quantity),
-                    InventoryLotId = group.Key.InventoryLotId, LotNumber = first.InventoryLot?.LotNumber,
+                    CustomerId = group.Key.CustomerId, InventoryLotId = group.Key.InventoryLotId, LotNumber = first.InventoryLot?.LotNumber,
                     Notes = reference
                 });
             }
             db.InventoryDocuments.Add(document);
             await db.SaveChangesAsync();
             await posting.PostAsync(document.Id, employee, useTransaction: false);
-            foreach (var line in document.Lines)
-                db.ProductionMaterialConsumptions.Add(new ProductionMaterialConsumption
-                {
-                    ProductionOrderId = request.ProductionOrderId, ItemId = line.ItemId, UnitId = line.UnitId,
-                    Quantity = line.Quantity, ConsumptionDate = DateTime.Now, InventoryDocumentId = document.Id
-                });
+            // Issuing stock is not actual consumption.
             numbers.Add(number);
         }
         request.Status = Issued;
