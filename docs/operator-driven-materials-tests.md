@@ -11,4 +11,4 @@ Run on a disposable SQL Server database with the new migration. Do not deploy th
 - Settle A's paper: 10,300 used and 100 returned. A has 200 sheets left; B and company balances unchanged. Consumption retains A's ownership.
 - Reject insufficient stock, invalid owner, >3 decimal places, duplicate issue and oversettlement. Verify atomic rollback and concurrency. Issued history records warehouse choice; issue document identifies issuing employee.
 - Legacy ProductionMaterialConsumption rows linked to ProductionIssue represent issued quantities, not confirmed consumption. Job-cost consumers must filter to posted ProductionConsumption documents (or read issue ActualConsumedQuantity).
-- Finished goods conversion, QC, job-level WIP isolation, quotation/invoice service lines and customer-owned dispatch are not implemented. Do not use company-owned QC or delivery as a workaround.
+- See customer-processing-output-tests.md for the restricted final-QC output workflow. Service quotation/invoice separation, rework and customer-owned dispatch remain pending.

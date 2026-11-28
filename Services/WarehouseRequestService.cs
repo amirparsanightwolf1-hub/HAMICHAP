@@ -122,9 +122,7 @@ public sealed class WarehouseRequestService(IDbContextFactory<ApplicationDbConte
             throw new InvalidOperationException("Select company or customer stock for every material line.");
         foreach (var line in request.Lines)
             line.UseCustomerStock = sources[line.Id];
-        var destination = await db.InventoryLocations.FirstOrDefaultAsync(x => x.Code == "PROD01" &&
-            x.IsActive && x.Type == InventoryLocationType.Production)
-            ?? throw new InvalidOperationException("Configure the active PROD01 production floor location.");
+        var destination = await JobWorkLocation.GetOrCreateAsync(db, request.ProductionOrder);
         var itemIds = request.Lines.Select(x => x.ItemId).Distinct().ToArray();
         var balances = await db.InventoryBalances.UsableMaterials(DateTime.Today)
             .Include(x => x.InventoryLot)
