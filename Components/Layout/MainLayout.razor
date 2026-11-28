@@ -146,6 +146,12 @@
                         }
                     }
 
+                    @if (canViewJobCosts)
+                    {
+                        <div class="menu-group-label"><i class="bi bi-calculator" aria-hidden="true"></i> @(LocalizationService.IsPersian ? "مالی" : "Finance")</div>
+                        <a class="@NavClass("/finance/job-costs")" href="/finance/job-costs" @onclick="CloseMenu"><i class="bi bi-graph-up" aria-hidden="true"></i><span>@(LocalizationService.IsPersian ? "بهای تمام‌شده سفارش" : "Order costing")</span></a>
+                    }
+
                     @if (canViewInventory)
                     {
                         <div class="menu-group-label"><i class="bi bi-boxes" aria-hidden="true"></i> @LocalizationService["Inventory"]</div>
@@ -426,6 +432,7 @@
     // =========================================================
 
     private bool canViewProduction;
+    private bool canViewJobCosts;
 
 
     // =========================================================
@@ -544,6 +551,7 @@
                     user,
                     "Sales.Deliveries.View");
 
+            canViewJobCosts = await PermissionService.HasPermissionAsync(user, "Finance.JobCosts.View");
             canReportTax = await PermissionService.HasPermissionAsync(user, "Sales.Invoices.TaxReporting");
             canViewSalesInvoices =
                 await PermissionService.HasPermissionAsync(

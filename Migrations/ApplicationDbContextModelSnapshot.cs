@@ -1703,6 +1703,27 @@ namespace HamiChap_MES_ERP.Migrations
                     b.ToTable("SellerCompanies");
                 });
 
+            modelBuilder.Entity("HamiChap_MES_ERP.Models.Sales.JobCostRevision", b =>
+                {
+                    b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    b.Property<long>("SalesOrderId").HasColumnType("bigint");
+                    b.Property<string>("Kind").IsRequired().HasMaxLength(16).HasColumnType("nvarchar(16)");
+                    b.Property<long>("SourceId").HasColumnType("bigint");
+                    b.Property<int>("Revision").HasColumnType("int");
+                    b.Property<string>("Currency").IsRequired().HasMaxLength(3).HasColumnType("nvarchar(3)");
+                    b.Property<string>("Reference").IsRequired().HasMaxLength(500).HasColumnType("nvarchar(500)");
+                    b.Property<string>("RecordedByUserId").IsRequired().HasMaxLength(450).HasColumnType("nvarchar(450)");
+                    b.Property<DateTime>("RecordedAtUtc").HasColumnType("datetime2");
+                    b.Property<decimal>("Quantity").HasPrecision(18, 4).HasColumnType("decimal(18,4)");
+                    b.Property<decimal>("UnitRate").HasPrecision(18, 4).HasColumnType("decimal(18,4)");
+                    b.Property<decimal>("Amount").HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+                    b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                    b.HasKey("Id");
+                    b.HasIndex("SalesOrderId", "Kind", "SourceId", "Revision").IsUnique();
+                    b.ToTable("JobCostRevisions");
+                });
+
             modelBuilder.Entity("HamiChap_MES_ERP.Models.Sales.BillableService", b =>
                 {
                     b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("int");
@@ -3252,6 +3273,15 @@ namespace HamiChap_MES_ERP.Migrations
                     b.Navigation("Customer");
 
                     b.Navigation("SalesRequest");
+                });
+
+            modelBuilder.Entity("HamiChap_MES_ERP.Models.Sales.JobCostRevision", b =>
+                {
+                    b.HasOne("HamiChap_MES_ERP.Models.Sales.SalesOrder", null)
+                        .WithMany()
+                        .HasForeignKey("SalesOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("HamiChap_MES_ERP.Models.Sales.QuotationLine", b =>

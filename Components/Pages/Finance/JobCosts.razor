@@ -1,0 +1,136 @@
+@page "/finance/job-costs"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.EntityFrameworkCore
+@using HamiChap_MES_ERP.Data
+@using HamiChap_MES_ERP.Services
+@using static HamiChap_MES_ERP.Services.JobCostingService
+@inject IDbContextFactory<ApplicationDbContext> Factory
+@inject PermissionService Permissions
+@inject AuthenticationStateProvider Auth
+@inject LocalizationService L
+@inject ILogger<JobCosts> Logger
+<PageTitle>@T("Order costing", "بهای تمام‌شده سفارش")</PageTitle>
+<div class="page-container">
+    <div class="erp-page-header"><div><h3 class="erp-page-title">@T("Order costing", "بهای تمام‌شده سفارش")</h3><p class="text-muted">@T("Document direct costs from actual usage, not material requests. Not a general ledger or net profit statement.", "هزینه مستقیم بر اساس مصرف واقعی ثبت می‌شود، نه درخواست مواد. این گزارش دفتر کل یا سود خالص نیست.")</p></div></div>
+    @if (loading) { <p>@L["Loading"]</p> }
+    else if (!canView) { <div class="alert alert-warning">@L["AccessDenied"]</div> }
+    else
+    {
+        @if (message != null) { <div class="alert @(failed ? "alert-danger" : "alert-success")">@message</div> }
+        <div class="d-flex gap-2 mb-3">
+            <input class="form-control" placeholder="@T("Order number or customer", "شماره سفارش یا مشتری")" @bind="search" />
+            <button class="btn btn-outline-secondary" disabled="@busy" @onclick="SearchAsync">@T("Search", "جستجو")</button>
+        </div>
+        <select class="form-select mb-3" disabled="@busy" @bind="selectedId" @bind:after="LoadAsync">
+            <option value="0">@T("Choose order (up to 100 matching results)", "انتخاب سفارش (حداکثر ۱۰۰ نتیجه)")</option>
+            @foreach (var order in orders) { <option value="@order.Id">@order.Number · @order.Customer</option> }
+        </select>
+        @if (report != null)
+        {
+            <div class="card mb-3"><div class="card-header"><strong>@report.Number · @report.Customer</strong> · @(report.Currency ?? "—")</div><div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md"><small>@T("Agreed net", "مبلغ خالص توافق")</small><div class="fw-semibold">@Money(report.AgreedNet)</div></div>
+                    <div class="col-md"><small>@T("Invoiced net", "خالص فاکتور")</small><div class="fw-semibold">@Money(report.InvoicedNet)</div></div>
+                    <div class="col-md"><small>@T("Paid invoice net", "خالص فاکتور پرداخت‌شده")</small><div class="fw-semibold">@Money(report.PaidNet)</div></div>
+                    <div class="col-md"><small>@T("Recorded direct costs", "هزینه مستقیم ثبت‌شده")</small><div class="fw-semibold">@Money(report.RecordedDirectCost)</div></div>
+                    <div class="col-md"><small>@T("Direct contribution", "حاشیه مشارکت مستقیم")</small><div class="fw-semibold">@Money(report.DirectContribution)</div></div>
+                </div>
+                <p class="small text-muted mt-3 mb-1">@T("Excludes VAT and unallocated overhead. Missing or stale cost records are not treated as zero. Enter explicit zero with a reason if a charge is included elsewhere.", "بدون ارزش افزوده و سربار تخصیص‌نیافته. هزینه ثبت‌نشده صفر محسوب نمی‌شود. برای هزینه لحاظ‌شده در جای دیگر، صفر را با دلیل ثبت کنید.")</p>
+                @if (report.MissingCosts > 0) { <p class="text-warning">@T("Missing or stale cost rows", "ردیف‌های هزینه ناقص"): @report.MissingCosts</p> }
+                @foreach (var warning in report.Warnings) { <div class="small text-warning">@warning</div> }
+            </div></div>
+            <div class="card mb-3"><div class="card-header"><strong>@T("Direct cost sources", "منابع هزینه مستقیم")</strong></div><div class="card-body">
+                @foreach (var row in report.Rows)
+                {
+                    var entry = entries[(row.Kind, row.SourceId)];
+                    <article class="border rounded p-3 mb-2" @key="(row.Kind, row.SourceId)">
+                        <div class="fw-semibold">@KindLabel(row.Kind) · @row.Description</div><div class="small text-muted">@row.ProductionOrder · @row.Unit · @(row.FixedQuantity.HasValue ? T("Recorded quantity", "مقدار ثبت‌شده") : T("Documented manual quantity required", "مقدار دستی مستند لازم است"))</div>
+                        @if (row.Latest != null) { <div class="small @(row.Current(report.Currency) ? "text-muted" : "text-warning")">@T("Current revision", "نسخه فعلی") @row.Latest.Revision · @Money(row.Latest.Amount) @row.Latest.Currency · @row.Latest.Reference</div> }
+                        @if (report.CanRecord)
+                        {
+                            <div class="row g-2 align-items-end mt-1">
+                                <div class="col-sm-2"><label class="form-label">@T("Quantity", "مقدار")</label><input class="form-control" type="number" min="0" step="0.0001" disabled="@(busy || row.FixedQuantity.HasValue)" @bind="entry.Quantity" /></div>
+                                <div class="col-sm-2"><label class="form-label">@T("Unit cost", "هزینه واحد")</label><input class="form-control" type="number" min="0" step="0.0001" disabled="@busy" @bind="entry.Rate" /></div>
+                                <div class="col-sm"><label class="form-label">@T("Cost evidence / reference", "مستند هزینه")</label><input class="form-control" maxlength="500" disabled="@busy" @bind="entry.Reference" /></div>
+                                <div class="col-sm-auto"><button class="btn btn-primary" disabled="@(busy || !entry.Quantity.HasValue || !entry.Rate.HasValue || string.IsNullOrWhiteSpace(entry.Reference))" @onclick="() => SaveAsync(row)">@T("Record revision", "ثبت نسخه هزینه")</button></div>
+                            </div>
+                        }
+                        @if (row.History.Count > 0)
+                        {
+                            <details class="mt-2"><summary>@T("Audit history", "سوابق هزینه")</summary>
+                                @foreach (var revision in row.History)
+                                {
+                                    <div class="small text-muted">#@revision.Revision · @revision.RecordedAtUtc.ToString("u") · @revision.Quantity.ToString("0.####") × @revision.UnitRate.ToString("0.####") = @Money(revision.Amount) @revision.Currency · @revision.RecordedByUserId · @revision.Reference</div>
+                                }
+                            </details>
+                        }
+                    </article>
+                }
+                @if (report.Rows.Count == 0) { <p class="text-muted">@T("No eligible posted usage or completed operations.", "مصرف ثبت‌شده یا عملیات تکمیل‌شده وجود ندارد.")</p> }
+            </div></div>
+            <div class="card"><div class="card-header"><strong>@T("Customer materials — quantity only", "مواد مشتری — فقط مقدار")</strong></div><div class="card-body">
+                @foreach (var item in report.CustomerMaterials)
+                {
+                    <div class="d-flex justify-content-between border-bottom py-2"><span>@item.ProductionOrder · @item.Item · @item.Lot</span><strong>@item.Quantity.ToString("0.###") @item.Unit</strong></div>
+                }
+                <p class="small text-muted mt-2">@T("Excluded from company acquisition costs.", "در هزینه خرید شرکت منظور نمی‌شود.")</p>
+            </div></div>
+        }
+    }
+</div>
+@code {
+    private sealed class Entry { public decimal? Quantity { get; set; } public decimal? Rate { get; set; } public string Reference { get; set; } = ""; }
+    private JobCostingService Service => new(Factory, Permissions);
+    private List<OrderChoice> orders = new();
+    private Dictionary<(string, long), Entry> entries = new();
+    private Report? report;
+    private long selectedId;
+    private string search = "";
+    private bool canView, loading = true, busy, failed;
+    private string? message;
+    private string T(string en, string fa) => L.IsPersian ? fa : en;
+    private string Money(decimal? value) => value?.ToString(report?.Currency == "IRR" ? "N0" : "N2") ?? "—";
+    private string KindLabel(string kind) => kind switch { "Material" => T("Company material", "مواد شرکت"), "Machine" => T("Machine", "دستگاه"), "Labor" => T("Labor", "نیروی انسانی"), _ => T("Outsourced", "برون‌سپاری") };
+    protected override async Task OnInitializedAsync()
+    {
+        try { canView = await Permissions.HasPermissionAsync((await Auth.GetAuthenticationStateAsync()).User, ViewPermission); if (canView) await SearchAsync(); }
+        catch (Exception ex) { Logger.LogError(ex, "Costing access failed"); canView = false; }
+        finally { loading = false; }
+    }
+    private async Task SearchAsync()
+    {
+        if (busy || !canView) return;
+        busy = true;
+        try { orders = await Service.FindOrdersAsync(search, (await Auth.GetAuthenticationStateAsync()).User); }
+        catch (Exception ex) { Logger.LogWarning(ex, "Costing search failed"); failed = true; message = T("Could not load orders.", "بارگذاری سفارش‌ها انجام نشد."); }
+        finally { busy = false; }
+    }
+    private async Task LoadCoreAsync()
+    {
+        report = null; entries.Clear();
+        if (selectedId == 0) return;
+        report = await Service.ReadAsync(selectedId, (await Auth.GetAuthenticationStateAsync()).User);
+        entries = report.Rows.ToDictionary(x => (x.Kind, x.SourceId), x => new Entry { Quantity = x.FixedQuantity ?? x.Latest?.Quantity, Rate = x.Latest?.UnitRate, Reference = x.Latest?.Reference ?? "" });
+    }
+    private async Task LoadAsync()
+    {
+        if (busy || !canView) return;
+        busy = true; message = null;
+        try { await LoadCoreAsync(); }
+        catch (Exception ex) { Logger.LogWarning(ex, "Costing load failed"); failed = true; message = T("Could not load costing.", "بارگذاری هزینه انجام نشد."); }
+        finally { busy = false; }
+    }
+    private async Task SaveAsync(CostRow row)
+    {
+        if (busy || report?.CanRecord != true || !entries.TryGetValue((row.Kind, row.SourceId), out var entry) || !entry.Quantity.HasValue || !entry.Rate.HasValue) return;
+        busy = true;
+        try
+        {
+            await Service.SaveAsync(report.OrderId, row.Kind, row.SourceId, row.Latest?.Id, entry.Quantity.Value, entry.Rate.Value, entry.Reference, (await Auth.GetAuthenticationStateAsync()).User);
+            failed = false; message = T("Cost revision recorded.", "نسخه هزینه ثبت شد."); await LoadCoreAsync();
+        }
+        catch (Exception ex) { Logger.LogWarning(ex, "Costing save failed"); failed = true; message = ex is InvalidOperationException ? ex.Message : T("Could not save cost.", "ثبت هزینه انجام نشد."); }
+        finally { busy = false; }
+    }
+}
