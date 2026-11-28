@@ -190,5 +190,32 @@ internal static class SqlAcceptance
             await cost.SaveAsync(order.Id, row.Kind, row.SourceId, row.Latest?.Id, row.FixedQuantity ?? 1m, 100m, "CI documented rate", user);
         report = await cost.ReadAsync(order.Id, user);
         Check(report.MissingCosts == 0 && report.InvoicedNet == 1000000m && report.DirectContribution.HasValue, "completed direct contribution");
+
+        // Recreate the latest main-branch schema in a second disposable database,
+        // insert representative Identity data, then upgrade it through feature migrations.
+        // Keep this database on the same guarded local SQL Server as the fresh test above.
+        var upgradeConnection = new SqlConnectionStringBuilder(connection)
+        {
+            InitialCatalog = "ContractProcessingUpgradeChecks"
+        }.ConnectionString;
+        var upgradeOptions = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(upgradeConnection).Options;
+        await using (var upgrade = new ApplicationDbContext(upgradeOptions))
+        {
+            if (await upgrade.Database.CanConnectAsync())
+                throw new InvalidOperationException("Disposable SQL upgrade test database already exists; use a fresh server.");
+            await upgrade.Database.MigrateAsync("20261125100000_AddSellerCompanies");
+            upgrade.Users.Add(new ApplicationUser
+            {
+                Id = "ci-upgrade-user",
+                UserName = "ci-upgrade-user",
+                NormalizedUserName = "CI-UPGRADE-USER",
+                EmployeeNumber = "CI-UPGRADE",
+                IsActive = true
+            });
+            await upgrade.SaveChangesAsync();
+            await upgrade.Database.MigrateAsync();
+            Check(!(await upgrade.Database.GetPendingMigrationsAsync()).Any(), "main-schema upgrade applies every feature migration");
+            Check(await upgrade.Users.AnyAsync(x => x.Id == "ci-upgrade-user"), "main-schema upgrade preserves existing Identity rows");
+        }
     }
 }
