@@ -116,7 +116,7 @@ function inlineStylesheets() {
             // Cross-origin stylesheets are already reflected in copied computed styles.
         }
     }
-    return rules.join("\\n");
+    return rules.join("\n");
 }
 
 async function renderElementToPng(element, pixelScale = 2) {
