@@ -281,6 +281,24 @@
     <main class="main-content">
         <div class="hc-workspace-toolbar no-print">
             <div class="hc-workspace-caption"><i class="bi bi-grid-1x2" aria-hidden="true"></i><span>@(LocalizationService.IsPersian ? "فضای کاری" : "Workspace")</span></div>
+            <nav class="hc-page-breadcrumb" aria-label="@(LocalizationService.IsPersian ? "موقعیت صفحه" : "Page location")">
+                @for (var index = 0; index < BreadcrumbItems.Count; index++)
+                {
+                    var item = BreadcrumbItems[index];
+                    if (index > 0)
+                    {
+                        <span class="hc-breadcrumb-separator" aria-hidden="true">/</span>
+                    }
+                    if (index == BreadcrumbItems.Count - 1)
+                    {
+                        <span class="hc-breadcrumb-current" aria-current="page">@item.Label</span>
+                    }
+                    else
+                    {
+                        <a href="@item.Href">@item.Label</a>
+                    }
+                }
+            </nav>
             <div class="language-switcher" role="group" aria-label="@(LocalizationService.IsPersian ? "زبان" : "Language")">
 
         <button type="button"
@@ -324,6 +342,104 @@
     private bool showCeoDashboard;
     private bool showProductionDashboard;
     private bool showOperatorWorkspace;
+
+    private IReadOnlyList<(string Label, string Href)> BreadcrumbItems => BuildBreadcrumbItems();
+
+    private IReadOnlyList<(string Label, string Href)> BuildBreadcrumbItems()
+    {
+        var dashboardLabel = LocalizationService.IsPersian ? "داشبورد" : LocalizationService["Dashboard"];
+        var items = new List<(string Label, string Href)> { (dashboardLabel, "/") };
+        var route = Navigation.ToBaseRelativePath(Navigation.Uri)
+            .Split('?', '#')[0]
+            .Trim('/');
+
+        if (string.IsNullOrWhiteSpace(route))
+        {
+            return items;
+        }
+
+        var href = string.Empty;
+        string? parentSegment = null;
+
+        foreach (var rawSegment in route.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var segment = Uri.UnescapeDataString(rawSegment);
+            href += "/" + Uri.EscapeDataString(segment);
+
+            // Keep IDs in links while leaving them out of the visible trail.
+            if (int.TryParse(segment, out _) || Guid.TryParse(segment, out _))
+            {
+                parentSegment = segment;
+                continue;
+            }
+
+            items.Add((GetBreadcrumbLabel(segment, parentSegment), href));
+            parentSegment = segment;
+        }
+
+        return items;
+    }
+
+    private string GetBreadcrumbLabel(string segment, string? parentSegment)
+    {
+        var value = segment.ToLowerInvariant();
+        if (LocalizationService.IsPersian)
+        {
+            return value switch
+            {
+                "dashboard" => "داشبورد",
+                "sales" => "فروش",
+                "inventory" => "انبار",
+                "production" => "تولید",
+                "customers" => "مشتریان",
+                "administration" => "مدیریت",
+                "finance" => "مالی",
+                "orders" when parentSegment == "sales" => "سفارش‌های فروش",
+                "orders" => "سفارش‌های تولید",
+                "requests" => "درخواست‌ها",
+                "quotations" => "پیش‌فاکتورها",
+                "documents" => "اسناد",
+                "stock" => "موجودی انبار",
+                "items" => "کالاها",
+                "units" => "واحدها",
+                "lots" => "بچ‌ها",
+                "locations" => "موقعیت‌ها",
+                "customers" => "مشتریان",
+                "users" => "کاربران",
+                "roles" => "نقش‌ها",
+                _ => ToBreadcrumbTitle(segment)
+            };
+        }
+
+        return value switch
+        {
+            "dashboard" => LocalizationService["Dashboard"],
+            "sales" => LocalizationService["Sales"],
+            "inventory" => LocalizationService["Inventory"],
+            "production" => LocalizationService["Production"],
+            "customers" => LocalizationService["Customers"],
+            "orders" when parentSegment == "sales" => LocalizationService["SalesOrders"],
+            "orders" => LocalizationService["ProductionOrders"],
+            "quotations" => LocalizationService["SalesQuotations"],
+            "documents" => LocalizationService["Documents"],
+            "stock" => LocalizationService["InventoryStock"],
+            "items" => LocalizationService["Items"],
+            "units" => LocalizationService["Units"],
+            "lots" => LocalizationService["Lots"],
+            "locations" => LocalizationService["Locations"],
+            "users" => LocalizationService["Users"],
+            "roles" => LocalizationService["Roles"],
+            "administration" => "Administration",
+            "finance" => "Finance",
+            _ => ToBreadcrumbTitle(segment)
+        };
+    }
+
+    private static string ToBreadcrumbTitle(string segment) =>
+        string.Join(" ", segment.Replace('-', ' ').Replace('_', ' ')
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(word => char.ToUpperInvariant(word[0]) + word[1..]));
+
     private string NavClass(string path) =>
         "menu-button" + (Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/') ==
             path.TrimStart('/').TrimEnd('/') ? " active" : "");
