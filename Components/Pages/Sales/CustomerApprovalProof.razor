@@ -293,7 +293,7 @@
                     </div>
 
                     <div class="proof-panel">
-                        <div class="proof-panel-title">@LocalizationService["TechnicalSpecifications"]</div>
+                        <div class="proof-panel-title">@T("Technical specifications", "دستور چاپ")</div>
                         <div class="proof-panel-body">
                             @if (request.JobType == SalesJobType.Roll)
                             {
@@ -621,7 +621,6 @@
                     new(LocalizationService["ZincPlate"], Empty(spec.Zinc)),
                     new(LocalizationService["Die"], Empty(spec.Die)),
                     new(LocalizationService["Cliche"], Empty(spec.Cliche)),
-                    new(LocalizationService["OrderNumber"], Empty(spec.OrderNumber)),
                     new(LocalizationService["FrontPantoneColors"], Empty(frontPantoneColors)),
                     new(LocalizationService["BackPantoneColors"], Empty(backPantoneColors)),
                     new(LocalizationService["MixedFrontColors"], Empty(mixedFrontColors)),
