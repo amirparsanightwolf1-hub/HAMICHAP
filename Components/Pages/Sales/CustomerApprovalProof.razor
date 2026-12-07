@@ -56,6 +56,9 @@
         </div>
     </div>
 
+        <div class="small text-muted mt-2 no-print">
+            @T("Use this download to keep original CMYK PDF artwork in the proof. Browser print may flatten it.", "برای حفظ جداسازی رنگ CMYK، از دریافت PDF استفاده کنید؛ چاپ مستقیم مرورگر ممکن است تصویر را به RGB تبدیل کند.")
+        </div>
     @if (!string.IsNullOrWhiteSpace(quotationError))
     {
         <div class="alert alert-danger no-print">@quotationError</div>
@@ -155,7 +158,7 @@
                                             <div class="proof-artwork-card @(IsPdf(art.RelativePath) ? "proof-pdf-card" : "")">
                                                 @if (IsImage(art.RelativePath))
                                                 {
-                                                    <img src="@art.RelativePath" alt="Artwork preview" data-original-art-url="@art.RelativePath" data-original-art-type="jpeg" />
+                                                    <img src="@art.RelativePath" alt="Artwork preview" data-original-art-url="@art.RelativePath" data-original-art-type="@(art.RelativePath.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) || art.RelativePath.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) ? "jpeg" : "")" />
                                                 }
                                                 else if (IsPdf(art.RelativePath))
                                                 {
