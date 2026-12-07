@@ -134,6 +134,8 @@ export async function renderPdf(container, url) {
                 image.src = item.image.src;
                 image.dataset.previewSrc = item.image.src;
                 image.dataset.printSrc = `${item.image.src}&quality=print`;
+                image.dataset.sourcePdfUrl = source.pathname;
+                image.dataset.sourcePdfPage = String(item.pageNumber - 1);
                 image.style.width = `${item.width * best.scale}px`;
                 image.style.height = `${item.height * best.scale}px`;
                 wrapper.appendChild(image);
