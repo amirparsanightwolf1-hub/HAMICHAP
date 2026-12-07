@@ -107,7 +107,7 @@ function inlineStylesheets() {
             for (const rule of sheet.cssRules) {
                 let css = rule.cssText;
                 if (sheet.href) {
-                    css = css.replace(/url\\((['"]?)(?!data:|blob:|https?:|\/)([^)'"]+)\\1\\)/g,
+                    css = css.replace(/url\((['"]?)(?!data:|blob:|https?:|\/)([^)'"]+)\1\)/g,
                         (_match, _quote, url) => `url("${new URL(url, sheet.href).href}")`);
                 }
                 rules.push(css);
@@ -240,7 +240,8 @@ export async function printProof() {
         const blob = new Blob([bytes], { type: "application/pdf" });
         const link = document.createElement("a");
         link.href = URL.createObjectURL(blob);
-        link.download = `proof-${document.querySelector(".proof-header-meta strong:last-of-type")?.textContent?.trim() || "sales-request"}.pdf`;
+        const requestNumber = document.querySelector(".proof-sheet")?.dataset.requestNumber || "sales-request";
+        link.download = `proof-${requestNumber.replace(/[^a-zA-Z0-9_-]/g, "_")}-cmyk.pdf`;
         document.body.appendChild(link);
         link.click();
         link.remove();
