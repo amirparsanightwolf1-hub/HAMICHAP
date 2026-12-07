@@ -61,19 +61,195 @@ export function registerProofPrint() {
     registered = true;
 }
 
-export async function printProof() {
-    // The button path waits for decoded 3600-pixel source PNGs before
-    // opening the dialog. Source PDF files are never rewritten.
-    prepareProof();
+async function loadPdfLib() {
+    if (window.PDFLib?.PDFDocument) return window.PDFLib;
+
+    await new Promise((resolve, reject) => {
+        const existing = document.querySelector("script[data-proof-pdf-lib]");
+        if (existing) {
+            existing.addEventListener("load", resolve, { once: true });
+            existing.addEventListener("error", reject, { once: true });
+            if (window.PDFLib?.PDFDocument) resolve();
+            return;
+        }
+
+        const script = document.createElement("script");
+        script.src = new URL("../lib/pdf-lib/pdf-lib.min.js", import.meta.url).toString();
+        script.dataset.proofPdfLib = "true";
+        script.onload = resolve;
+        script.onerror = () => reject(new Error("Could not load the PDF composer."));
+        document.head.appendChild(script);
+    });
+
+    if (!window.PDFLib?.PDFDocument)
+        throw new Error("The PDF composer did not initialize.");
+    return window.PDFLib;
+}
+
+function copyComputedStyles(source, clone) {
+    if (source.nodeType !== Node.ELEMENT_NODE || clone.nodeType !== Node.ELEMENT_NODE)
+        return;
+
+    const computed = getComputedStyle(source);
+    for (const property of computed)
+        clone.style.setProperty(property, computed.getPropertyValue(property), computed.getPropertyPriority(property));
+
+    const sourceChildren = [...source.children];
+    const cloneChildren = [...clone.children];
+    for (let index = 0; index < sourceChildren.length; index++)
+        copyComputedStyles(sourceChildren[index], cloneChildren[index]);
+}
+
+function inlineStylesheets() {
+    const rules = [];
+    for (const sheet of document.styleSheets) {
+        try {
+            for (const rule of sheet.cssRules) {
+                let css = rule.cssText;
+                if (sheet.href) {
+                    css = css.replace(/url\\((['"]?)(?!data:|blob:|https?:|\/)([^)'"]+)\\1\\)/g,
+                        (_match, _quote, url) => `url("${new URL(url, sheet.href).href}")`);
+                }
+                rules.push(css);
+            }
+        } catch {
+            // Cross-origin stylesheets are already reflected in copied computed styles.
+        }
+    }
+    return rules.join("\\n");
+}
+
+async function renderElementToPng(element, pixelScale = 2) {
+    await document.fonts?.ready;
+    const rect = element.getBoundingClientRect();
+    const width = Math.max(1, rect.width);
+    const height = Math.max(1, rect.height);
+    const clone = element.cloneNode(true);
+    copyComputedStyles(element, clone);
+    clone.style.margin = "0";
+    clone.style.position = "relative";
+
+    clone.querySelectorAll(".no-print").forEach(node => node.remove());
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width * pixelScale}" height="${height * pixelScale}" viewBox="0 0 ${width} ${height}"><foreignObject width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml"><style>${inlineStylesheets()}</style>${clone.outerHTML}</div></foreignObject></svg>`;
+    const image = new Image();
+    image.decoding = "async";
+    image.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
     try {
-        const module = await pdfModule();
-        await module.preparePdfForPrint(document.querySelector(".proof-page"));
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.ceil(width * pixelScale);
+        canvas.height = Math.ceil(height * pixelScale);
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Could not create the proof image.");
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        return { dataUrl: canvas.toDataURL("image/png"), width, height };
+    } finally {
+        URL.revokeObjectURL(image.src);
+    }
+}
+
+async function fetchArtwork(url) {
+    const source = new URL(url, window.location.href);
+    if (source.origin !== window.location.origin ||
+        !source.pathname.startsWith("/uploads/")) {
+        throw new Error("Proof artwork must come from this application's uploads.");
+    }
+    const response = await fetch(source.href, { credentials: "same-origin" });
+    if (!response.ok) throw new Error(`Could not load original artwork (HTTP ${response.status}).`);
+    return new Uint8Array(await response.arrayBuffer());
+}
+
+function imageDataFromDataUrl(dataUrl) {
+    const encoded = dataUrl.slice(dataUrl.indexOf(",") + 1);
+    const binary = atob(encoded);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+}
+
+export async function printProof() {
+    if (prepared) return;
+    try {
+        prepareProof();
+        const previewModule = await pdfModule();
+        await previewModule.preparePdfForPrint(document.querySelector(".proof-page"));
+
+        const { PDFDocument } = await loadPdfLib();
+        const sheet = document.querySelector(".proof-sheet");
+        if (!sheet) throw new Error("The proof sheet is not available.");
+
+        const snapshot = await renderElementToPng(sheet);
+        const pdf = await PDFDocument.create();
+        const pageWidth = 297 / 25.4 * 72;
+        const pageHeight = 210 / 25.4 * 72;
+        const margin = 5 / 25.4 * 72;
+        const printableWidth = pageWidth - margin * 2;
+        const printableHeight = pageHeight - margin * 2;
+        const scale = Math.min(printableWidth / snapshot.width, printableHeight / snapshot.height);
+        const drawWidth = snapshot.width * scale;
+        const drawHeight = snapshot.height * scale;
+        const offsetX = (pageWidth - drawWidth) / 2;
+        const offsetTop = (pageHeight - drawHeight) / 2;
+        const proofPage = pdf.addPage([pageWidth, pageHeight]);
+        const proofImage = await pdf.embedPng(imageDataFromDataUrl(snapshot.dataUrl));
+        proofPage.drawImage(proofImage, {
+            x: offsetX,
+            y: pageHeight - offsetTop - drawHeight,
+            width: drawWidth,
+            height: drawHeight
+        });
+
+        const sheetRect = sheet.getBoundingClientRect();
+        const overlays = [
+            ...sheet.querySelectorAll("img.proof-pdf-image[data-source-pdf-url][data-source-pdf-page]"),
+            ...sheet.querySelectorAll("img[data-original-art-url][data-original-art-type='jpeg']")
+        ];
+
+        const sourcePdfCache = new Map();
+        const imageCache = new Map();
+        for (const image of overlays) {
+            const rect = image.getBoundingClientRect();
+            const x = offsetX + (rect.left - sheetRect.left) * scale;
+            const y = pageHeight - offsetTop - (rect.bottom - sheetRect.top) * scale;
+            const width = rect.width * scale;
+            const height = rect.height * scale;
+            if (width <= 0 || height <= 0) continue;
+
+            if (image.dataset.sourcePdfUrl) {
+                const url = image.dataset.sourcePdfUrl;
+                let sourceBytes = sourcePdfCache.get(url);
+                if (!sourceBytes) {
+                    sourceBytes = await fetchArtwork(url);
+                    sourcePdfCache.set(url, sourceBytes);
+                }
+                const sourcePage = Number(image.dataset.sourcePdfPage);
+                const [embeddedPage] = await pdf.embedPdf(sourceBytes, [sourcePage]);
+                proofPage.drawPage(embeddedPage, { x, y, width, height });
+            } else {
+                const url = image.dataset.originalArtUrl;
+                let embeddedImage = imageCache.get(url);
+                if (!embeddedImage) {
+                    embeddedImage = await pdf.embedJpg(await fetchArtwork(url));
+                    imageCache.set(url, embeddedImage);
+                }
+                proofPage.drawImage(embeddedImage, { x, y, width, height });
+            }
+        }
+
+        const bytes = await pdf.save();
+        const blob = new Blob([bytes], { type: "application/pdf" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `proof-${document.querySelector(".proof-header-meta strong:last-of-type")?.textContent?.trim() || "sales-request"}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
     } catch (error) {
-        // Do not print reduced-resolution artwork without warning the user.
         finishProof();
         throw error;
     }
-    window.print();
+    finishProof();
 }
 
 export function unregisterProofPrint() {
