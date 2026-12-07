@@ -43,6 +43,11 @@
     .hc-workspace-toolbar { display:flex; align-items:center; justify-content:flex-end; gap:12px; min-height:62px; padding:10px clamp(14px,2vw,28px); background:#fff; border-bottom:1px solid var(--erp-border); }
     .hc-workspace-caption { display:flex; align-items:center; gap:8px; margin-inline-end:auto; color:#526b80; font-weight:650; font-size:.84rem; }
     .hc-workspace-caption i { color:var(--erp-primary); }
+    .hc-page-breadcrumb { display:flex; align-items:center; gap:9px; min-width:0; margin-inline-end:auto; color:#526b80; font-size:.84rem; }
+    .hc-page-breadcrumb a { color:#0c568d; text-decoration:none; white-space:nowrap; }
+    .hc-page-breadcrumb a:hover { text-decoration:underline; }
+    .hc-breadcrumb-separator { color:#9aabba; }
+    .hc-breadcrumb-current { color:#173b58; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .app-layout .hc-workspace-toolbar .language-switcher { position:static; z-index:auto; box-shadow:none; padding:3px; background:#f3f6fa; border-radius:9px; }
     .app-layout .hc-workspace-toolbar .language-button { min-height:30px; padding:4px 9px; font-size:.75rem; background:transparent; }
     .app-layout .hc-workspace-toolbar .language-button.active { background:#fff; border-color:#d3e2ee; }
