@@ -127,7 +127,7 @@
                 }
             </div>
         </section>
-        <article class="proof-sheet @(request.JobType == SalesJobType.Sheet ? "sheet-proof" : "")" dir="@(LocalizationService.IsPersian ? "rtl" : "ltr")"> data-request-number="@request.RequestNumber">
+        <article class="proof-sheet @(request.JobType == SalesJobType.Sheet ? "sheet-proof" : "")" dir="@(LocalizationService.IsPersian ? "rtl" : "ltr")" data-request-number="@request.RequestNumber">
             <header class="proof-card-header">
                 <div class="d-flex align-items-center gap-3">
                     <img class="proof-logo" src="/images/Logo%20Wings%20navy%20blue.png" alt="HamiChap logo" />
