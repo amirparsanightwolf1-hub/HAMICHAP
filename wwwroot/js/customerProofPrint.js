@@ -174,7 +174,7 @@ export async function printProof() {
         const previewModule = await pdfModule();
         await previewModule.preparePdfForPrint(document.querySelector(".proof-page"));
 
-        const { PDFDocument } = await loadPdfLib();
+        const { PDFDocument, PDFName, PDFObjectCopier } = await loadPdfLib();
         const sheet = document.querySelector(".proof-sheet");
         if (!sheet) throw new Error("The proof sheet is not available.");
 
@@ -206,7 +206,9 @@ export async function printProof() {
         ];
 
         const sourcePdfCache = new Map();
+        const parsedSourcePdfCache = new Map();
         const imageCache = new Map();
+        let outputIntentCopied = false;
         for (const image of overlays) {
             const rect = image.getBoundingClientRect();
             const x = offsetX + (rect.left - sheetRect.left) * scale;
@@ -222,8 +224,25 @@ export async function printProof() {
                     sourceBytes = await fetchArtwork(url);
                     sourcePdfCache.set(url, sourceBytes);
                 }
+                let sourceDocument = parsedSourcePdfCache.get(url);
+                if (!sourceDocument) {
+                    sourceDocument = await PDFDocument.load(sourceBytes);
+                    parsedSourcePdfCache.set(url, sourceDocument);
+                }
+
+                // Preserve the artwork's print condition/profile so Acrobat can
+                // color-manage DeviceCMYK using the source document's intent.
+                if (!outputIntentCopied) {
+                    const sourceOutputIntents = sourceDocument.catalog.get(PDFName.of("OutputIntents"));
+                    if (sourceOutputIntents) {
+                        const copier = PDFObjectCopier.for(sourceDocument.context, pdf.context);
+                        pdf.catalog.set(PDFName.of("OutputIntents"), copier.copy(sourceOutputIntents));
+                        outputIntentCopied = true;
+                    }
+                }
+
                 const sourcePage = Number(image.dataset.sourcePdfPage);
-                const [embeddedPage] = await pdf.embedPdf(sourceBytes, [sourcePage]);
+                const [embeddedPage] = await pdf.embedPdf(sourceDocument, [sourcePage]);
                 proofPage.drawPage(embeddedPage, { x, y, width, height });
             } else {
                 const url = image.dataset.originalArtUrl;
