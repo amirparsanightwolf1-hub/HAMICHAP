@@ -124,7 +124,7 @@
                 }
             </div>
         </section>
-        <article class="proof-sheet @(request.JobType == SalesJobType.Sheet ? "sheet-proof" : "")" dir="@(LocalizationService.IsPersian ? "rtl" : "ltr")">
+        <article class="proof-sheet @(request.JobType == SalesJobType.Sheet ? "sheet-proof" : "")" dir="@(LocalizationService.IsPersian ? "rtl" : "ltr")"> data-request-number="@request.RequestNumber">
             <header class="proof-card-header">
                 <div class="d-flex align-items-center gap-3">
                     <img class="proof-logo" src="/images/Logo%20Wings%20navy%20blue.png" alt="HamiChap logo" />
@@ -155,7 +155,7 @@
                                             <div class="proof-artwork-card @(IsPdf(art.RelativePath) ? "proof-pdf-card" : "")">
                                                 @if (IsImage(art.RelativePath))
                                                 {
-                                                    <img src="@art.RelativePath" alt="Artwork preview" />
+                                                    <img src="@art.RelativePath" alt="Artwork preview" data-original-art-url="@art.RelativePath" data-original-art-type="jpeg" />
                                                 }
                                                 else if (IsPdf(art.RelativePath))
                                                 {
