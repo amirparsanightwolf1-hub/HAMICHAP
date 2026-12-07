@@ -156,6 +156,7 @@
         .app-layout .side-menu .menu-button { min-height:45px; }
         .hc-workspace-toolbar { padding-inline-start:67px; min-height:68px; gap:7px; flex-wrap:wrap; }
         .hc-workspace-caption { display:none; }
+        .hc-page-breadcrumb { flex:1 1 100%; order:0; overflow-x:auto; padding-block:4px; }
         .hc-workspace-body { padding:14px 11px 26px; }
         [dir=rtl] .app-layout .sidebar { left:auto; right:0; transform:translateX(100%); }
         [dir=rtl] .app-layout .sidebar.show { left:auto; right:0; transform:translateX(0); }
