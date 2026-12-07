@@ -15,6 +15,7 @@
 @inject SalesRequestService SalesRequestService
 @inject NavigationManager Navigation
 @inject AuthenticationStateProvider AuthenticationStateProvider
+@inject Microsoft.JSInterop.IJSRuntime JS
 @inject LocalizationService LocalizationService
 
 <PageTitle>@LocalizationService["CreateJob"]</PageTitle>
@@ -245,12 +246,27 @@
     private SalesJobType selectedJobType = SalesJobType.Roll;
 
     private bool overviewBelowJobType;
+    private string overviewPositionStorageKey = "sales-request-create.overview-position";
 
     private string OverviewPositionLabel => overviewBelowJobType
         ? (LocalizationService.IsPersian ? "انتقال به کنار" : "Move to side")
         : (LocalizationService.IsPersian ? "انتقال به پایین" : "Move below");
 
-    private void ToggleOverviewPosition() => overviewBelowJobType = !overviewBelowJobType;
+    private async Task ToggleOverviewPosition()
+    {
+        overviewBelowJobType = !overviewBelowJobType;
+        try
+        {
+            await JS.InvokeVoidAsync(
+                "localStorage.setItem",
+                overviewPositionStorageKey,
+                overviewBelowJobType ? "bottom" : "side");
+        }
+        catch (Microsoft.JSInterop.JSException)
+        {
+            // Keep the choice for this page even when browser storage is unavailable.
+        }
+    }
 
     private bool isSaving;
     private bool isCreatingCustomer;
@@ -262,6 +278,12 @@
 
     protected override async Task OnInitializedAsync()
     {
+        var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
+        var employeeKey = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+            ?? user.Identity?.Name
+            ?? "anonymous";
+        overviewPositionStorageKey = $"sales-request-create.overview-position.{employeeKey}";
+
         customers = await Db.Customers
             .Where(x => x.IsActive)
             .OrderBy(x => x.Name)
@@ -283,6 +305,27 @@
         }
     }
 
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            var savedPosition = await JS.InvokeAsync<string?>(
+                "localStorage.getItem", overviewPositionStorageKey);
+            if (savedPosition is not null)
+            {
+                overviewBelowJobType = string.Equals(savedPosition, "bottom", StringComparison.OrdinalIgnoreCase);
+                StateHasChanged();
+            }
+        }
+        catch (Microsoft.JSInterop.JSException)
+        {
+            // The default position remains available when browser storage is unavailable.
+        }
+    }
 
     private void StartNewCustomer()
     {
