@@ -52,6 +52,8 @@
                     [new("12","12","12"),new("15","15","15"),new("18","18","18"),new("20","20","20"),new("25","25","25"),new("30","30","30"),new("Other","Other / confirm later","سایر / بررسی بعدی")]));
             if (Group == "ServiceGroupFoilStamping")
             {
+                fields.Add(new("FoilMeltType", "Foil melt type", "نوع ذوب فویل",
+                    [new("HotMelt", "Hot melt", "هات‌ملت"), new("ColdMelt", "Cold melt", "کلد‌ملت")]));
                 fields.Add(new("FoilColour","Foil colour","رنگ فویل",
                     [new("Gold","Gold","طلایی"),new("Silver","Silver","نقره‌ای"),new("Copper","Copper","مسی"),new("Holographic","Holographic","هولوگرام"),new("Other","Other","سایر")]));
                 if (Service != "رنگ فویل")
@@ -70,7 +72,8 @@
         }
     }
     private string Get(string key) => Details.TryGetValue(Service, out var data) && data.TryGetValue(key, out var value) ? value : "";
-    private bool IsRequired(Field field) => Service == "رنگ فویل" && field.Key == "FoilColour";
+    private bool IsRequired(Field field) =>
+        field.Key == "FoilMeltType" || (Service == "رنگ فویل" && field.Key == "FoilColour");
     private bool IsCustomFoilColour(Field field) => IsRequired(field) && Get(field.Key) == "Other";
 
     private void SetCustomFoilColour(ChangeEventArgs args)
