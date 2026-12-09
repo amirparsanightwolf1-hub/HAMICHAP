@@ -25,22 +25,31 @@
 <div class="page-container job-overview-page">
     <header class="job-overview-hero">
         <div class="job-overview-heading">
-            <div class="job-overview-hero-icon" aria-hidden="true"><i class="bi bi-diagram-3"></i></div>
+            <div class="job-overview-hero-icon" aria-hidden="true"><i class="bi bi-grid-1x2"></i></div>
             <div>
-                <div class="job-overview-kicker">@L["Production"]</div>
                 <h1>@L["JobOverview"]</h1>
                 <p>@L["JobOverviewDescription"]</p>
             </div>
         </div>
-        <div class="job-overview-hero-actions">
-            <a class="btn btn-outline-secondary" href="/production/orders">
-                <i class="bi bi-box-seam" aria-hidden="true"></i> @L["ProductionOrders"]
-            </a>
-            <button type="button" class="btn btn-primary"
-                    disabled="@(loading || !canView)" @onclick="LoadAsync">
-                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> @L["Refresh"]
-            </button>
-        </div>
+        @if (canView)
+        {
+            <div class="job-overview-hero-actions">
+                @if (canCreateJob)
+                {
+                    <a class="btn btn-primary" href="/sales/requests/create"><i class="bi bi-plus-lg" aria-hidden="true"></i> @L["JobBoardNewJob"]</a>
+                }
+                <a class="btn btn-outline-secondary" href="/production/orders"><i class="bi bi-box-seam" aria-hidden="true"></i> @L["ProductionOrders"]</a>
+                <a class="btn btn-outline-secondary" href="/production/planning"><i class="bi bi-calendar3" aria-hidden="true"></i> @L["JobBoardPlanning"]</a>
+                @if (canViewMachineSchedule)
+                {
+                    <a class="btn btn-outline-secondary" href="/production/machine-schedule"><i class="bi bi-gear" aria-hidden="true"></i> @L["MachineSchedule"]</a>
+                }
+                <button type="button" class="btn btn-outline-secondary" disabled="@loading" @onclick="LoadAsync"
+                        title="@L["Refresh"]" aria-label="@L["Refresh"]">
+                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                </button>
+            </div>
+        }
     </header>
 
     @if (loading && !loaded)
@@ -56,27 +65,25 @@
     }
     else
     {
-        <div class="job-overview-stats" aria-label="@L["JobOverview"]">
-            <div class="job-overview-stat">
-                <span class="job-overview-stat-icon"><i class="bi bi-collection" aria-hidden="true"></i></span>
-                <span>@L["Jobs"]</span>
-                <strong>@jobs.Count</strong>
-            </div>
-            <div class="job-overview-stat">
-                <span class="job-overview-stat-icon is-running"><i class="bi bi-gear-wide-connected" aria-hidden="true"></i></span>
-                <span>@L["JobOverviewActiveProduction"]</span>
-                <strong>@jobs.Count(x => x.ProductionStatus == ProductionOrderStatus.InProduction)</strong>
-            </div>
-            <div class="job-overview-stat">
-                <span class="job-overview-stat-icon is-complete"><i class="bi bi-check2-circle" aria-hidden="true"></i></span>
-                <span>@L["JobOverviewCompletedJobs"]</span>
-                <strong>@jobs.Count(x => x.JobProgressPercent == 100 && x.UsingRecordedOperations)</strong>
-            </div>
-            <div class="job-overview-stat">
-                <span class="job-overview-stat-icon is-shared"><i class="bi bi-layers" aria-hidden="true"></i></span>
-                <span>@L["JobOverviewSharedRoutes"]</span>
-                <strong>@jobs.Count(x => x.SharedProductionRoute)</strong>
-            </div>
+        var today = DateTime.Today;
+        var filteredJobs = FilterJobs(today).ToList();
+        var visibleJobs = filteredJobs.Take(visibleCount).ToList();
+        <div class="job-overview-stats" role="group" aria-label="@L["Status"]">
+            @foreach (var metric in new[]
+            {
+                (Filter: "", Label: "Jobs", Icon: "bi-collection", Css: "", Count: jobs.Count),
+                (Filter: "active", Label: "JobOverviewActiveProduction", Icon: "bi-gear-wide-connected", Css: "is-running", Count: jobs.Count(x => x.IsProductionActive)),
+                (Filter: "overdue", Label: "JobBoardOverdue", Icon: "bi-clock-history", Css: "is-overdue", Count: jobs.Count(x => x.IsPastDue(today))),
+                (Filter: "completed", Label: "JobOverviewCompletedJobs", Icon: "bi-check2-circle", Css: "is-complete", Count: jobs.Count(x => x.IsProductionComplete))
+            })
+            {
+                <button type="button" class="job-overview-stat @(statusFilter == metric.Filter ? "is-selected" : "")"
+                        aria-pressed="@(statusFilter == metric.Filter ? "true" : "false")" @onclick="() => SetStatus(metric.Filter)">
+                    <span class="job-overview-stat-icon @metric.Css"><i class="bi @metric.Icon" aria-hidden="true"></i></span>
+                    <span>@L[metric.Label]</span>
+                    <strong>@metric.Count</strong>
+                </button>
+            }
         </div>
 
         <section class="job-overview-filters" aria-label="@L["Search"]">
@@ -97,10 +104,11 @@
             </div>
             <div class="job-overview-filter">
                 <label for="job-overview-progress">@L["Status"]</label>
-                <select id="job-overview-progress" class="form-select" @bind="statusFilter">
+                <select id="job-overview-progress" class="form-select" value="@statusFilter" @onchange="args => SetStatus(args.Value?.ToString() ?? string.Empty)">
                     <option value="">@L["All"]</option>
                     <option value="not-started">@L["JobOverviewNotScheduled"]</option>
                     <option value="active">@L["JobOverviewProductionActive"]</option>
+                    <option value="overdue">@L["JobBoardOverdue"]</option>
                     <option value="completed">@L["JobOverviewCompletedJobs"]</option>
                     <option value="shared">@L["JobOverviewSharedRoutes"]</option>
                 </select>
@@ -113,16 +121,18 @@
                 <button type="button" class="btn btn-outline-secondary"
                         disabled="@loading" @onclick="ClearFiltersAsync">@L["Clear"]</button>
             </div>
-            <div class="job-overview-date-filters">
+            <details class="job-overview-date-options" open="@HasDateFilters">
+                <summary>@L["JobBoardDateFilters"]</summary>
+                <div class="job-overview-date-filters">
                 <fieldset class="job-overview-date-range">
                     <legend><i class="bi bi-calendar3" aria-hidden="true"></i> @L["RequestDate"]</legend>
                     <div class="job-overview-date-inputs">
                         <div class="job-overview-filter">
-                            <label for="job-request-from">@DateText("From", "از")</label>
+                            <label for="job-request-from">@L["From"]</label>
                             <input id="job-request-from" type="date" class="form-control" @bind="requestFrom" disabled="@loading" />
                         </div>
                         <div class="job-overview-filter">
-                            <label for="job-request-to">@DateText("To", "تا")</label>
+                            <label for="job-request-to">@L["To"]</label>
                             <input id="job-request-to" type="date" class="form-control" @bind="requestTo" disabled="@loading" />
                         </div>
                     </div>
@@ -131,17 +141,18 @@
                     <legend><i class="bi bi-calendar-check" aria-hidden="true"></i> @L["RequestedDeliveryDate"]</legend>
                     <div class="job-overview-date-inputs">
                         <div class="job-overview-filter">
-                            <label for="job-delivery-from">@DateText("From", "از")</label>
+                            <label for="job-delivery-from">@L["From"]</label>
                             <input id="job-delivery-from" type="date" class="form-control" @bind="deliveryFrom" disabled="@loading" />
                         </div>
                         <div class="job-overview-filter">
-                            <label for="job-delivery-to">@DateText("To", "تا")</label>
+                            <label for="job-delivery-to">@L["To"]</label>
                             <input id="job-delivery-to" type="date" class="form-control" @bind="deliveryTo" disabled="@loading" />
                         </div>
                     </div>
                 </fieldset>
-                <div class="job-overview-date-hint">@DateText("Dates are Gregorian. Leave a date blank for an open-ended range, then select Search.", "تاریخ‌ها میلادی هستند. برای بازه بدون حد ابتدا یا انتها، تاریخ را خالی بگذارید و جستجو را انتخاب کنید.")</div>
-            </div>
+                    <div class="job-overview-date-hint">@L["JobBoardGregorianFilters"]</div>
+                </div>
+            </details>
         </section>
 
         @if (!string.IsNullOrWhiteSpace(error))
@@ -157,26 +168,32 @@
                 <a href="/production/jobs">@L["JobOverviewViewAllJobs"]</a>
             </div>
         }
-        else
-        {
-            <p class="job-overview-results-note">
-                @L["JobOverviewRecentResults"]
-                @if (loading) { <span class="spinner-border spinner-border-sm ms-2" aria-hidden="true"></span> }
-            </p>
-        }
-
-        <div class="job-overview-view-toggle" role="group" aria-label="@L["JobOverviewViewMode"]">
-            <button type="button" class="job-overview-view-option @(!compactView ? "is-active" : "")"
-                    aria-pressed="@(!compactView)" @onclick="() => compactView = false">
-                <i class="bi bi-card-list" aria-hidden="true"></i> @L["JobOverviewDetailedView"]
-            </button>
-            <button type="button" class="job-overview-view-option @(compactView ? "is-active" : "")"
-                    aria-pressed="@compactView" @onclick="() => compactView = true">
-                <i class="bi bi-table" aria-hidden="true"></i> @L["JobOverviewCompactView"]
-            </button>
+        <div class="job-overview-table-toolbar">
+            <div class="job-overview-view-toggle" role="group" aria-label="@L["JobOverviewViewMode"]">
+                <button type="button" class="job-overview-view-option @(compactView ? "is-active" : "")"
+                        aria-pressed="@(compactView ? "true" : "false")" @onclick="() => compactView = true">
+                    <i class="bi bi-table" aria-hidden="true"></i> @L["JobOverviewCompactView"]
+                </button>
+                <button type="button" class="job-overview-view-option @(!compactView ? "is-active" : "")"
+                        aria-pressed="@(!compactView ? "true" : "false")" @onclick="() => compactView = false">
+                    <i class="bi bi-card-list" aria-hidden="true"></i> @L["JobOverviewDetailedView"]
+                </button>
+            </div>
+            @if (jobs.Count == 150)
+            {
+                <span class="job-overview-results-note">@L["JobOverviewRecentResults"]</span>
+            }
+            <div class="job-overview-sort">
+                <label for="job-overview-sort">@L["JobBoardSort"]</label>
+                <select id="job-overview-sort" class="form-select form-select-sm" @bind="sortOrder" @bind:after="ResetVisibleCount">
+                    <option value="recent">@L["JobBoardRecentFirst"]</option>
+                    <option value="due">@L["JobBoardDueFirst"]</option>
+                    <option value="progress">@L["JobBoardProgressFirst"]</option>
+                </select>
+            </div>
         </div>
 
-        @if (VisibleJobs.Count == 0)
+        @if (visibleJobs.Count == 0)
         {
             <div class="job-overview-empty">
                 <i class="bi bi-inboxes" aria-hidden="true"></i>
@@ -188,10 +205,12 @@
         {
             @if (compactView)
             {
-                <JobOverviewCompactTable Jobs="VisibleJobs"
+                <JobOverviewCompactTable Jobs="visibleJobs"
                                          OperationJobs="jobs"
                                          SpecificationColumns="SpecificationColumns"
-                                         TotalJobs="@FilteredJobs.Count"
+                                         TotalJobs="@filteredJobs.Count"
+                                         Today="today"
+                                         CanViewMachineSchedule="canViewMachineSchedule"
                                          Refreshing="loading"
                                          OnRefresh="LoadAsync"
                                          OnShowMore="ShowMore" />
@@ -199,7 +218,7 @@
             else
             {
                 <div class="job-overview-list">
-                @foreach (var job in VisibleJobs)
+                @foreach (var job in visibleJobs)
                 {
                     <article class="job-overview-card" @key="job.RequestId">
                         <div class="job-overview-card-header">
@@ -338,21 +357,21 @@
                                             <li class="job-overview-process">
                                                 <span class="job-overview-stage-index">@stage.Sequence</span>
                                                 <div class="job-overview-stage-content">
-                                                    <strong>@StageName(stage.Name)</strong>
+                                                    <strong>@JobOverviewLabels.Stage(L, JobOverviewLabels.StageName(stage.Name))</strong>
                                                     <div class="job-overview-stage-meta">
-                                                        @if (!string.IsNullOrWhiteSpace(StageMachine(stage)))
+                                                        @if (!string.IsNullOrWhiteSpace(JobOverviewLabels.Machine(stage)))
                                                         {
-                                                            <span><i class="bi bi-gear" aria-hidden="true"></i> @StageMachine(stage)</span>
+                                                            <span><i class="bi bi-gear" aria-hidden="true"></i> @JobOverviewLabels.Machine(stage)</span>
                                                         }
                                                         @if (stage.PlannedStart.HasValue)
                                                         {
                                                             <span><i class="bi bi-calendar-event" aria-hidden="true"></i>
-                                                                @stage.PlannedStart.Value.ToString("yyyy-MM-dd HH:mm")</span>
+                                                                @JobOverviewLabels.Date(L, stage.PlannedStart, withTime: true)</span>
                                                         }
                                                     </div>
                                                 </div>
                                                 <span class="job-overview-stage-pill @StageCss(stage.State)">
-                                                    @StageLabel(stage.State)
+                                                    @JobOverviewLabels.State(L, stage.State)
                                                 </span>
                                                 @if (stage.NeedsReview)
                                                 {
@@ -379,43 +398,19 @@
                                 }
                                 @if (job.PlannedEnd.HasValue)
                                 {
-                                    <span>@L["PlannedEnd"]: <strong>@job.PlannedEnd.Value.ToString("yyyy-MM-dd")</strong></span>
+                                    <span>@L["PlannedEnd"]: <strong>@JobOverviewLabels.Date(L, job.PlannedEnd)</strong></span>
                                 }
                             </div>
-                            <div class="job-overview-card-actions">
-                                <a href="@job.EditUrl" class="btn btn-sm btn-outline-secondary">
-                                    @L["OpenJob"]
-                                </a>
-                                @if (job.Quantity > 0)
-                                {
-                                    <a href="@job.ProofUrl" class="btn btn-sm btn-outline-secondary">
-                                        @L["OpenApprovalProof"]
-                                    </a>
-                                }
-                                @if (job.ProductionOrderId.HasValue)
-                                {
-                                    <a href="@($"/production/orders/edit/{job.ProductionOrderId.Value}")"
-                                       class="btn btn-sm btn-primary">
-                                        @L["ProductionOrder"]
-                                    </a>
-                                }
-                                else if (job.QuotationId.HasValue)
-                                {
-                                    <a href="@($"/sales/quotations/edit/{job.QuotationId.Value}")"
-                                       class="btn btn-sm btn-outline-primary">
-                                        @L["Quotation"]
-                                    </a>
-                                }
-                            </div>
+                            <JobOverviewActions Job="job" CanViewMachineSchedule="canViewMachineSchedule" />
                         </footer>
                     </article>
                 }
                 </div>
             }
-            @if (FilteredJobs.Count > visibleCount)
+            @if (!compactView && filteredJobs.Count > visibleCount)
             {
                 <div class="job-overview-more">
-                    <span>@visibleCount / @FilteredJobs.Count @L["Jobs"]</span>
+                    <span>@string.Format(L["JobBoardResults"], visibleJobs.Count, filteredJobs.Count)</span>
                     <button type="button" class="btn btn-outline-primary"
                             @onclick="ShowMore">
                         @L["JobOverviewShowMore"]
@@ -434,20 +429,23 @@
     private string searchText = "";
     private string jobTypeFilter = "";
     private string statusFilter = "";
+    private string sortOrder = "recent";
     private DateTime? requestFrom;
     private DateTime? requestTo;
     private DateTime? deliveryFrom;
     private DateTime? deliveryTo;
 
-    private string DateText(string en, string fa) => L.IsPersian ? fa : en;
+    private bool HasDateFilters => requestFrom.HasValue || requestTo.HasValue || deliveryFrom.HasValue || deliveryTo.HasValue;
     private bool loading = true;
     private bool loaded;
     private bool canView;
+    private bool canCreateJob;
+    private bool canViewMachineSchedule;
     private string? error;
     private long? loadedRequestId;
     private bool firstLoad = true;
     private int visibleCount = 20;
-    private bool compactView;
+    private bool compactView = true;
 
     private IReadOnlyList<string> SpecificationColumns => jobs
         .SelectMany(row => row.SpecificationValues.Keys)
@@ -456,20 +454,34 @@
         .ToList();
 
 
-    private List<JobRow> FilteredJobs => jobs.Where(x => statusFilter switch
+    private IEnumerable<JobRow> FilterJobs(DateTime today)
     {
-        "not-started" => x.ProductionOrderId is null ||
-                         x.ProductionStatus is ProductionOrderStatus.Planned or
-                         ProductionOrderStatus.MaterialChecking or
-                         ProductionOrderStatus.WaitingForMaterial,
-        "active" => x.ProductionStatus is ProductionOrderStatus.InProduction or
-                     ProductionOrderStatus.ReadyToStart or ProductionOrderStatus.QualityControl,
-        "completed" => x.UsingRecordedOperations && x.JobProgressPercent == 100,
-        "shared" => x.SharedProductionRoute,
-        _ => true
-    }).ToList();
+        var filtered = jobs.Where(job => statusFilter switch
+        {
+            "not-started" => job.RequestStatus != SalesRequestStatus.Cancelled &&
+                (job.ProductionOrderId is null || job.ProductionStatus is ProductionOrderStatus.Planned or
+                    ProductionOrderStatus.MaterialChecking or ProductionOrderStatus.WaitingForMaterial),
+            "active" => job.IsProductionActive,
+            "overdue" => job.IsPastDue(today),
+            "completed" => job.IsProductionComplete,
+            "shared" => job.SharedProductionRoute,
+            _ => true
+        });
+        return sortOrder switch
+        {
+            "due" => filtered.OrderBy(job => job.RequestedDeliveryDate ?? DateTime.MaxValue),
+            "progress" => filtered.OrderByDescending(job => job.JobProgressPercent),
+            _ => filtered
+        };
+    }
 
-    private List<JobRow> VisibleJobs => FilteredJobs.Take(visibleCount).ToList();
+    private void SetStatus(string status)
+    {
+        statusFilter = status;
+        ResetVisibleCount();
+    }
+
+    private void ResetVisibleCount() => visibleCount = 20;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -486,12 +498,12 @@
         if (loading && loaded) return;
         if (requestFrom.HasValue && requestTo.HasValue && requestFrom.Value.Date > requestTo.Value.Date)
         {
-            error = DateText("Request date: From must not be after To.", "تاریخ ثبت درخواست: تاریخ ابتدا نباید بعد از تاریخ انتها باشد.");
+            error = L["JobBoardRequestRangeError"];
             return;
         }
         if (deliveryFrom.HasValue && deliveryTo.HasValue && deliveryFrom.Value.Date > deliveryTo.Value.Date)
         {
-            error = DateText("Delivery date: From must not be after To.", "تاریخ تحویل: تاریخ ابتدا نباید بعد از تاریخ انتها باشد.");
+            error = L["JobBoardDeliveryRangeError"];
             return;
         }
         loading = true;
@@ -507,6 +519,13 @@
                 jobs.Clear();
                 return;
             }
+
+            canCreateJob = await Permissions.HasPermissionAsync(principal, "Sales.Requests.Create");
+            canViewMachineSchedule = new[]
+            {
+                "Administrator", "ProductionManager", "Production Manager", "Manager",
+                "FloorManager", "Floor Manager", "Production", "CEO", "Ceo"
+            }.Any(principal.IsInRole);
 
             var parsedType = Enum.TryParse<SalesJobType>(jobTypeFilter, true, out var type)
                 ? type : (SalesJobType?)null;
@@ -538,6 +557,7 @@
         searchText = "";
         jobTypeFilter = "";
         statusFilter = "";
+        sortOrder = "recent";
         requestFrom = requestTo = deliveryFrom = deliveryTo = null;
         if (RequestId.HasValue)
             Navigation.NavigateTo("/production/jobs");
@@ -551,17 +571,6 @@
             await LoadAsync();
     }
 
-    private string StageLabel(StageState stage) => stage switch
-    {
-        StageState.NotScheduled => L["JobOverviewNotScheduled"],
-        StageState.Untracked => L["JobOverviewUntracked"],
-        StageState.Ready => L.TranslateEnum(ProductionOperationStatus.Ready),
-        StageState.Running => L.TranslateEnum(ProductionOperationStatus.Running),
-        StageState.Completed => L.TranslateEnum(ProductionOperationStatus.Completed),
-        StageState.Cancelled => L.TranslateEnum(ProductionOperationStatus.Cancelled),
-        _ => L.TranslateEnum(ProductionOperationStatus.Pending)
-    };
-
     private static string StageCss(StageState status) => status switch
     {
         StageState.Completed => "is-complete",
@@ -572,17 +581,4 @@
         _ => "is-pending"
     };
 
-    private static string StageName(string name)
-    {
-        var parts = name.Split(" | ", 2, StringSplitOptions.None);
-        return parts.Length == 2 ? parts[1] : name;
-    }
-
-    private static string? StageMachine(ProcessStage stage)
-    {
-        if (!string.IsNullOrWhiteSpace(stage.Machine))
-            return stage.Machine;
-        var parts = stage.Name.Split(" | ", 2, StringSplitOptions.None);
-        return parts.Length == 2 && parts[0] != "REVIEW" ? parts[0] : null;
-    }
 }

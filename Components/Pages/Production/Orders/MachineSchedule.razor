@@ -421,6 +421,9 @@
 </div>
 
 @code {
+    [SupplyParameterFromQuery(Name = "orderId")]
+    public long? FocusOrderId { get; set; }
+
     private readonly ProductionCalendarPeriod calendar = new();
 
     private bool canView;
@@ -433,6 +436,7 @@
     private bool isError;
     private string? message;
     private long? selectedOrderId;
+    private long? appliedFocusOrderId;
     private long? draggedOrderId;
     private long? draggedOperationId;
     private long? selectedOperationId;
@@ -614,6 +618,14 @@
         await ReloadAsync();
         if (SelectedOrder?.PlannedStartDate is DateTime start)
             calendar.Date = start;
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (FocusOrderId == appliedFocusOrderId) return;
+        appliedFocusOrderId = FocusOrderId;
+        if (canView && FocusOrderId is long orderId && orders.Any(order => order.Id == orderId))
+            SelectOrder(orderId);
     }
 
     // Import a route once per order. Never re-add operations that the manager deliberately

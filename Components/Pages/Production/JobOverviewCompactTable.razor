@@ -15,58 +15,47 @@
 
 @inject LocalizationService L
 
-<div class="job-overview-compact @(fullScreen ? "is-fullscreen" : "")"
-     @onkeydown="HandleFullScreenKey">
+<div class="job-overview-compact @(fullScreen ? "is-fullscreen" : "")" @onkeydown="HandleFullScreenKey">
+    @{
+        var groups = BuildColumnGroups();
+        var visibleGroups = groups.Select(group => group with
+        {
+            Columns = group.Columns.Where(column => column.Key != JobNumberKey && IsVisible(column.Key) &&
+                (group.Key != "Operations" || IsVisible(OperationGroupKey))).ToArray()
+        }).Where(group => group.Columns.Count > 0).ToArray();
+        var visibleCount = 1 + visibleGroups.Sum(group => group.Columns.Count);
+        var allCount = 1 + groups.Sum(group => group.Columns.Count(column => column.Key != JobNumberKey));
+    }
     @if (fullScreen)
     {
         <div class="job-overview-fullscreen-heading">
             <strong><i class="bi bi-table" aria-hidden="true"></i> @L["JobOverview"]</strong>
-            <div class="d-flex align-items-center gap-2"><span>@Jobs.Count / @TotalJobs @L["Jobs"]</span><EmployeeInbox /></div>
-        </div>
-    }
-    <div class="job-overview-compact-help">
-        <i class="bi bi-info-circle" aria-hidden="true"></i>
-        @L["JobOverviewCompactHint"]
-    </div>
-    @if (VisibleOperationColumns.Any())
-    {
-        <div class="job-overview-operation-legend">
-            <span class="job-overview-operation-key is-complete"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> @StageLabel(StageState.Completed)</span>
-            <span class="job-overview-operation-key is-running"><i class="bi bi-play-circle-fill" aria-hidden="true"></i> @StageLabel(StageState.Running)</span>
-            <span class="job-overview-operation-key is-pending"><i class="bi bi-circle" aria-hidden="true"></i> @StageLabel(StageState.Pending) / @StageLabel(StageState.NotScheduled)</span>
-            <span class="job-overview-operation-key is-not-required">— @T("Not required", "نیاز نیست")</span>
+            <EmployeeInbox />
         </div>
     }
     <div class="job-overview-column-toolbar">
-        <button type="button" class="btn @(fullScreen ? "btn-primary" : "btn-outline-primary") btn-sm"
-                aria-pressed="@(fullScreen ? "true" : "false")"
-                @onclick="ToggleFullScreen">
-            <i class="bi @(fullScreen ? "bi-fullscreen-exit" : "bi-fullscreen")" aria-hidden="true"></i>
-            @(fullScreen ? T("Exit full screen", "خروج از تمام‌صفحه") : T("Full screen", "تمام‌صفحه"))
-        </button>
-        @if (fullScreen)
-        {
-            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@Refreshing"
-                    @onclick="() => OnRefresh.InvokeAsync()">
-                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> @L["Refresh"]
-            </button>
-        }
         <button type="button" class="btn btn-outline-primary btn-sm" disabled="@loadingPreferences"
                 aria-expanded="@(showColumnPicker ? "true" : "false")" aria-controls="job-overview-column-picker"
                 @onclick="() => showColumnPicker = !showColumnPicker">
-            <i class="bi bi-layout-three-columns" aria-hidden="true"></i> @T("Choose columns", "انتخاب ستون‌ها")
+            <i class="bi bi-layout-three-columns" aria-hidden="true"></i> @L["JobBoardColumns"]
         </button>
-        @if (loadingPreferences)
+        <button type="button" class="btn btn-outline-secondary btn-sm"
+                aria-pressed="@(fullScreen ? "true" : "false")" @onclick="ToggleFullScreen">
+            <i class="bi @(fullScreen ? "bi-fullscreen-exit" : "bi-fullscreen")" aria-hidden="true"></i>
+            @L[fullScreen ? "JobBoardExitFullScreen" : "JobBoardFullScreen"]
+        </button>
+        @if (fullScreen)
         {
-            <span class="text-muted small" role="status">@L["Loading"]</span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@Refreshing" @onclick="OnRefresh">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> @L["Refresh"]
+            </button>
         }
-        else
-        {
-            <span class="text-muted small">@VisibleCount / @AllColumnCount @T("columns visible", "ستون قابل مشاهده")</span>
-        }
+        <span class="job-overview-column-count small">
+            @(loadingPreferences ? L["Loading"] : string.Format(L["JobBoardColumnsVisible"], visibleCount, allCount))
+        </span>
         @if (preferencesReady && HasChanges)
         {
-            <span class="text-muted small">@T("Unsaved changes", "تغییرات ذخیره نشده")</span>
+            <span class="small text-muted">@L["JobBoardUnsavedColumns"]</span>
         }
         @if (!string.IsNullOrWhiteSpace(preferenceMessage))
         {
@@ -74,67 +63,51 @@
         }
         @if (!loadingPreferences && !preferencesReady)
         {
-            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="LoadPreferencesAsync">@T("Retry", "تلاش مجدد")</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="LoadPreferencesAsync">@L["Retry"]</button>
         }
     </div>
+
     @if (showColumnPicker && preferencesReady)
     {
-        <section id="job-overview-column-picker" class="job-overview-column-picker">
+        <section id="job-overview-column-picker" class="job-overview-column-picker" aria-label="@L["JobBoardColumns"]">
             <div class="job-overview-column-picker-head">
                 <div>
-                    <strong>@T("Visible columns", "ستون‌های قابل مشاهده")</strong>
-                    <p>@T("Choose which fields to show. Your saved selection follows your account.", "فیلدهای مورد نظر را انتخاب کنید. انتخاب ذخیره‌شده در حساب کاربری شما باقی می‌ماند.")</p>
+                    <strong>@L["JobBoardColumns"]</strong>
+                    <p>@L["JobBoardColumnsDescription"]</p>
                 </div>
                 <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@savingPreferences" @onclick="() => showColumnPicker = false">
-                    <i class="bi bi-x-lg" aria-hidden="true"></i> @T("Close", "بستن")
+                    <i class="bi bi-x-lg" aria-hidden="true"></i> @L["Close"]
                 </button>
             </div>
             <div class="job-overview-column-picker-actions">
-                <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@savingPreferences" @onclick="ShowAll">@T("Show all", "نمایش همه")</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@savingPreferences" @onclick="HideOptional">@T("Hide optional columns", "پنهان کردن ستون‌های اختیاری")</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@(savingPreferences || !HasChanges)" @onclick="DiscardChanges">@T("Discard changes", "لغو تغییرات")</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@savingPreferences" @onclick="RestoreDefaults">@L["JobBoardDefaultColumns"]</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@savingPreferences" @onclick="ShowAll">@L["JobBoardShowAllColumns"]</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@(savingPreferences || !HasChanges)" @onclick="DiscardChanges">@L["JobBoardDiscardColumns"]</button>
             </div>
             <div class="job-overview-column-groups">
-                <fieldset disabled="@savingPreferences">
-                    <legend>@T("Order & production", "سفارش و تولید")</legend>
-                    <div class="job-overview-column-checks">
-                        <label class="job-overview-column-check"><input type="checkbox" checked disabled /><span>@T("Job title (pinned)", "عنوان کار (ثابت)")</span></label>
-                        @foreach (var key in FixedColumns)
-                        {
-                            var id = "field:" + key;
-                            <label class="job-overview-column-check" @key="id">
-                                <input type="checkbox" checked="@IsVisible(id)" @onchange="e => SetVisible(id, e.Value is true)" />
-                                <span>@(key == "RequestNumber" ? T("Job number (secondary)", "شماره کار (فرعی)") : L[key])</span>
-                            </label>
-                        }
-                    </div>
-                </fieldset>
-                @if (operationColumns.Count > 0)
+                @foreach (var group in groups)
                 {
-                    <fieldset disabled="@(savingPreferences || !IsVisible(OperationGroupKey))">
-                        <legend>@L["JobOverviewRequiredProcesses"]</legend>
+                    var allShown = GroupVisible(group);
+                    var groupLabel = L["JobBoardGroup" + group.Key];
+                    var operationEnabled = group.Key != "Operations" || IsVisible(OperationGroupKey);
+                    <fieldset disabled="@savingPreferences" @key="group.Key">
+                        <legend>@groupLabel</legend>
+                        <button type="button" class="btn btn-sm btn-link job-overview-group-toggle"
+                                aria-label="@($"{L[allShown ? "JobBoardHideGroup" : "JobBoardShowGroup"]} · {groupLabel}")"
+                                @onclick="() => SetGroupVisible(group, !allShown)">
+                            @L[allShown ? "JobBoardHideGroup" : "JobBoardShowGroup"]
+                        </button>
                         <div class="job-overview-column-checks">
-                            @foreach (var column in operationColumns)
+                            @if (group.Key == "Job")
+                            {
+                                <label class="job-overview-column-check"><input type="checkbox" checked disabled /> <span>@L["JobBoardPinnedJob"]</span></label>
+                            }
+                            @foreach (var column in group.Columns)
                             {
                                 <label class="job-overview-column-check" @key="column.Key">
-                                    <input type="checkbox" checked="@IsVisible(column.Key)" @onchange="e => SetVisible(column.Key, e.Value is true)" />
+                                    <input type="checkbox" checked="@(operationEnabled && IsVisible(column.Key))"
+                                           @onchange="e => SetGroupColumnVisible(group, column.Key, e.Value is true)" />
                                     <span>@column.Label</span>
-                                </label>
-                            }
-                        </div>
-                    </fieldset>
-                }
-                @if (SpecificationColumns.Count > 0)
-                {
-                    <fieldset disabled="@savingPreferences">
-                        <legend>@T("Job specifications", "مشخصات کار")</legend>
-                        <div class="job-overview-column-checks">
-                            @foreach (var key in SpecificationColumns)
-                            {
-                                var id = "spec:" + key;
-                                <label class="job-overview-column-check" @key="id">
-                                    <input type="checkbox" checked="@IsVisible(id)" @onchange="e => SetVisible(id, e.Value is true)" />
-                                    <span>@SpecificationLabel(key)</span>
                                 </label>
                             }
                         </div>
@@ -143,380 +116,167 @@
             </div>
             <div class="job-overview-column-save">
                 <button type="button" class="btn btn-primary btn-sm" disabled="@(savingPreferences || !HasChanges)" @onclick="SavePreferencesAsync">
-                    <i class="bi bi-floppy" aria-hidden="true"></i> @T("Save my columns", "ذخیره ستون‌های من")
+                    <i class="bi bi-floppy" aria-hidden="true"></i> @L["JobBoardSaveColumns"]
                 </button>
             </div>
         </section>
     }
-    <div class="job-overview-compact-scroll" role="region" tabindex="0"
-         aria-label="@L["JobOverviewCompactView"]">
+
+    <div class="job-overview-compact-scroll" role="region" tabindex="0" aria-label="@L["JobOverviewCompactView"]">
         <table class="job-overview-compact-table">
+            <colgroup span="1"></colgroup>
+            @foreach (var group in visibleGroups)
+            {
+                <colgroup span="@group.Columns.Count" @key="group.Key"></colgroup>
+            }
             <thead>
-                <tr>
-                    <th scope="col" class="job-overview-compact-pin">@L["JobTitle"]</th>
-                    @if (IsVisible("field:Customer"))
+                <tr class="job-overview-column-band">
+                    <th scope="col" rowspan="@(visibleGroups.Length == 0 ? 1 : 2)" class="job-overview-compact-pin">@L["JobTitle"]</th>
+                    @foreach (var group in visibleGroups)
                     {
-                        <th scope="col">@L["Customer"]</th>
-                    }
-                    @if (IsVisible("field:JobType"))
-                    {
-                        <th scope="col">@L["JobType"]</th>
-                    }
-                    @if (IsVisible("field:Quantity"))
-                    {
-                        <th scope="col">@L["Quantity"]</th>
-                    }
-                    @if (IsVisible("field:RequestDate"))
-                    {
-                        <th scope="col">@L["RequestDate"]</th>
-                    }
-                    @if (IsVisible("field:RequestedDeliveryDate"))
-                    {
-                        <th scope="col">@L["RequestedDeliveryDate"]</th>
-                    }
-                    @if (IsVisible("field:JobOverviewCompactRequestStatus"))
-                    {
-                        <th scope="col">@L["JobOverviewCompactRequestStatus"]</th>
-                    }
-                    @if (IsVisible("field:JobOverviewCompactProductionStatus"))
-                    {
-                        <th scope="col">@L["JobOverviewCompactProductionStatus"]</th>
-                    }
-                    @if (IsVisible("field:SalesOrder"))
-                    {
-                        <th scope="col">@L["SalesOrder"]</th>
-                    }
-                    @if (IsVisible("field:ProductionOrder"))
-                    {
-                        <th scope="col">@L["ProductionOrder"]</th>
-                    }
-                    @if (IsVisible("field:Quotation"))
-                    {
-                        <th scope="col">@L["Quotation"]</th>
-                    }
-                    @if (IsVisible("field:JobOverviewProcessProgress"))
-                    {
-                        <th scope="col">@L["JobOverviewProcessProgress"]</th>
-                    }
-                    @if (IsVisible("field:JobOverviewCompactCompletedStages"))
-                    {
-                        <th scope="col">@L["JobOverviewCompactCompletedStages"]</th>
-                    }
-                    @if (IsVisible("field:JobOverviewProducedQuantity"))
-                    {
-                        <th scope="col">@L["JobOverviewProducedQuantity"]</th>
-                    }
-                    @if (IsVisible("field:OrderedQuantity"))
-                    {
-                        <th scope="col">@L["OrderedQuantity"]</th>
-                    }
-                    @if (IsVisible("field:JobOverviewCompactQuantityProgress"))
-                    {
-                        <th scope="col">@L["JobOverviewCompactQuantityProgress"]</th>
-                    }
-                    @if (IsVisible("field:JobOverviewCompactSharedRoute"))
-                    {
-                        <th scope="col">@L["JobOverviewCompactSharedRoute"]</th>
-                    }
-                    @if (IsVisible("field:JobOverviewOrderWideProgress"))
-                    {
-                        <th scope="col">@L["JobOverviewOrderWideProgress"]</th>
-                    }
-                    @if (IsVisible("field:JobOverviewCompactVerifiedRoute"))
-                    {
-                        <th scope="col">@L["JobOverviewCompactVerifiedRoute"]</th>
-                    }
-                    @if (IsVisible("field:JobOverviewInvalidSpecs"))
-                    {
-                        <th scope="col">@L["JobOverviewInvalidSpecs"]</th>
-                    }
-                    @if (IsVisible("field:JobOverviewCompactPlannedStart"))
-                    {
-                        <th scope="col">@L["JobOverviewCompactPlannedStart"]</th>
-                    }
-                    @if (IsVisible("field:PlannedEnd"))
-                    {
-                        <th scope="col">@L["PlannedEnd"]</th>
-                    }
-                    @if (IsVisible("field:JobOverviewCompactActualStart"))
-                    {
-                        <th scope="col">@L["JobOverviewCompactActualStart"]</th>
-                    }
-                    @if (IsVisible("field:JobOverviewCompactActualEnd"))
-                    {
-                        <th scope="col">@L["JobOverviewCompactActualEnd"]</th>
-                    }
-                    @foreach (var column in VisibleOperationColumns)
-                    {
-                        <th scope="col" class="job-overview-compact-operation-heading" @key="column.Key">
-                            <span class="job-overview-operation-heading-label">@L["Operation"]</span>
-                            @column.Label
+                        <th scope="colgroup" colspan="@group.Columns.Count" class="@GroupCss(group.Key)" @key="group.Key">
+                            @L["JobBoardGroup" + group.Key]
                         </th>
-                    }
-                    @if (IsVisible("field:JobOverviewCompactItems"))
-                    {
-                        <th scope="col" class="job-overview-compact-wide">@L["JobOverviewCompactItems"]</th>
-                    }
-                    @if (IsVisible("field:Notes"))
-                    {
-                        <th scope="col" class="job-overview-compact-wide">@L["Notes"]</th>
-                    }
-                    @if (IsVisible("field:ProductionNotes"))
-                    {
-                        <th scope="col" class="job-overview-compact-wide">@L["ProductionNotes"]</th>
-                    }
-                    @foreach (var key in VisibleSpecificationColumns)
-                    {
-                        <th scope="col" class="job-overview-compact-spec" @key="key">
-                            @SpecificationLabel(key)
-                        </th>
-                    }
-                    @if (IsVisible("field:JobOverviewCompactActions"))
-                    {
-                        <th scope="col">@L["JobOverviewCompactActions"]</th>
                     }
                 </tr>
+                @if (visibleGroups.Length > 0)
+                {
+                    <tr class="job-overview-column-labels">
+                        @foreach (var group in visibleGroups)
+                        {
+                            @foreach (var column in group.Columns)
+                            {
+                                <th scope="col" class="@ColumnCss(column.Key, group.Key)" @key="column.Key">@column.Label</th>
+                            }
+                        }
+                    </tr>
+                }
             </thead>
             <tbody>
                 @foreach (var job in Jobs)
                 {
-                    <tr @key="job.RequestId">
+                    <tr @key="job.RequestId" class="@(job.IsPastDue(Today) ? "job-overview-overdue-row" : "")">
                         <th scope="row" class="job-overview-compact-pin">
                             <a class="job-title-primary" href="@job.EditUrl">@Display(job.Title)</a>
-                            @if (IsVisible("field:RequestNumber") && !string.Equals(job.Title, job.RequestNumber, StringComparison.OrdinalIgnoreCase))
+                            @if (IsVisible(JobNumberKey) && !string.Equals(job.Title, job.RequestNumber, StringComparison.OrdinalIgnoreCase))
                             {
                                 <a class="job-title-secondary" href="@($"/jobs/{job.RequestId}")" dir="ltr">@job.RequestNumber</a>
                             }
                         </th>
-                        @if (IsVisible("field:Customer"))
+                        @foreach (var group in visibleGroups)
                         {
-                            <td>@Display(job.Customer)</td>
-                        }
-                        @if (IsVisible("field:JobType"))
-                        {
-                            <td>@L.TranslateEnum(job.JobType)</td>
-                        }
-                        @if (IsVisible("field:Quantity"))
-                        {
-                            <td class="job-overview-compact-number">
-                                @(job.Quantity.HasValue ? job.Quantity.Value.ToString("N0") : "—")
-                            </td>
-                        }
-                        @if (IsVisible("field:RequestDate"))
-                        {
-                            <td class="job-overview-compact-date">@job.RequestDate.ToString("yyyy-MM-dd")</td>
-                        }
-                        @if (IsVisible("field:RequestedDeliveryDate"))
-                        {
-                            <td class="job-overview-compact-date">@FormatDate(job.RequestedDeliveryDate)</td>
-                        }
-                        @if (IsVisible("field:JobOverviewCompactRequestStatus"))
-                        {
-                            <td>@L.TranslateEnum(job.RequestStatus)</td>
-                        }
-                        @if (IsVisible("field:JobOverviewCompactProductionStatus"))
-                        {
-                            <td>
-                                @(job.ProductionStatus.HasValue ? L.TranslateEnum(job.ProductionStatus.Value) : "—")
-                            </td>
-                        }
-                        @if (IsVisible("field:SalesOrder"))
-                        {
-                            <td>
-                                @if (job.SalesOrderId.HasValue)
-                                {
-                                    <a href="@($"/sales/orders/edit/{job.SalesOrderId.Value}")">
-                                        @Display(job.SalesOrderNumber)
-                                    </a>
-                                }
-                                else { <span>—</span> }
-                            </td>
-                        }
-                        @if (IsVisible("field:ProductionOrder"))
-                        {
-                            <td>
-                                @if (job.ProductionOrderId.HasValue)
-                                {
-                                    <a href="@($"/production/orders/edit/{job.ProductionOrderId.Value}")">
-                                        @Display(job.ProductionOrderNumber)
-                                    </a>
-                                }
-                                else { <span>—</span> }
-                            </td>
-                        }
-                        @if (IsVisible("field:Quotation"))
-                        {
-                            <td>
-                                @if (job.QuotationId.HasValue)
-                                {
-                                    <a href="@($"/sales/quotations/edit/{job.QuotationId.Value}")">
-                                        @job.QuotationId.Value
-                                    </a>
-                                }
-                                else { <span>—</span> }
-                            </td>
-                        }
-                        @if (IsVisible("field:JobOverviewProcessProgress"))
-                        {
-                            <td class="job-overview-compact-number">
-                                @(job.JobProgressPercent.HasValue ? $"{job.JobProgressPercent.Value}%" : "—")
-                            </td>
-                        }
-                        @if (IsVisible("field:JobOverviewCompactCompletedStages"))
-                        {
-                            <td class="job-overview-compact-number">
-                                @job.CompletedStages / @job.ActiveStages
-                            </td>
-                        }
-                        @if (IsVisible("field:JobOverviewProducedQuantity"))
-                        {
-                            <td class="job-overview-compact-number">
-                                @(job.ProducedQuantity.HasValue ? job.ProducedQuantity.Value.ToString("N0") : "—")
-                            </td>
-                        }
-                        @if (IsVisible("field:OrderedQuantity"))
-                        {
-                            <td class="job-overview-compact-number">
-                                @(job.OrderedQuantity.HasValue ? job.OrderedQuantity.Value.ToString("N0") : "—")
-                            </td>
-                        }
-                        @if (IsVisible("field:JobOverviewCompactQuantityProgress"))
-                        {
-                            <td class="job-overview-compact-number">
-                                @(job.QuantityProgressPercent.HasValue ? $"{job.QuantityProgressPercent.Value}%" : "—")
-                            </td>
-                        }
-                        @if (IsVisible("field:JobOverviewCompactSharedRoute"))
-                        {
-                            <td>@YesNo(job.SharedProductionRoute)</td>
-                        }
-                        @if (IsVisible("field:JobOverviewOrderWideProgress"))
-                        {
-                            <td class="job-overview-compact-number">
-                                @(job.SharedOrderProgressPercent.HasValue ? $"{job.SharedOrderProgressPercent.Value}%" : "—")
-                            </td>
-                        }
-                        @if (IsVisible("field:JobOverviewCompactVerifiedRoute"))
-                        {
-                            <td>@YesNo(job.UsingRecordedOperations)</td>
-                        }
-                        @if (IsVisible("field:JobOverviewInvalidSpecs"))
-                        {
-                            <td>@YesNo(job.InvalidSpecifications)</td>
-                        }
-                        @if (IsVisible("field:JobOverviewCompactPlannedStart"))
-                        {
-                            <td class="job-overview-compact-date">@FormatDateTime(job.PlannedStart)</td>
-                        }
-                        @if (IsVisible("field:PlannedEnd"))
-                        {
-                            <td class="job-overview-compact-date">@FormatDateTime(job.PlannedEnd)</td>
-                        }
-                        @if (IsVisible("field:JobOverviewCompactActualStart"))
-                        {
-                            <td class="job-overview-compact-date">@FormatDateTime(job.ActualStart)</td>
-                        }
-                        @if (IsVisible("field:JobOverviewCompactActualEnd"))
-                        {
-                            <td class="job-overview-compact-date">@FormatDateTime(job.ActualEnd)</td>
-                        }
-                        @foreach (var column in VisibleOperationColumns)
-                        {
-                            var stage = FindStage(job, column.Key);
-                            if (stage is null)
+                            @foreach (var column in group.Columns)
                             {
-                                <td class="job-overview-compact-operation is-not-required" @key="column.Key" title="@T("Not required", "نیاز نیست")">—</td>
-                            }
-                            else
-                            {
-                                var completed = job.UsingRecordedOperations && stage.State == StageState.Completed;
-                                var state = completed ? StageState.Completed : stage.State == StageState.Completed ? StageState.Untracked : stage.State;
-                                <td class="job-overview-compact-operation @StageCss(state)" @key="column.Key">
-                                    <div class="job-overview-operation-status">
-                                        <i class="bi @StageIcon(state)" aria-hidden="true"></i>
-                                        <strong>@StageLabel(state)</strong>
-                                    </div>
-                                    <div class="job-overview-operation-detail">
-                                        <span>#@stage.Sequence</span>
-                                        @if (!string.IsNullOrWhiteSpace(StageMachine(stage)))
+                                var stage = group.Key == "Operations" ? FindStage(job, column.Key) : null;
+                                var state = stage is null ? StageState.NotScheduled :
+                                    !job.UsingRecordedOperations && stage.State == StageState.Completed ? StageState.Untracked : stage.State;
+                                <td class="@ColumnCss(column.Key, group.Key) @(group.Key == "Operations" ? stage is null ? "is-not-required" : StageCss(state) : "")"
+                                    @key="column.Key">
+                                    @if (group.Key == "Operations")
+                                    {
+                                        @if (stage is null)
                                         {
-                                            <span> · @StageMachine(stage)</span>
+                                            <span title="@L["JobBoardNotRequired"]">—</span>
                                         }
-                                    </div>
-                                    @if (stage.PlannedStart.HasValue || stage.PlannedEnd.HasValue)
-                                    {
-                                        <div class="job-overview-operation-dates" dir="ltr">
-                                            @FormatDateTime(stage.PlannedStart)
-                                            <span> → </span>
-                                            @FormatDateTime(stage.PlannedEnd)
-                                        </div>
+                                        else
+                                        {
+                                            <div class="job-overview-operation-status">
+                                                <i class="bi @StageIcon(state)" aria-hidden="true"></i> @JobOverviewLabels.State(L, state)
+                                            </div>
+                                            @if (JobOverviewLabels.Machine(stage) is string machine)
+                                            {
+                                                <div class="job-overview-operation-detail">@machine</div>
+                                            }
+                                            @if (stage.PlannedStart.HasValue || stage.PlannedEnd.HasValue)
+                                            {
+                                                <div class="job-overview-operation-dates" dir="ltr">
+                                                    @FormatDate(stage.PlannedStart, withTime: true) – @FormatDate(stage.PlannedEnd, withTime: true)
+                                                </div>
+                                            }
+                                            @if (stage.NeedsReview)
+                                            {
+                                                <div class="job-overview-operation-review">@L["JobOverviewRequiresRoutingReview"]</div>
+                                            }
+                                        }
                                     }
-                                    @if (stage.NeedsReview)
+                                    else if (column.Key.StartsWith("spec:", StringComparison.Ordinal))
                                     {
-                                        <div class="job-overview-operation-review">@L["JobOverviewRequiresRoutingReview"]</div>
+                                        @(job.SpecificationValues.TryGetValue(column.Key[5..], out var value)
+                                            ? Display(JobOverviewLabels.Value(L, value, column.Key[5..])) : "—")
+                                    }
+                                    else
+                                    {
+                                        @switch (column.Key)
+                                        {
+                                            case "field:JobOverviewCompactActions":
+                                                <JobOverviewActions Job="job" IconsOnly="true" CanViewMachineSchedule="CanViewMachineSchedule" />
+                                                break;
+                                            case "field:JobOverviewCompactProductionStatus":
+                                                @if (job.ProductionStatus.HasValue)
+                                                {
+                                                    <span class="job-overview-status-chip @(job.IsProductionComplete ? "is-complete" : job.IsProductionActive ? "is-active" : "")">@L.TranslateEnum(job.ProductionStatus.Value)</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="job-overview-status-chip">@L["JobOverviewNotScheduled"]</span>
+                                                    <div class="job-overview-request-status">@L.TranslateEnum(job.RequestStatus)</div>
+                                                }
+                                                break;
+                                            case "field:JobOverviewProcessProgress":
+                                                @if (job.JobProgressPercent is int progress)
+                                                {
+                                                    <div class="job-overview-row-progress">
+                                                        <progress max="100" value="@progress" aria-label="@L["JobOverviewProcessProgress"]"></progress>
+                                                        <span>@Percent(progress)</span>
+                                                    </div>
+                                                }
+                                                else { <span title="@L["JobBoardNoProgress"]">—</span> }
+                                                break;
+                                            case "field:RequestedDeliveryDate":
+                                                <span dir="ltr">@FormatDate(job.RequestedDeliveryDate)</span>
+                                                @if (job.IsPastDue(Today))
+                                                {
+                                                    <div class="job-overview-overdue-label" title="@L["JobBoardOverdueHint"]">
+                                                        <i class="bi bi-clock-history" aria-hidden="true"></i> @L["JobBoardOverdue"]
+                                                    </div>
+                                                }
+                                                break;
+                                            case "field:Quotation" when job.QuotationId is long quotationId:
+                                                <a href="@($"/sales/quotations/edit/{quotationId}")" dir="ltr">@Display(job.QuotationNumber ?? quotationId.ToString())</a>
+                                                break;
+                                            case "field:SalesOrder" when job.SalesOrderId is long salesOrderId:
+                                                <a href="@($"/sales/orders/edit/{salesOrderId}")" dir="ltr">@Display(job.SalesOrderNumber)</a>
+                                                break;
+                                            case "field:ProductionOrder" when job.ProductionOrderId is long productionOrderId:
+                                                <a href="@($"/production/orders/edit/{productionOrderId}")" dir="ltr">@Display(job.ProductionOrderNumber)</a>
+                                                break;
+                                            default:
+                                                @FieldValue(job, column.Key)
+                                                break;
+                                        }
                                     }
                                 </td>
                             }
-                        }
-                        @if (IsVisible("field:JobOverviewCompactItems"))
-                        {
-                            <td class="job-overview-compact-wide">@Display(job.RequestItems)</td>
-                        }
-                        @if (IsVisible("field:Notes"))
-                        {
-                            <td class="job-overview-compact-wide">@Display(job.RequestNotes)</td>
-                        }
-                        @if (IsVisible("field:ProductionNotes"))
-                        {
-                            <td class="job-overview-compact-wide">@Display(job.ProductionNotes)</td>
-                        }
-                        @foreach (var key in VisibleSpecificationColumns)
-                        {
-                            <td class="job-overview-compact-spec" @key="key">
-                                @Display(SpecificationValue(job, key))
-                            </td>
-                        }
-                        @if (IsVisible("field:JobOverviewCompactActions"))
-                        {
-                            <td class="job-overview-compact-links">
-                                <a href="@job.EditUrl">@L["OpenJob"]</a>
-                                @if (job.Quantity > 0)
-                                {
-                                    <a href="@job.ProofUrl">@L["OpenApprovalProof"]</a>
-                                }
-                                @if (job.ProductionOrderId.HasValue)
-                                {
-                                    <a href="@($"/production/orders/edit/{job.ProductionOrderId.Value}")">
-                                        @L["ProductionOrder"]
-                                    </a>
-                                }
-                                else if (job.QuotationId.HasValue)
-                                {
-                                    <a href="@($"/sales/quotations/edit/{job.QuotationId.Value}")">
-                                        @L["Quotation"]
-                                    </a>
-                                }
-                            </td>
                         }
                     </tr>
                 }
             </tbody>
         </table>
     </div>
-    @if (fullScreen && Jobs.Count < TotalJobs)
-    {
-        <div class="job-overview-fullscreen-footer">
-            <span>@Jobs.Count / @TotalJobs @L["Jobs"]</span>
-            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="() => OnShowMore.InvokeAsync()">
-                @L["JobOverviewShowMore"]
-            </button>
-        </div>
-    }
+    <div class="job-overview-compact-footer">
+        <span role="status">@string.Format(L["JobBoardResults"], Jobs.Count, TotalJobs)</span>
+        @if (Jobs.Count < TotalJobs)
+        {
+            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="OnShowMore">@L["JobOverviewShowMore"]</button>
+        }
+    </div>
 </div>
 
 @code {
     [Parameter] public int TotalJobs { get; set; }
     [Parameter] public bool Refreshing { get; set; }
+    [Parameter] public bool CanViewMachineSchedule { get; set; }
+    [Parameter] public DateTime Today { get; set; }
     [Parameter] public EventCallback OnRefresh { get; set; }
     [Parameter] public EventCallback OnShowMore { get; set; }
 
@@ -541,13 +301,14 @@
     public IReadOnlyList<JobRow>? OperationJobs { get; set; }
 
     private const string OperationGroupKey = "field:JobOverviewRequiredProcesses";
-    private sealed record OperationColumn(string Key, string Label, int FirstSequence);
+    private const string JobNumberKey = "field:RequestNumber";
+    private const string DefaultPresetKey = "preset:overview";
+    private const string ShowPrefix = "show:";
+    private sealed record Column(string Key, string Label);
+    private sealed record ColumnGroup(string Key, IReadOnlyList<Column> Columns);
+    private sealed record OperationColumn(string Key, string Name, int Occurrence, int FirstSequence);
     private List<OperationColumn> operationColumns = new();
     private Dictionary<long, Dictionary<string, ProcessStage>> stageLookup = new();
-
-    private IEnumerable<OperationColumn> VisibleOperationColumns => IsVisible(OperationGroupKey)
-        ? operationColumns.Where(x => IsVisible(x.Key))
-        : Enumerable.Empty<OperationColumn>();
 
     protected override void OnParametersSet()
     {
@@ -559,20 +320,19 @@
             var stages = new Dictionary<string, ProcessStage>(StringComparer.OrdinalIgnoreCase);
             foreach (var stage in job.Stages.OrderBy(x => x.Sequence))
             {
-                var name = StageName(stage.Name).Trim();
+                var name = JobOverviewLabels.StageName(stage.Name).Trim();
                 var count = occurrences.GetValueOrDefault(name) + 1;
                 occurrences[name] = count;
                 // Separate repeated operations without mixing up different jobs.
                 var key = "operation:" + count + ":" + name;
-                var label = count == 1 ? name : $"{name} ({count})";
                 stages[key] = stage;
                 if (!columns.TryGetValue(key, out var existing) || stage.Sequence < existing.FirstSequence)
-                    columns[key] = new OperationColumn(key, label, stage.Sequence);
+                    columns[key] = new OperationColumn(key, name, count, stage.Sequence);
             }
             stageLookup[job.RequestId] = stages;
         }
         operationColumns = columns.Values.OrderBy(x => x.FirstSequence)
-            .ThenBy(x => x.Label, StringComparer.OrdinalIgnoreCase).ToList();
+            .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     private ProcessStage? FindStage(JobRow job, string key) =>
@@ -603,40 +363,91 @@
     // These are non-secret UI settings, separate from authentication credentials.
     private const string PreferenceProvider = "HAMICHAP.Preferences";
     private const string PreferenceName = "ProductionJobs.Compact.HiddenColumns.v1";
-    private static readonly string[] FixedColumns =
+    private static readonly HashSet<string> DefaultColumns = new(StringComparer.OrdinalIgnoreCase)
     {
-        "RequestNumber",
-        "Customer",
-        "JobType",
-        "Quantity",
-        "RequestDate",
-        "RequestedDeliveryDate",
-        "JobOverviewCompactRequestStatus",
-        "JobOverviewCompactProductionStatus",
-        "SalesOrder",
-        "ProductionOrder",
-        "Quotation",
-        "JobOverviewProcessProgress",
-        "JobOverviewCompactCompletedStages",
-        "JobOverviewProducedQuantity",
-        "OrderedQuantity",
-        "JobOverviewCompactQuantityProgress",
-        "JobOverviewCompactSharedRoute",
-        "JobOverviewOrderWideProgress",
-        "JobOverviewCompactVerifiedRoute",
-        "JobOverviewInvalidSpecs",
-        "JobOverviewCompactPlannedStart",
-        "PlannedEnd",
-        "JobOverviewCompactActualStart",
-        "JobOverviewCompactActualEnd",
-        "JobOverviewRequiredProcesses",
-        "JobOverviewCompactItems",
-        "Notes",
-        "ProductionNotes",
-        "JobOverviewCompactActions"
+        JobNumberKey, "field:Customer", "field:JobType", "field:Quantity",
+        "field:JobOverviewCompactProductionStatus", "field:JobOverviewProcessProgress",
+        "field:RequestedDeliveryDate", "field:JobOverviewCompactActions"
     };
-    private HashSet<string> hidden = new(StringComparer.OrdinalIgnoreCase);
-    private HashSet<string> savedHidden = new(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly (string Group, string[] Fields)[] FixedGroups =
+    {
+        ("Job", new[] { "RequestNumber", "Customer", "JobType", "Quantity" }),
+        ("Progress", new[] { "JobOverviewCompactProductionStatus", "JobOverviewProcessProgress",
+            "JobOverviewCompactCompletedStages", "JobOverviewProducedQuantity", "OrderedQuantity",
+            "JobOverviewCompactQuantityProgress", "JobOverviewCompactSharedRoute", "JobOverviewOrderWideProgress",
+            "JobOverviewCompactVerifiedRoute", "JobOverviewInvalidSpecs" }),
+        ("Schedule", new[] { "RequestedDeliveryDate", "RequestDate", "JobOverviewCompactPlannedStart",
+            "PlannedEnd", "JobOverviewCompactActualStart", "JobOverviewCompactActualEnd" }),
+        ("Actions", new[] { "JobOverviewCompactActions" }),
+        ("Sales", new[] { "JobOverviewCompactRequestStatus", "Quotation", "SalesOrder", "ProductionOrder" }),
+        ("Notes", new[] { "JobOverviewCompactItems", "Notes", "ProductionNotes" })
+    };
+
+    private static readonly string[] SpecificationGroups =
+        { "Materials", "Printing", "Finishing", "Artwork", "Other" };
+
+    private List<ColumnGroup> BuildColumnGroups()
+    {
+        var groups = FixedGroups.Select(group => new ColumnGroup(group.Group, group.Fields
+            .Select(key => new Column("field:" + key, FieldLabel(key))).ToArray())).ToList();
+        if (operationColumns.Count > 0)
+        {
+            groups.Insert(groups.Count - 1, new ColumnGroup("Operations", operationColumns.Select(column =>
+            {
+                var label = JobOverviewLabels.Stage(L, column.Name);
+                return new Column(column.Key, column.Occurrence == 1 ? label : $"{label} ({column.Occurrence})");
+            }).ToArray()));
+        }
+        var specifications = SpecificationColumns.ToLookup(SpecificationGroup);
+        groups.AddRange(SpecificationGroups.Where(group => specifications.Contains(group)).Select(group =>
+            new ColumnGroup(group, specifications[group].Select(key => new Column("spec:" + key, JobOverviewLabels.Field(L, key)))
+                .OrderBy(column => column.Label, StringComparer.CurrentCultureIgnoreCase).ToArray())));
+        return groups;
+    }
+
+    private string FieldLabel(string key) => L[key switch
+    {
+        "RequestNumber" => "JobBoardJobNumber",
+        "RequestedDeliveryDate" => "JobBoardDueDate",
+        "JobOverviewInvalidSpecs" => "JobBoardRoutingDataIssue",
+        _ => key
+    }];
+
+    private static string SpecificationGroup(string key) => key.ToLowerInvariant() switch
+    {
+        "papertype" or "materialplan" or "grammage" or "rollgrammage" or "beforecutlengthcm" or "beforecutwidthcm" or
+        "cutlengthcm" or "cutwidthcm" or "sheetsarecut" or "sheetorientation" or "sheetcount" or "printrunsheets" or
+        "labelpull" or "labelwidth" or "gapbetweenlabels" or "labelquantity" or "rolldiameter" or "rollorientation" => "Materials",
+        "zinc" or "colorcount" or "printingplatecountoverride" or "plateprovider" or "printingnotes" or
+        "pantonecolors" or "frontpantonecolors" or "backpantonecolors" or "frontpantoneswatches" or
+        "backpantoneswatches" or "frontcmykcolors" or "backcmykcolors" or "mixedfrontcolors" or "mixedbackcolors" => "Printing",
+        "hasinspector" or "hassample" or "requireditems" or "selectedservices" or "toolingproviders" or
+        "finishingdetails" or "finishtype" or "die" or "cliche" or "handgluing" or "machinegluing" or "workflowfields" or
+        "delamrelamcolor" => "Finishing",
+        "artworkfiles" or "artworkrelativepath" or "artworkoriginalfilename" or "finishedproductitemid" or "ordernumber" or
+        "jobtitle" or "referrer" => "Artwork",
+        _ => "Other"
+    };
+
+    private static string GroupCss(string group) => "job-overview-group-" + group.ToLowerInvariant();
+
+    private static string ColumnCss(string key, string group)
+    {
+        var cell = group switch
+        {
+            "Operations" => "job-overview-compact-operation",
+            "Notes" => "job-overview-compact-wide",
+            "Schedule" => "job-overview-compact-date",
+            "Actions" => "job-overview-compact-links",
+            _ when key.StartsWith("spec:", StringComparison.Ordinal) => "job-overview-compact-spec",
+            _ => ""
+        };
+        return $"{GroupCss(group)} {cell}";
+    }
+
+    private HashSet<string> hidden = DefaultPreferences();
+    private HashSet<string> savedHidden = DefaultPreferences();
     private string? preferenceUserId;
     private bool loadingPreferences = true;
     private bool preferencesReady;
@@ -645,12 +456,13 @@
     private bool preferenceError;
     private string? preferenceMessage;
 
-    private string T(string en, string fa) => L.IsPersian ? fa : en;
-    private bool IsVisible(string key) => !hidden.Contains(key);
-    private IEnumerable<string> VisibleSpecificationColumns => SpecificationColumns.Where(x => IsVisible("spec:" + x));
-    private int AllColumnCount => 1 + FixedColumns.Length - 2 + SpecificationColumns.Count + operationColumns.Count;
-    private int VisibleCount => 1 + FixedColumns.Count(x => x != "JobOverviewRequiredProcesses" && x != "RequestNumber" && IsVisible("field:" + x))
-        + VisibleSpecificationColumns.Count() + VisibleOperationColumns.Count();
+    private bool IsVisible(string key) => hidden.Contains(ShowPrefix + key) ||
+        (!hidden.Contains(key) && (!hidden.Contains(DefaultPresetKey) ||
+            DefaultColumns.Contains(key) || key.StartsWith("operation:", StringComparison.OrdinalIgnoreCase)));
+
+    private bool GroupVisible(ColumnGroup group) =>
+        (group.Key != "Operations" || IsVisible(OperationGroupKey)) && group.Columns.All(column => IsVisible(column.Key));
+
     private bool HasChanges => !hidden.SetEquals(savedHidden);
 
     protected override Task OnInitializedAsync() => LoadPreferencesAsync();
@@ -671,8 +483,8 @@
         preferencesReady = false;
         preferenceMessage = null;
         preferenceError = false;
-        hidden.Clear();
-        savedHidden.Clear();
+        hidden = DefaultPreferences();
+        savedHidden = DefaultPreferences();
         preferenceUserId = null;
         try
         {
@@ -683,8 +495,9 @@
             var value = await db.UserTokens.AsNoTracking()
                 .Where(x => x.UserId == userId && x.LoginProvider == PreferenceProvider && x.Name == PreferenceName)
                 .Select(x => x.Value).FirstOrDefaultAsync();
-            if (!string.IsNullOrWhiteSpace(value))
-                savedHidden = new HashSet<string>(JsonSerializer.Deserialize<string[]>(value) ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+            savedHidden = string.IsNullOrWhiteSpace(value)
+                ? DefaultPreferences()
+                : new HashSet<string>(JsonSerializer.Deserialize<string[]>(value) ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
             savedHidden.Remove("field:JobTitle");
             hidden = new HashSet<string>(savedHidden, StringComparer.OrdinalIgnoreCase);
             preferenceUserId = userId;
@@ -694,7 +507,7 @@
         {
             Logger.LogWarning(ex, "Could not load compact job column preferences");
             preferenceError = true;
-            preferenceMessage = T("Could not load saved columns.", "بارگذاری ستون‌های ذخیره‌شده انجام نشد.");
+            preferenceMessage = L["JobBoardColumnsLoadError"];
         }
         finally { loadingPreferences = false; }
     }
@@ -702,7 +515,10 @@
     private void SetVisible(string key, bool visible)
     {
         if (!preferencesReady || savingPreferences || key.Equals("field:JobTitle", StringComparison.OrdinalIgnoreCase)) return;
-        if (visible) hidden.Remove(key); else hidden.Add(key);
+        hidden.Remove(key);
+        hidden.Remove(ShowPrefix + key);
+        if (visible != IsVisible(key))
+            hidden.Add(visible ? ShowPrefix + key : key);
         preferenceMessage = null;
     }
 
@@ -712,12 +528,34 @@
         preferenceMessage = null;
     }
 
-    private void HideOptional()
+    private static HashSet<string> DefaultPreferences() => new(StringComparer.OrdinalIgnoreCase) { DefaultPresetKey };
+
+    private void RestoreDefaults()
     {
-        // Retain preferences for specification keys not present in this search.
-        hidden.UnionWith(FixedColumns.Select(x => "field:" + x));
-        hidden.UnionWith(SpecificationColumns.Select(x => "spec:" + x));
+        hidden = DefaultPreferences();
         preferenceMessage = null;
+    }
+
+    private void SetGroupVisible(ColumnGroup group, bool visible)
+    {
+        if (group.Key == "Operations")
+        {
+            SetVisible(OperationGroupKey, visible);
+            if (!visible) return;
+        }
+        foreach (var column in group.Columns)
+            SetVisible(column.Key, visible);
+    }
+
+    private void SetGroupColumnVisible(ColumnGroup group, string key, bool visible)
+    {
+        if (visible && group.Key == "Operations" && !IsVisible(OperationGroupKey))
+        {
+            foreach (var column in group.Columns)
+                SetVisible(column.Key, false);
+            SetVisible(OperationGroupKey, true);
+        }
+        SetVisible(key, visible);
     }
 
     private void DiscardChanges()
@@ -750,13 +588,13 @@
             await db.SaveChangesAsync();
             await transaction.CommitAsync();
             savedHidden = new HashSet<string>(snapshot, StringComparer.OrdinalIgnoreCase);
-            preferenceMessage = T("Saved to your account.", "در حساب کاربری شما ذخیره شد.");
+            preferenceMessage = L["JobBoardColumnsSaved"];
         }
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Could not save compact job column preferences");
             preferenceError = true;
-            preferenceMessage = T("Could not save columns. Try again.", "ذخیره ستون‌ها انجام نشد. دوباره تلاش کنید.");
+            preferenceMessage = L["JobBoardColumnsSaveError"];
         }
         finally { savingPreferences = false; }
     }
@@ -764,61 +602,35 @@
     private static string Display(string? value) =>
         string.IsNullOrWhiteSpace(value) ? "—" : value;
 
-    private static string FormatDate(DateTime? value) =>
-        value?.ToString("yyyy-MM-dd") ?? "—";
+    private string FormatDate(DateTime? date, bool withTime = false) => JobOverviewLabels.Date(L, date, withTime);
 
-    private static string FormatDateTime(DateTime? value) =>
-        value?.ToString("yyyy-MM-dd HH:mm") ?? "—";
-
-    private string YesNo(bool value) => L[value ? "Yes" : "No"];
-
-    private static string SpecificationValue(JobRow job, string key) =>
-        job.SpecificationValues.TryGetValue(key, out var value) ? value : "";
-
-    private string SpecificationLabel(string key)
+    private string FieldValue(JobRow job, string key) => key switch
     {
-        // Existing resource keys cover most typed Roll/Sheet fields.
-        var resourceKey = key switch
-        {
-            "PantoneColors" => "RollPantoneColors",
-            "ArtworkRelativePath" => "JobOverviewCompactArtworkPath",
-            "ArtworkOriginalFileName" => "JobOverviewCompactArtworkName",
-            "FinishedProductItemId" => "JobOverviewCompactFinishedItem",
-            _ => key
-        };
-
-        var localized = L[resourceKey];
-        if (!string.Equals(localized, resourceKey, StringComparison.Ordinal))
-            return localized;
-
-        // A future JSON field remains visible even without a translation.
-        return System.Text.RegularExpressions.Regex.Replace(
-            key, "(?<=[a-z0-9])(?=[A-Z])", " ");
-    }
-
-    private string StageLabel(StageState stage) => stage switch
-    {
-        StageState.NotScheduled => L["JobOverviewNotScheduled"],
-        StageState.Untracked => L["JobOverviewUntracked"],
-        StageState.Ready => L.TranslateEnum(ProductionOperationStatus.Ready),
-        StageState.Running => L.TranslateEnum(ProductionOperationStatus.Running),
-        StageState.Completed => L.TranslateEnum(ProductionOperationStatus.Completed),
-        StageState.Cancelled => L.TranslateEnum(ProductionOperationStatus.Cancelled),
-        _ => L.TranslateEnum(ProductionOperationStatus.Pending)
+        "field:Customer" => Display(job.Customer),
+        "field:JobType" => L.TranslateEnum(job.JobType),
+        "field:Quantity" => Number(job.Quantity),
+        "field:RequestDate" => FormatDate(job.RequestDate),
+        "field:JobOverviewCompactRequestStatus" => L.TranslateEnum(job.RequestStatus),
+        "field:JobOverviewCompactCompletedStages" => job.UsingRecordedOperations
+            ? $"{job.CompletedStages} / {job.ActiveStages}" : "—",
+        "field:JobOverviewProducedQuantity" => Number(job.ProducedQuantity),
+        "field:OrderedQuantity" => Number(job.OrderedQuantity),
+        "field:JobOverviewCompactQuantityProgress" => Percent(job.QuantityProgressPercent),
+        "field:JobOverviewCompactSharedRoute" => YesNo(job.SharedProductionRoute),
+        "field:JobOverviewOrderWideProgress" => Percent(job.SharedOrderProgressPercent),
+        "field:JobOverviewCompactVerifiedRoute" => YesNo(job.UsingRecordedOperations),
+        "field:JobOverviewInvalidSpecs" => YesNo(job.InvalidSpecifications),
+        "field:JobOverviewCompactPlannedStart" => FormatDate(job.PlannedStart, withTime: true),
+        "field:PlannedEnd" => FormatDate(job.PlannedEnd, withTime: true),
+        "field:JobOverviewCompactActualStart" => FormatDate(job.ActualStart, withTime: true),
+        "field:JobOverviewCompactActualEnd" => FormatDate(job.ActualEnd, withTime: true),
+        "field:JobOverviewCompactItems" => Display(job.RequestItems),
+        "field:Notes" => Display(job.RequestNotes),
+        "field:ProductionNotes" => Display(job.ProductionNotes),
+        _ => "—"
     };
 
-    private static string StageName(string name)
-    {
-        var parts = name.Split(" | ", 2, StringSplitOptions.None);
-        return parts.Length == 2 ? parts[1] : name;
-    }
-
-    private static string? StageMachine(ProcessStage stage)
-    {
-        if (!string.IsNullOrWhiteSpace(stage.Machine))
-            return stage.Machine;
-
-        var parts = stage.Name.Split(" | ", 2, StringSplitOptions.None);
-        return parts.Length == 2 && parts[0] != "REVIEW" ? parts[0] : null;
-    }
+    private static string Number(decimal? value) => value?.ToString("N0") ?? "—";
+    private static string Percent(int? value) => value.HasValue ? $"{value.Value}%" : "—";
+    private string YesNo(bool value) => L[value ? "Yes" : "No"];
 }
