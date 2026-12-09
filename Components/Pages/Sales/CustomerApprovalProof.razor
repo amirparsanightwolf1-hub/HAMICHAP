@@ -374,6 +374,13 @@
                                         }
                                     </div>
                                 }
+                                @if (IsDelamRelamSelected)
+                                {
+                                    <div class="proof-pantone-chip mt-2">
+                                        <strong>@LocalizationService["ServiceDelamRelam"]</strong>
+                                        <span>@T("Colour:", "رنگ:") @(!string.IsNullOrWhiteSpace(delamRelamColor) ? delamRelamColor : T("Not specified", "مشخص نشده"))</span>
+                                    </div>
+                                }
                                 <div class="proof-muted mt-1">@LocalizationService["RollPantoneProofDisclaimer"]</div>
                             }
                             <div class="proof-muted mt-2">@LocalizationService["HighlightedTilesExplain"]</div>
@@ -507,6 +514,7 @@
     private string artworkFileName = "";
     private string rollOrientation = "";
     private List<RollPantoneColor> rollPantoneColors = new();
+    private string delamRelamColor = "";
     private HashSet<string> frontCmyk = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string> backCmyk = new(StringComparer.OrdinalIgnoreCase);
     private string frontPantoneColors = "";
@@ -573,6 +581,10 @@
 
     private bool IsServiceSelected(string storedValue) =>
         selectedServices.Contains(storedValue, StringComparer.OrdinalIgnoreCase);
+
+    private bool IsDelamRelamSelected =>
+        IsServiceSelected(RollFinishingServices.DelamRelamServiceValue) ||
+        IsServiceSelected(RollFinishingServices.LegacyDelamRelamServiceValue);
 
     private string GetRollFinishingDetail(string service, string key) =>
         rollFinishingDetails.TryGetValue(service, out var details) && details.TryGetValue(key, out var value)
@@ -641,6 +653,7 @@
                     artworkFiles.Add(new JobArtworkFile { RelativePath = artworkPath, OriginalFileName = artworkFileName });
                 rollOrientation = spec.RollOrientation ?? "";
                 rollPantoneColors = spec.PantoneColors ?? new();
+                delamRelamColor = spec.DelamRelamColor ?? "";
                 LoadCmykSelections(request.JobSpecificationJson);
                 rollDimensions = new()
                 {
