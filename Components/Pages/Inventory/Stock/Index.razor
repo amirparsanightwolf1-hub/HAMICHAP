@@ -10,7 +10,7 @@
 @inject PermissionService Permissions
 @inject InventoryAlertService InventoryAlerts
 
-@inject ApplicationDbContext Db
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
 @inject LocalizationService LocalizationService
 
 <PageTitle>
@@ -60,10 +60,13 @@ else
     </details>
 
     <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="@(LocalizationService.IsPersian ? "نوع موجودی" : "Stock area")">
-        <button type="button" class="btn @(stockArea == "storage" ? "btn-primary" : "btn-outline-secondary")" @onclick='() => ChangeStockArea("storage")'>@(LocalizationService.IsPersian ? "موجودی انبار" : "Stored stock")</button>
-        <button type="button" class="btn @(stockArea == "materials" ? "btn-primary" : "btn-outline-secondary")" @onclick='() => ChangeStockArea("materials")'>@(LocalizationService.IsPersian ? "مواد اولیه و ملزومات" : "Materials & supplies")</button>
-        <button type="button" class="btn @(stockArea == "finished" ? "btn-primary" : "btn-outline-secondary")" @onclick='() => ChangeStockArea("finished")'>@(LocalizationService.IsPersian ? "محصول نهایی" : "Finished goods")</button>
-        <button type="button" class="btn @(stockArea == "production" ? "btn-primary" : "btn-outline-secondary")" @onclick='() => ChangeStockArea("production")'>@(LocalizationService.IsPersian ? "موجودی سالن تولید" : "Production floor")</button>
+        @foreach (var area in StockWorkbook.Areas)
+        {
+            <button type="button" class="btn @(stockArea == area ? "btn-primary" : "btn-outline-secondary")"
+                    aria-pressed="@(stockArea == area ? "true" : "false")" @onclick="() => ChangeStockArea(area)">
+                @StockWorkbook.AreaName(area, LocalizationService.IsPersian)
+            </button>
+        }
     </div>
 
     <!-- =========================================
@@ -157,9 +160,107 @@ else
 
             </div>
 
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                <button type="button" class="btn btn-outline-primary" @onclick="ExportExcel" disabled="@workbookBusy">
+                    <i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i>
+                    @WorkbookText("Export Excel", "خروجی اکسل")
+                </button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="ToggleExcelImport" disabled="@workbookBusy"
+                        aria-expanded="@(showExcelImport ? "true" : "false")">
+                    <i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>
+                    @WorkbookText("Import Excel", "ورود فایل اکسل")
+                </button>
+            </div>
+            @if (showExcelImport)
+            {
+                <div class="mt-3">
+                    <label for="stock-workbook" class="form-label">@WorkbookText("Stock counts (.xlsx)", "شمارش موجودی (‎.xlsx)")</label>
+                    <InputFile @key="workbookInputVersion" id="stock-workbook" class="form-control" accept=".xlsx"
+                               OnChange="ImportExcel" disabled="@workbookBusy" aria-describedby="stock-workbook-help" />
+                    <div id="stock-workbook-help" class="form-text">
+                        @WorkbookText("Use an Excel export from this page, or add Item code, Customer code, and On hand to the first row of your own workbook. Leave the customer code blank for company stock. Your own workbook is compared with the selected stock tab.",
+                            "از خروجی اکسل این صفحه استفاده کنید یا ستون‌های کد کالا، کد مشتری و موجودی فیزیکی را در سطر اول فایل خود قرار دهید. برای موجودی شرکت کد مشتری را خالی بگذارید. مقادیر فایل شما با زبانه انتخاب‌شده موجودی مقایسه می‌شوند.")
+                    </div>
+                </div>
+            }
+            @if (workbookBusy)
+            {
+                <div class="text-muted mt-2" role="status">@LocalizationService["Loading"]</div>
+            }
+            @if (workbookError is not null)
+            {
+                <div class="alert alert-warning mt-3 mb-0" role="alert">@workbookError</div>
+            }
+
         </div>
 
     </div>
+
+    @if (countReview is { } review)
+    {
+        <section class="card mb-4" aria-labelledby="stock-count-review">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h4 class="h6 mb-1" id="stock-count-review">@WorkbookText("Imported stock counts", "مقادیر موجودی واردشده")</h4>
+                    <div class="small text-muted">
+                        @StockWorkbook.AreaName(review.Area, LocalizationService.IsPersian) · @review.FileName
+                    </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => countReview = null">
+                    @WorkbookText("Close review", "بستن بررسی")
+                </button>
+            </div>
+            <div class="card-body py-2 small" role="status">
+                @WorkbookText($"{review.Rows.Count:N0} counts · {review.Changed:N0} differences · {review.Unmatched:N0} unknown codes",
+                    $"{review.Rows.Count:N0} شمارش · {review.Changed:N0} مغایرت · {review.Unmatched:N0} کد ناشناس")
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-striped mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">@WorkbookText("Excel row", "ردیف اکسل")</th>
+                            <th scope="col">@LocalizationService["Item"]</th>
+                            <th scope="col">@WorkbookText("Owner", "مالک")</th>
+                            <th scope="col" class="text-end">@WorkbookText("Imported", "واردشده")</th>
+                            <th scope="col" class="text-end">@WorkbookText("Current on hand", "موجودی فیزیکی فعلی")</th>
+                            <th scope="col" class="text-end">@WorkbookText("Difference", "مغایرت")</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in review.Rows.Skip((reviewPage - 1) * pageSize).Take(pageSize))
+                        {
+                            <tr>
+                                <td>@row.Count.Number</td>
+                                <td>@row.ItemLabel</td>
+                                <td>@row.OwnerLabel</td>
+                                <td class="text-end">@FormatCount(row.Count.OnHand)</td>
+                                @if (row.Current is { } current)
+                                {
+                                    <td class="text-end">@FormatCount(current)</td>
+                                    <td class="text-end @(row.Difference != 0 ? "fw-bold" : "")" dir="ltr">@FormatCount(row.Difference!.Value, signed: true)</td>
+                                }
+                                else
+                                {
+                                    <td colspan="2" class="text-end text-muted">@WorkbookText("Unknown item or customer code", "کد کالا یا مشتری ناشناس است")</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (review.Rows.Count > pageSize)
+            {
+                var pageCount = (review.Rows.Count + pageSize - 1) / pageSize;
+                <div class="d-flex justify-content-end align-items-center gap-2 p-2 border-top">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@(reviewPage <= 1)"
+                            @onclick="() => reviewPage--">@LocalizationService["Previous"]</button>
+                    <span class="small">@reviewPage / @pageCount</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@(reviewPage >= pageCount)"
+                            @onclick="() => reviewPage++">@LocalizationService["Next"]</button>
+                </div>
+            }
+        </section>
+    }
 
     @if (balances == null)
     {
@@ -361,6 +462,7 @@ else
         public int? CustomerId { get; init; }
         public string ItemCode { get; init; } = "";
         public string ItemName { get; init; } = "";
+        public string? CustomerCode { get; init; }
         public string? CustomerName { get; init; }
         public bool AlertEnabled { get; init; }
         public decimal OnHandQuantity { get; init; }
@@ -370,6 +472,7 @@ else
 
     private List<StockSummary>? balances;
     private bool checkingAccess = true, canViewStock;
+    private int balanceLoadVersion;
 
     private string stockArea = "storage";
 
@@ -414,14 +517,31 @@ else
     private async Task LoadBalances()
     {
         if (!canViewStock) return;
-        var day = DateTime.Today;
-        var query = Db.InventoryBalances.AsNoTracking()
-            .Include(x => x.Item)
-            .Include(x => x.Customer)
-            .Where(x => x.OnHandQuantity > 0)
-            .AsQueryable();
+        var version = ++balanceLoadVersion;
+        var requestedPage = currentPage;
+        var area = stockArea;
+        var owner = ownerFilter;
+        var search = searchText;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var rows = Summarize(PositiveBalances(db, area), owner, search);
+        var count = await rows.CountAsync();
+        var page = Math.Clamp(requestedPage, 1, Math.Max(1, (count + pageSize - 1) / pageSize));
+        var pageRows = await OrderSummaries(rows)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
 
-        query = stockArea switch
+        if (version != balanceLoadVersion) return;
+        totalCount = count;
+        currentPage = page;
+        balances = pageRows;
+        await LoadLowStockAlerts();
+    }
+
+    private static IQueryable<InventoryBalance> PositiveBalances(ApplicationDbContext db, string area)
+    {
+        var query = db.InventoryBalances.AsNoTracking().Where(x => x.OnHandQuantity > 0);
+        return area switch
         {
             "materials" => query.Where(x => x.InventoryLocation.IsActive && x.InventoryLocation.Type == InventoryLocationType.Warehouse),
             "finished" => query.Where(x => x.InventoryLocation.IsActive && x.InventoryLocation.Type == InventoryLocationType.FinishedGoods),
@@ -429,12 +549,12 @@ else
                 (x.InventoryLocation.Type == InventoryLocationType.Production || x.InventoryLocation.Type == InventoryLocationType.Machine)),
             _ => query.Stored()
         };
+    }
 
-        // =========================================
-        // Inventory Owner Filter
-        // =========================================
-
-        query = ownerFilter switch
+    private static IQueryable<StockSummary> Summarize(IQueryable<InventoryBalance> query, InventoryOwnerFilter owner, string searchText)
+    {
+        var day = DateTime.Today;
+        query = owner switch
         {
             InventoryOwnerFilter.Company =>
                 query.Where(x => x.CustomerId == null),
@@ -446,11 +566,6 @@ else
                 query
         };
 
-        // =========================================
-        // Item Search
-        // ID / Code / Name
-        // =========================================
-
         if (!string.IsNullOrWhiteSpace(searchText))
         {
             var search = searchText.Trim();
@@ -461,13 +576,10 @@ else
                 x.Item.Name.Contains(search));
         }
 
-        // =========================================
-        // Total record count
-        // =========================================
-
-        var grouped = query.GroupBy(x => new
+        return query.GroupBy(x => new
         {
             x.ItemId, x.Item.Code, x.Item.Name, x.CustomerId,
+            CustomerCode = x.Customer == null ? null : x.Customer.Code,
             CustomerName = x.Customer == null ? null : x.Customer.Name,
             x.Item.EnableLowStockAlert
         }).Select(g => new StockSummary
@@ -476,6 +588,7 @@ else
             ItemCode = g.Key.Code,
             ItemName = g.Key.Name,
             CustomerId = g.Key.CustomerId,
+            CustomerCode = g.Key.CustomerCode,
             CustomerName = g.Key.CustomerName,
             AlertEnabled = g.Key.EnableLowStockAlert,
             OnHandQuantity = g.Sum(x => x.OnHandQuantity),
@@ -484,37 +597,10 @@ else
                 (x.InventoryLot != null && !x.InventoryLot.IsClosed && (!x.InventoryLot.ExpirationDate.HasValue || x.InventoryLot.ExpirationDate.Value >= day)))
                 ? x.OnHandQuantity - x.ReservedQuantity : 0m)
         });
-        totalCount = await grouped.CountAsync();
-
-        // =========================================
-        // Make sure current page is still valid
-        // =========================================
-
-        if (currentPage > totalPages && totalPages > 0)
-        {
-            currentPage = totalPages;
-        }
-
-        if (totalPages == 0)
-        {
-            currentPage = 1;
-        }
-
-        // =========================================
-        // Load only current page
-        // =========================================
-
-        balances = await grouped
-            .OrderBy(x => x.ItemName)
-            .ThenBy(x => x.CustomerName)
-            .ThenBy(x => x.ItemId)
-            .ThenBy(x => x.CustomerId)
-            .Skip((currentPage - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync();
-
-        await LoadLowStockAlerts();
     }
+
+    private static IOrderedQueryable<StockSummary> OrderSummaries(IQueryable<StockSummary> rows) =>
+        rows.OrderBy(x => x.ItemName).ThenBy(x => x.CustomerName).ThenBy(x => x.ItemId).ThenBy(x => x.CustomerId);
 
     private async Task ChangeStockArea(string area)
     {
