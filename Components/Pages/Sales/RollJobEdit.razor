@@ -518,7 +518,6 @@
         ("Paper", "کاغذ", false),
         ("PrintingPlate", "کلیشه", true),
         ("Die", "قالب", true),
-        ("FoilStamping", "طلاکوب", true),
         ("Lamination", "سلفون", true),
         ("DieCutSlitting", "دایکات اسلیت", true),
         ("SettlementMethod", "نحوه تسویه", false)
@@ -714,6 +713,14 @@
     private bool HasMissingToolingProvider() => spec.SelectedServices.Any(service =>
         RequiresTooling(service) && GetToolingProvider(service) is not ("Factory" or "Customer"));
 
+    private static bool IsFoilService(string service) =>
+        service is "طلاکوب روتاری" or "طلاکوب تخت" or "رنگ فویل";
+
+    private bool HasMissingFoilMeltType() => spec.SelectedServices.Any(service =>
+        IsFoilService(service) &&
+        (!spec.FinishingDetails.TryGetValue(service, out var details) ||
+         !details.TryGetValue("FoilMeltType", out var meltType) || string.IsNullOrWhiteSpace(meltType)));
+
     private bool HasMissingFoilColour()
     {
         if (!spec.SelectedServices.Contains("رنگ فویل")) return false;
@@ -883,6 +890,12 @@
         if (HasMissingToolingProvider())
         {
             errorMessage = ToolingText("Select a factory or customer tooling provider for each selected die / embossing service.", "برای هر خدمت قالب یا برجسته‌کاری انتخاب‌شده، تأمین‌کننده قالب (کارخانه یا مشتری) را مشخص کنید.");
+            return;
+        }
+
+        if (HasMissingFoilMeltType())
+        {
+            errorMessage = ToolingText("Choose Hot melt or Cold melt for each selected foil service.", "برای هر خدمت فویل، هات‌ملت یا کلد‌ملت را انتخاب کنید.");
             return;
         }
 
