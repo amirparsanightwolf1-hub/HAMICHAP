@@ -61,9 +61,10 @@ public static class ExistingSalesJobLookup
         }
         else
         {
-            // Clear the old print-run and order quantities together. The new
-            // sheet count drives the quotation quantity in SheetJobEdit.
-            json["SheetCount"] = newQuantity;
+            // Replace the previous print run and only populate the post-cut
+            // count for jobs that use cut details.
+            json[nameof(SheetJobSpecification.SheetCount)] =
+                json[nameof(SheetJobSpecification.SheetsAreCut)]?.GetValue<bool>() == false ? null : JsonValue.Create(newQuantity);
             json["PrintRunSheets"] = newQuantity;
             json["OrderNumber"] = string.Empty;
         }
