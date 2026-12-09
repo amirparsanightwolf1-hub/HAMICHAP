@@ -765,6 +765,8 @@
             spec.SelectedServices.Remove(service);
             spec.ToolingProviders.Remove(service);
             spec.FinishingDetails.Remove(service);
+            if (service == RollFinishingServices.DelamRelamServiceValue)
+                spec.DelamRelamColor = "";
         }
     }
 
