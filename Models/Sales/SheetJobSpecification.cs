@@ -4,6 +4,9 @@ public sealed class SheetJobSpecification
 {
     public string JobTitle { get; set; } = "";
 
+    public bool HasInspector { get; set; }
+    public bool HasSample { get; set; }
+
     // Reusable finished product in the inventory item master.
     public int? FinishedProductItemId { get; set; }
     // Relative URL of the artwork uploaded specifically for this job.

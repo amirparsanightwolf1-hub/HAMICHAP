@@ -62,6 +62,9 @@ public static class SalesJobQuotationLineSync
             quoteLine.ItemId = finishedProduct.Id;
             quoteLine.Item = finishedProduct;
             quoteLine.UnitPrice = 0;
+            quoteLine.VatRate = null;
+            quoteLine.TaxItemCode = null;
+            quoteLine.TaxTreatmentReason = null;
         }
         quoteLine.Quantity = quantity;
         quotation.FinalAmount = quotation.Lines.Sum(x => x.TotalPrice);

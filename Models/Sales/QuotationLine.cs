@@ -21,6 +21,10 @@ public class QuotationLine : BaseEntity
 
 
 
+    // Commercial service identity/snapshot; ItemId remains the physical job/output link.
+    public int? BillableServiceId { get; set; }
+    public string? ServiceDescription { get; set; }
+
     public int ItemId { get; set; }
 
     public Item Item { get; set; }

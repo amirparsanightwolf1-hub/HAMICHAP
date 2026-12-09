@@ -409,6 +409,8 @@ public static class PermissionSeeder
             new() { Name = QualityInspectionService.EditPermission, Description = "Create and record production quality inspections" },
             new() { Name = ProductionQualityPostingService.PostPermission, Description = "Post quality results to inventory" },
 
+            new() { Name = "Finance.JobCosts.View", Description = "View order direct costs and contribution" },
+            new() { Name = "Finance.JobCosts.Record", Description = "Record and revise documented order costs" },
             new() { Name = "Sales.Invoices.View", Description = "View sales invoices" },
             new() { Name = "Sales.Invoices.ConfirmPayment", Description = "Confirm full payment of a sales invoice" },
             new() { Name = "Sales.Invoices.TaxReporting", Description = "Prepare tax reports and record external submission results" },

@@ -136,10 +136,13 @@ public class SalesOrderService
                     $"Item {line.ItemId} was not found.");
             }
 
+            ServiceBilling.ValidateSnapshot(line, required: false);
             order.Lines.Add(
                 new SalesOrderLine
                 {
                     ItemId = line.ItemId,
+                    BillableServiceId = line.BillableServiceId,
+                    ServiceDescription = line.ServiceDescription?.Trim(),
                     // Preserve the source request/proof through QuotationLine.
                     QuotationLineId = line.Id,
                     Quantity = line.Quantity,

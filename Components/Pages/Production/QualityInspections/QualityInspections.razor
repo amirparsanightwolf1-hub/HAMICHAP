@@ -261,8 +261,9 @@
                 <div class="card-header"><strong>@LocalizationService["PostQualityResultToInventory"]</strong></div>
                 <div class="card-body">
                     <p class="text-muted">@LocalizationService["QualityPostingDescription"]</p>
+                    <p class="small text-muted">@(LocalizationService.IsPersian ? "برای مواد مشتری، ابتدا مصرف و برگشت همه مواد را تسویه کنید. خروجی نهایی با مالکیت مشتری و بچ سفارش ثبت می‌شود." : "For customer materials, settle all material issues first. Final output is recorded in a customer-owned job batch.")</p>
                     <div class="row g-3">
-                        <div class="col-md-3"><label class="form-label">@LocalizationService["ProductionLocation"]</label><InputSelect class="form-select" @bind-Value="productionLocationId"><option value="0">@LocalizationService["SelectLocation"]</option>@foreach (var l in locations.Where(x => x.Type == InventoryLocationType.Production)){
+                        <div class="col-md-3"><label class="form-label">@LocalizationService["ProductionLocation"]</label><InputSelect class="form-select" @bind-Value="productionLocationId"><option value="0">@LocalizationService["SelectLocation"]</option>@foreach (var l in locations.Where(x => x.Type == InventoryLocationType.Production && (!x.Code.StartsWith(JobWorkLocation.Prefix, StringComparison.OrdinalIgnoreCase) || x.Code == JobWorkLocation.Code(selected.ProductionOrderId)))){
                             <option value="@l.Id">@l.Name</option>
                         }
                     </InputSelect></div>
@@ -373,6 +374,8 @@
             .AnyAsync(x => x.QualityInspectionId == id && x.Status == InventoryDocumentStatus.Posted);
         if (selected != null)
         {
+            locations = await Db.InventoryLocations.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Name).ToListAsync();
+            productionLocationId = locations.FirstOrDefault(x => x.Code == JobWorkLocation.Code(selected.ProductionOrderId))?.Id ?? 0;
             acceptedQuantity = selected.AcceptedQuantity;
             rejectedQuantity = selected.RejectedQuantity;
             reworkQuantity = selected.ReworkQuantity;

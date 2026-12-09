@@ -35,7 +35,7 @@ public class SalesInvoiceService
         var delivery = await _db.SalesDeliveries
             .Include(x => x.SalesOrder).ThenInclude(x => x.Quotation).ThenInclude(x => x.Lines)
             .Include(x => x.SalesOrder).ThenInclude(x => x.Lines)
-            .Include(x => x.Lines)
+            .Include(x => x.Lines).ThenInclude(x => x.Allocations)
             .FirstOrDefaultAsync(x => x.Id == deliveryId);
 
         if (delivery == null)
@@ -97,6 +97,10 @@ public class SalesInvoiceService
                 throw new InvalidOperationException($"Delivery line {deliveryLine.Id} does not match a valid sales order line.");
 
             var quoteLine = ResolveQuotationLine(quotation, orderLine);
+            ServiceBilling.ValidateSnapshot(quoteLine, required: false);
+            if (orderLine.BillableServiceId != quoteLine.BillableServiceId ||
+                !string.Equals(orderLine.ServiceDescription?.Trim(), quoteLine.ServiceDescription?.Trim(), StringComparison.Ordinal))
+                throw new InvalidOperationException("The order service does not match the accepted quotation. Reconcile before invoicing.");
             var alreadyInvoiced = await _db.SalesInvoiceLines
                 .Where(x => x.QuotationLineId == quoteLine.Id && x.SalesInvoice.Status != SalesInvoiceStatus.Cancelled)
                 .SumAsync(x => (decimal?)x.Quantity) ?? 0m;
@@ -117,11 +121,14 @@ public class SalesInvoiceService
             var allocation = InvoiceVat.Allocate(quoteLine, alreadyInvoiced + alreadyAddedForThisDelivery,
                 deliveryLine.Quantity, quotation.CurrencyCode!);
             var item = await _db.Items.AsNoTracking().Include(x => x.Unit).FirstAsync(x => x.Id == quoteLine.ItemId);
+            var billableName = quoteLine.BillableServiceId.HasValue ? quoteLine.ServiceDescription!.Trim() : item.Name;
             invoice.Lines.Add(new SalesInvoiceLine
             {
                 SalesDeliveryLineId = deliveryLine.Id,
                 QuotationLineId = quoteLine.Id,
                 ItemId = quoteLine.ItemId,
+                BillableServiceId = quoteLine.BillableServiceId,
+                ServiceDescription = quoteLine.ServiceDescription?.Trim(),
                 UnitId = deliveryLine.UnitId,
                 Quantity = deliveryLine.Quantity,
                 UnitPrice = quoteLine.UnitPrice,
@@ -130,9 +137,11 @@ public class SalesInvoiceService
                 VatAmount = allocation.Vat,
                 TaxItemCode = quoteLine.TaxItemCode!.Trim(),
                 TaxTreatmentReason = quoteLine.TaxTreatmentReason?.Trim(),
-                TaxItemName = item.Name.Length <= 400 ? item.Name : item.Name[..400],
+                TaxItemName = billableName.Length <= 400 ? billableName : billableName[..400],
                 TaxUnit = item.Unit.Symbol.Length <= 64 ? item.Unit.Symbol : item.Unit.Symbol[..64],
-                Notes = string.IsNullOrWhiteSpace(deliveryLine.Notes) ? quoteLine.Notes : deliveryLine.Notes
+                Notes = quoteLine.BillableServiceId.HasValue
+                    ? string.Join(" · ", new[] { item.Name, quoteLine.Notes, deliveryLine.Notes }.Where(x => !string.IsNullOrWhiteSpace(x)))
+                    : string.IsNullOrWhiteSpace(deliveryLine.Notes) ? quoteLine.Notes : deliveryLine.Notes
             });
         }
 
