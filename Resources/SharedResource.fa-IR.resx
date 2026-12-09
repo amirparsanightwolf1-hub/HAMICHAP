@@ -4806,6 +4806,9 @@
   <data name="ProofDimensionsAndSizes" xml:space="preserve">
     <value>ابعاد و اندازه‌های لیبل</value>
   </data>
+  <data name="ProofPaperDimensionsAndSizes" xml:space="preserve">
+    <value>ابعاد و اندازه‌های کاغذ</value>
+  </data>
   <data name="JobOverviewViewMode" xml:space="preserve">
     <value>چیدمان نمای کلی سفارش‌های تولید</value>
   </data>
