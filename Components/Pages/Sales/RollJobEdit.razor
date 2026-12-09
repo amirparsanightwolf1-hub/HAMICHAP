@@ -250,6 +250,21 @@
                             </section>
 
                             <JobPantonePicker Colors="spec.PantoneColors" IdPrefix="roll-pantone" Changed="RefreshColorCount" />
+
+                            <section class="cmyk-panel roll-delam-relam-panel">
+                                <label class="form-check">
+                                    <input class="form-check-input" type="checkbox"
+                                           checked="@spec.SelectedServices.Contains(RollFinishingServices.DelamRelamServiceValue)"
+                                           @onchange="args => ToggleService(RollFinishingServices.DelamRelamServiceValue, args)" />
+                                    <span class="form-check-label fw-semibold">@LocalizationService["ServiceDelamRelam"]</span>
+                                </label>
+                                @if (IsDelamRelamSelected)
+                                {
+                                    <label class="form-label mt-2" for="roll-delam-relam-color">@ToolingText("Delam / Relam colour", "رنگ دلام / رلام") <span class="text-danger">*</span></label>
+                                    <InputText id="roll-delam-relam-color" class="form-control" @bind-Value="spec.DelamRelamColor"
+                                               required placeholder="@ToolingText("Enter a colour or Pantone reference", "رنگ یا کد پنتون را وارد کنید")" />
+                                }
+                            </section>
                         </div>
                     </div>
                     <div class="label-specification-field">
@@ -646,6 +661,8 @@
                 frontCmykColors = ReadColorSelection(savedJson?["FrontCmykColors"]);
                 spec.PantoneColors ??= new();
                 spec.SelectedServices ??= new();
+                if (spec.SelectedServices.Remove(RollFinishingServices.LegacyDelamRelamServiceValue))
+                    spec.SelectedServices.Add(RollFinishingServices.DelamRelamServiceValue);
                 spec.ToolingProviders ??= new();
                 spec.FinishingDetails ??= new();
                 spec.MaterialPlan ??= new();
@@ -712,6 +729,13 @@
 
     private bool HasMissingToolingProvider() => spec.SelectedServices.Any(service =>
         RequiresTooling(service) && GetToolingProvider(service) is not ("Factory" or "Customer"));
+
+    private bool IsDelamRelamSelected =>
+        spec.SelectedServices.Contains(RollFinishingServices.DelamRelamServiceValue) ||
+        spec.SelectedServices.Contains(RollFinishingServices.LegacyDelamRelamServiceValue);
+
+    private bool HasMissingDelamRelamColour =>
+        IsDelamRelamSelected && string.IsNullOrWhiteSpace(spec.DelamRelamColor);
 
     private static bool IsFoilService(string service) =>
         service is "طلاکوب روتاری" or "طلاکوب تخت" or "رنگ فویل";
@@ -890,6 +914,12 @@
         if (HasMissingToolingProvider())
         {
             errorMessage = ToolingText("Select a factory or customer tooling provider for each selected die / embossing service.", "برای هر خدمت قالب یا برجسته‌کاری انتخاب‌شده، تأمین‌کننده قالب (کارخانه یا مشتری) را مشخص کنید.");
+            return;
+        }
+
+        if (HasMissingDelamRelamColour)
+        {
+            errorMessage = ToolingText("Enter a colour or Pantone reference for Delam / Relam.", "برای دلام / رلام، رنگ یا کد پنتون را وارد کنید.");
             return;
         }
 
