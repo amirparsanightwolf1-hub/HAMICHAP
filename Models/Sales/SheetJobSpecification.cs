@@ -33,6 +33,9 @@ public sealed class SheetJobSpecification
     public decimal? BeforeCutLengthCm { get; set; }
     public decimal? BeforeCutWidthCm { get; set; }
 
+    // Older specifications derive this choice from their saved cut details.
+    public bool? SheetsAreCut { get; set; }
+
     // Finished dimensions after cutting (existing fields retained for compatibility).
     public decimal? CutLengthCm { get; set; }
     public decimal? CutWidthCm { get; set; }

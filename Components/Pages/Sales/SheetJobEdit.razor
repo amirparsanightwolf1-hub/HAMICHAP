@@ -103,7 +103,7 @@
             </button>
         </nav>
 
-        <fieldset class="border-0 p-0 m-0 w-100" disabled="@(!canEditSpecifications)">
+        <fieldset class="border-0 p-0 m-0 w-100" disabled="@(!canEditSpecifications || isSaving)">
         <div class="card job-section mb-4" id="job-edit-information">
             <div class="card-header">
                 <span class="job-edit-section-icon"><i class="bi bi-person-lines-fill" aria-hidden="true"></i></span>
@@ -198,9 +198,6 @@
                          </button>
                      </div>
 
-                    <label class="form-label job-edit-quantity-label"><i class="bi bi-files app-field-icon" aria-hidden="true"></i> @ToolingText("Sheet count", "تعداد شیت")</label>
-                    <InputNumber class="form-control job-edit-quantity-input" @bind-Value="spec.PrintRunSheets" />
-
                     <label class="form-label" for="sheet-before-cut-length"><i class="bi bi-rulers app-field-icon" aria-hidden="true"></i> @ToolingText("Size before cut (cm)", "ابعاد قبل از برش (سانتی‌متر)")</label>
                     <div class="input-group" dir="ltr" role="group" aria-label="@ToolingText("Size before cut (cm)", "ابعاد قبل از برش (سانتی‌متر)")">
                         <InputNumber id="sheet-before-cut-length" class="form-control" style="min-width:0" min="0" step="any"
@@ -210,21 +207,35 @@
                                      placeholder="@ToolingText("Width", "عرض")" aria-label="@LocalizationService["BeforeCutWidthCm"]" @bind-Value="spec.BeforeCutWidthCm" />
                     </div>
 
-                    <label class="form-label" for="sheet-after-cut-length"><i class="bi bi-rulers app-field-icon" aria-hidden="true"></i> @ToolingText("Size after cut (cm)", "ابعاد بعد از برش (سانتی‌متر)")</label>
-                    <div class="input-group" dir="ltr" role="group" aria-label="@ToolingText("Size after cut (cm)", "ابعاد بعد از برش (سانتی‌متر)")">
-                        <InputNumber id="sheet-after-cut-length" class="form-control" style="min-width:0" min="0" step="any"
-                                     placeholder="@ToolingText("Length", "طول")" aria-label="@LocalizationService["CutLengthCm"]" @bind-Value="spec.CutLengthCm" />
-                        <span class="input-group-text" aria-hidden="true">*</span>
-                        <InputNumber id="sheet-after-cut-width" class="form-control" style="min-width:0" min="0" step="any"
-                                     placeholder="@ToolingText("Width", "عرض")" aria-label="@LocalizationService["CutWidthCm"]" @bind-Value="spec.CutWidthCm" />
-                    </div>
+                    <label class="form-label" for="sheet-cut-status">@ToolingText("Are the sheets cut?", "آیا شیت‌ها برش می‌خورند؟")</label>
+                    <InputSelect id="sheet-cut-status" class="form-select" @bind-Value="SheetsAreCut">
+                        <option value="false">@LocalizationService["No"]</option>
+                        <option value="true">@LocalizationService["Yes"]</option>
+                    </InputSelect>
 
+                    <label class="form-label job-edit-quantity-label" for="sheet-print-run">
+                        <i class="bi bi-files app-field-icon" aria-hidden="true"></i>
+                        @(SheetsAreCut ? ToolingText("Sheet count before cut", "تعداد شیت قبل از برش") : ToolingText("Sheet count", "تعداد شیت"))
+                    </label>
+                    <InputNumber id="sheet-print-run" class="form-control job-edit-quantity-input" min="1" @bind-Value="spec.PrintRunSheets" />
+
+                    @if (SheetsAreCut)
+                    {
+                        <label class="form-label" for="sheet-after-cut-length"><i class="bi bi-rulers app-field-icon" aria-hidden="true"></i> @ToolingText("Size after cut (cm)", "ابعاد بعد از برش (سانتی‌متر)")</label>
+                        <div class="input-group" dir="ltr" role="group" aria-label="@ToolingText("Size after cut (cm)", "ابعاد بعد از برش (سانتی‌متر)")">
+                            <InputNumber id="sheet-after-cut-length" class="form-control" style="min-width:0" min="0" step="any"
+                                         placeholder="@ToolingText("Length", "طول")" aria-label="@LocalizationService["CutLengthCm"]" @bind-Value="spec.CutLengthCm" />
+                            <span class="input-group-text" aria-hidden="true">*</span>
+                            <InputNumber id="sheet-after-cut-width" class="form-control" style="min-width:0" min="0" step="any"
+                                         placeholder="@ToolingText("Width", "عرض")" aria-label="@LocalizationService["CutWidthCm"]" @bind-Value="spec.CutWidthCm" />
+                        </div>
+
+                        <label class="form-label job-edit-quantity-label" for="sheet-after-cut-count"><i class="bi bi-123 app-field-icon" aria-hidden="true"></i> @ToolingText("Sheet count after cut", "تعداد شیت بعد از برش")</label>
+                        <InputNumber id="sheet-after-cut-count" class="form-control job-edit-quantity-input" min="1" @bind-Value="spec.SheetCount" />
+                    }
 
                     <label class="form-label"><i class="bi bi-speedometer2 app-field-icon" aria-hidden="true"></i> @LocalizationService["Grammage"]</label>
                     <InputNumber class="form-control" @bind-Value="spec.Grammage" />
-
-                    <label class="form-label job-edit-quantity-label"><i class="bi bi-123 app-field-icon" aria-hidden="true"></i> @ToolingText("Sheet count after cut", "تعداد شیت بعد از برش")</label>
-                    <InputNumber class="form-control job-edit-quantity-input" @bind-Value="spec.SheetCount" />
 
                     <label class="form-label"><i class="bi bi-geo-alt app-field-icon" aria-hidden="true"></i> @LocalizationService["ProductionLocation"]</label>
                     <div>
@@ -484,6 +495,11 @@
     private bool isCreatingCustomer;
     private Customer newCustomerProfile = new() { CustomerType = CustomerType.Natural };
     private SheetJobSpecification spec = new();
+    private bool SheetsAreCut
+    {
+        get => spec.SheetsAreCut ?? (spec.CutLengthCm.HasValue || spec.CutWidthCm.HasValue || spec.SheetCount.HasValue);
+        set => spec.SheetsAreCut = value;
+    }
     private bool isLoading = true;
     private bool isSaving;
     private string? errorMessage;
@@ -857,7 +873,8 @@
             errorMessage = LocalizationService["JobTitleRequired"];
             return;
         }
-        var orderedQuantity = spec.SheetCount.GetValueOrDefault() > 0
+        var sheetsAreCut = SheetsAreCut;
+        var orderedQuantity = sheetsAreCut && spec.SheetCount is > 0
             ? spec.SheetCount
             : spec.PrintRunSheets;
         if (orderedQuantity.GetValueOrDefault() <= 0)
@@ -936,6 +953,13 @@
             RefreshPlateCount();
             spec.MaterialPlan.Calculate(spec);
             var savedSpec = JsonNode.Parse(JsonSerializer.Serialize(spec)) as JsonObject ?? new JsonObject();
+            savedSpec[nameof(SheetJobSpecification.SheetsAreCut)] = sheetsAreCut;
+            if (!sheetsAreCut)
+            {
+                savedSpec[nameof(SheetJobSpecification.CutLengthCm)] = null;
+                savedSpec[nameof(SheetJobSpecification.CutWidthCm)] = null;
+                savedSpec[nameof(SheetJobSpecification.SheetCount)] = null;
+            }
             savedSpec["FrontCmykColors"] = new JsonArray(
                 frontCmykColors.OrderBy(c => c).Select(c => (JsonNode?)JsonValue.Create(c)).ToArray());
             savedSpec["BackCmykColors"] = new JsonArray(
