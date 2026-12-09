@@ -7,14 +7,21 @@
         @foreach (var field in Fields)
         {
             <div @key="field.Key">
-                <label class="form-label small" for="@(IdPrefix + "-" + field.Key)"><i class="bi bi-sliders" aria-hidden="true"></i> @T(field.En, field.Fa)</label>
-                <select id="@(IdPrefix + "-" + field.Key)" class="form-select form-select-sm" value="@Get(field.Key)" @onchange="args => Set(field.Key, args)">
-                    <option value="">@T("Select (optional)", "انتخاب (اختیاری)")</option>
+                <label class="form-label small" for="@(IdPrefix + "-" + field.Key)"><i class="bi bi-sliders" aria-hidden="true"></i> @T(field.En, field.Fa)@(IsRequired(field) ? " *" : "")</label>
+                <select id="@(IdPrefix + "-" + field.Key)" class="form-select form-select-sm" value="@Get(field.Key)" required="@IsRequired(field)" @onchange="args => Set(field.Key, args)">
+                    <option value="">@(IsRequired(field) ? T("Select foil colour", "انتخاب رنگ فویل") : T("Select (optional)", "انتخاب (اختیاری)"))</option>
                     @foreach (var option in field.Options)
                     {
                         <option value="@option.Value">@T(option.En, option.Fa)</option>
                     }
                 </select>
+                @if (IsCustomFoilColour(field))
+                {
+                    <input class="form-control form-control-sm mt-2" type="text" value="@Get("FoilColourCustom")"
+                           placeholder="@T("Specify the foil colour", "رنگ فویل را مشخص کنید")"
+                           aria-label="@T("Specify the foil colour", "رنگ فویل را مشخص کنید")"
+                           @onchange="SetCustomFoilColour" />
+                }
             </div>
         }
     </div>
@@ -63,6 +70,19 @@
         }
     }
     private string Get(string key) => Details.TryGetValue(Service, out var data) && data.TryGetValue(key, out var value) ? value : "";
+    private bool IsRequired(Field field) => Service == "رنگ فویل" && field.Key == "FoilColour";
+    private bool IsCustomFoilColour(Field field) => IsRequired(field) && Get(field.Key) == "Other";
+
+    private void SetCustomFoilColour(ChangeEventArgs args)
+    {
+        if (!Details.TryGetValue(Service, out var data))
+            Details[Service] = data = new();
+        var value = args.Value?.ToString()?.Trim();
+        if (string.IsNullOrWhiteSpace(value)) data.Remove("FoilColourCustom");
+        else data["FoilColourCustom"] = value;
+        if (data.Count == 0) Details.Remove(Service);
+    }
+
     private void Set(string key, ChangeEventArgs args)
     {
         var value = args.Value?.ToString();
@@ -70,6 +90,7 @@
             Details[Service] = data = new();
         if (string.IsNullOrEmpty(value)) data.Remove(key);
         else if (Fields.Any(f => f.Key == key && f.Options.Any(o => o.Value == value))) data[key] = value;
+        if (key == "FoilColour" && value != "Other") data.Remove("FoilColourCustom");
         if (data.Count == 0) Details.Remove(Service);
     }
 }
