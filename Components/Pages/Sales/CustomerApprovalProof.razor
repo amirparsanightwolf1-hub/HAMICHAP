@@ -374,6 +374,13 @@
                                         }
                                     </div>
                                 }
+                                @if (IsDelamRelamSelected)
+                                {
+                                    <div class="proof-pantone-chip mt-2">
+                                        <strong>@LocalizationService["ServiceDelamRelam"]</strong>
+                                        <span>@T("Colour:", "رنگ:") @(!string.IsNullOrWhiteSpace(delamRelamColor) ? delamRelamColor : T("Not specified", "مشخص نشده"))</span>
+                                    </div>
+                                }
                                 <div class="proof-muted mt-1">@LocalizationService["RollPantoneProofDisclaimer"]</div>
                             }
                             <div class="proof-muted mt-2">@LocalizationService["HighlightedTilesExplain"]</div>
@@ -413,18 +420,28 @@
                                                         <span class="proof-service-indicator">@(selected ? "✓" : "")</span>
                                                         <span>@LocalizationService[service.LabelKey]</span>
                                                     </div>
-                                                    @if (selected && group.TitleKey == "ServiceGroupFoilStamping" && service.Value == "رنگ فویل")
+                                                    @if (selected && group.TitleKey == "ServiceGroupFoilStamping")
                                                     {
-                                                        var foilColour = GetRollFinishingDetail("رنگ فویل", "FoilColour");
-                                                        var customFoilColour = GetRollFinishingDetail("رنگ فویل", "FoilColourCustom");
+                                                        var foilMeltType = GetRollFinishingDetail(service.Value, "FoilMeltType");
+                                                        var foilColour = GetRollFinishingDetail(service.Value, "FoilColour");
+                                                        var customFoilColour = GetRollFinishingDetail(service.Value, "FoilColourCustom");
                                                         var foilColourSwatch = FoilColourSwatch(foilColour);
-                                                        <div class="small mt-1 ms-4 d-flex align-items-center gap-2">
-                                                            @if (!string.IsNullOrWhiteSpace(foilColourSwatch))
+                                                        <div class="small mt-1 ms-4">
+                                                            <div>
+                                                                <strong>@T("Foil melt:", "نوع ذوب فویل:")</strong>
+                                                                <span>@FoilMeltTypeDisplay(foilMeltType)</span>
+                                                            </div>
+                                                            @if (service.Value == "رنگ فویل" || !string.IsNullOrWhiteSpace(foilColour))
                                                             {
-                                                                <span aria-hidden="true" style="@($"display:inline-block;width:14px;height:14px;border:1px solid #888;border-radius:50%;vertical-align:middle;background:{foilColourSwatch};")"></span>
+                                                                <div class="d-flex align-items-center gap-2 mt-1">
+                                                                    @if (!string.IsNullOrWhiteSpace(foilColourSwatch))
+                                                                    {
+                                                                        <span aria-hidden="true" style="@($"display:inline-block;width:14px;height:14px;border:1px solid #888;border-radius:50%;vertical-align:middle;background:{foilColourSwatch};")"></span>
+                                                                    }
+                                                                    <strong>@T("Foil colour:", "رنگ فویل:")</strong>
+                                                                    <span>@FoilColourDisplay(foilColour, customFoilColour)</span>
+                                                                </div>
                                                             }
-                                                            <strong>@T("Foil colour:", "رنگ فویل:")</strong>
-                                                            <span>@FoilColourDisplay(foilColour, customFoilColour)</span>
                                                         </div>
                                                     }
                                                 }
@@ -514,6 +531,7 @@
     private string artworkFileName = "";
     private string rollOrientation = "";
     private List<RollPantoneColor> rollPantoneColors = new();
+    private string delamRelamColor = "";
     private HashSet<string> frontCmyk = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string> backCmyk = new(StringComparer.OrdinalIgnoreCase);
     private string frontPantoneColors = "";
@@ -582,6 +600,10 @@
     private bool IsServiceSelected(string storedValue) =>
         selectedServices.Contains(storedValue, StringComparer.OrdinalIgnoreCase);
 
+    private bool IsDelamRelamSelected =>
+        IsServiceSelected(RollFinishingServices.DelamRelamServiceValue) ||
+        IsServiceSelected(RollFinishingServices.LegacyDelamRelamServiceValue);
+
     private string SheetServiceLabel(string service) => service switch
     {
         "طلاکوب" => T("Gold foil", "طلاکوب (فویل طلایی)"),
@@ -611,6 +633,13 @@
         rollFinishingDetails.TryGetValue(service, out var details) && details.TryGetValue(key, out var value)
             ? value
             : "";
+
+    private string FoilMeltTypeDisplay(string meltType) => meltType switch
+    {
+        "HotMelt" => T("Hot melt", "هات‌ملت"),
+        "ColdMelt" => T("Cold melt", "کلد‌ملت"),
+        _ => T("Not specified", "مشخص نشده")
+    };
 
     private string FoilColourDisplay(string colour, string customColour)
     {
@@ -667,6 +696,7 @@
                     artworkFiles.Add(new JobArtworkFile { RelativePath = artworkPath, OriginalFileName = artworkFileName });
                 rollOrientation = spec.RollOrientation ?? "";
                 rollPantoneColors = spec.PantoneColors ?? new();
+                delamRelamColor = spec.DelamRelamColor ?? "";
                 LoadCmykSelections(request.JobSpecificationJson);
                 rollDimensions = new()
                 {

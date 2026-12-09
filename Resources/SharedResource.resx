@@ -2180,8 +2180,8 @@
 	<data name="ServiceFlatDie" xml:space="preserve">
     <value>Flat die</value>
   </data>
-	<data name="ServiceDylanMilan" xml:space="preserve">
-    <value>Dylan Milan</value>
+	<data name="ServiceDelamRelam" xml:space="preserve">
+    <value>Delam / Relam</value>
   </data>
 	<data name="CmykCyan" xml:space="preserve">
     <value>Cyan</value>

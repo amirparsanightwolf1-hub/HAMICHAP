@@ -30,6 +30,7 @@ public sealed class RollJobSpecification
     public string RollOrientation { get; set; } = "";
     public bool HandGluing { get; set; }
     public bool MachineGluing { get; set; }
+    public string DelamRelamColor { get; set; } = "";
 
     // Service choices are stored as structured values for future costing rules.
     public List<string> SelectedServices { get; set; } = new();
