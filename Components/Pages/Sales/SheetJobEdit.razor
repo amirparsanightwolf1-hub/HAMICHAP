@@ -402,7 +402,7 @@
                                             <input class="form-check-input" type="checkbox"
                                                    checked="@spec.SelectedServices.Contains(service)"
                                                    @onchange="args => ToggleService(service, args)" />
-                                            <span>@service</span>
+                                            <span>@SheetServiceLabel(service)</span>
                                         </label>
                                         @if (RequiresTooling(service) && spec.SelectedServices.Contains(service))
                                             {
@@ -681,6 +681,13 @@
 
     private static bool RequiresTooling(string service) => service is "برجسته" or "قالب";
     private string ToolingText(string en, string fa) => LocalizationService.IsPersian ? fa : en;
+    private string SheetServiceLabel(string service) => service switch
+    {
+        "طلاکوب" => ToolingText("Gold foil", "طلاکوب (فویل طلایی)"),
+        "نقره‌کوب" => ToolingText("Silver foil", "نقره‌کوب (فویل نقره‌ای)"),
+        "رنگ فویل" => ToolingText("Foil colour", "رنگ فویل"),
+        _ => service
+    };
     private string GetToolingProvider(string service) =>
         spec.ToolingProviders.TryGetValue(service, out var provider) ? provider : "";
 
@@ -695,6 +702,16 @@
 
     private bool HasMissingToolingProvider() => spec.SelectedServices.Any(service =>
         RequiresTooling(service) && GetToolingProvider(service) is not ("Factory" or "Customer"));
+
+    private bool HasMissingFoilColour()
+    {
+        if (!spec.SelectedServices.Contains("رنگ فویل")) return false;
+        if (!spec.FinishingDetails.TryGetValue("رنگ فویل", out var details) ||
+            !details.TryGetValue("FoilColour", out var colour) || string.IsNullOrWhiteSpace(colour))
+            return true;
+        return colour == "Other" &&
+            (!details.TryGetValue("FoilColourCustom", out var customColour) || string.IsNullOrWhiteSpace(customColour));
+    }
 
     private void ToggleService(string service, ChangeEventArgs args)
     {
@@ -843,6 +860,12 @@
         if (HasMissingToolingProvider())
         {
             errorMessage = ToolingText("Select a factory or customer tooling provider for each selected die / embossing service.", "برای هر خدمت قالب یا برجسته‌کاری انتخاب‌شده، تأمین‌کننده قالب (کارخانه یا مشتری) را مشخص کنید.");
+            return;
+        }
+
+        if (HasMissingFoilColour())
+        {
+            errorMessage = ToolingText("Choose a foil colour for the selected Foil colour service.", "برای خدمت رنگ فویل، رنگ موردنظر را انتخاب کنید.");
             return;
         }
 
