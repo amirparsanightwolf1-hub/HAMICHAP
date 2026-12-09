@@ -451,8 +451,25 @@
                                                     var selected = IsServiceSelected(service.Value);
                                                     <div class="proof-service @(selected ? "is-selected" : "is-not-selected")">
                                                         <span class="proof-service-indicator">@(selected ? "✓" : "")</span>
-                                                        <span>@service.LabelKey</span>
+                                                        <span>@SheetServiceLabel(service.Value)</span>
                                                     </div>
+                                                    @if (selected && group.TitleKey == "ServiceGroupFoilStamping")
+                                                    {
+                                                        var foilColour = GetSheetFoilColour(service.Value);
+                                                        var customFoilColour = GetSheetFinishingDetail(service.Value, "FoilColourCustom");
+                                                        var foilColourSwatch = FoilColourSwatch(foilColour);
+                                                        @if (!string.IsNullOrWhiteSpace(foilColour))
+                                                        {
+                                                            <div class="small mt-1 ms-4 d-flex align-items-center gap-2">
+                                                                @if (!string.IsNullOrWhiteSpace(foilColourSwatch))
+                                                                {
+                                                                    <span aria-hidden="true" style="@($"display:inline-block;width:14px;height:14px;border:1px solid #888;border-radius:50%;vertical-align:middle;background:{foilColourSwatch};")"></span>
+                                                                }
+                                                                <strong>@T("Foil colour:", "رنگ فویل:")</strong>
+                                                                <span>@FoilColourDisplay(foilColour, customFoilColour)</span>
+                                                            </div>
+                                                        }
+                                                    }
                                                 }
                                             </div>
                                         </section>
@@ -521,6 +538,7 @@
     private List<KeyValuePair<string, string>> technicalDetails = new();
     private List<string> selectedServices = new();
     private Dictionary<string, Dictionary<string, string>> rollFinishingDetails = new();
+    private Dictionary<string, Dictionary<string, string>> sheetFinishingDetails = new();
 
 
     private sealed record ProofServiceGroup(
@@ -563,6 +581,31 @@
 
     private bool IsServiceSelected(string storedValue) =>
         selectedServices.Contains(storedValue, StringComparer.OrdinalIgnoreCase);
+
+    private string SheetServiceLabel(string service) => service switch
+    {
+        "طلاکوب" => T("Gold foil", "طلاکوب (فویل طلایی)"),
+        "نقره‌کوب" => T("Silver foil", "نقره‌کوب (فویل نقره‌ای)"),
+        "رنگ فویل" => T("Foil colour", "رنگ فویل"),
+        _ => service
+    };
+
+    private string GetSheetFinishingDetail(string service, string key) =>
+        sheetFinishingDetails.TryGetValue(service, out var details) && details.TryGetValue(key, out var value)
+            ? value
+            : "";
+
+    private string GetSheetFoilColour(string service)
+    {
+        var selectedColour = GetSheetFinishingDetail(service, "FoilColour");
+        if (!string.IsNullOrWhiteSpace(selectedColour)) return selectedColour;
+        return service switch
+        {
+            "طلاکوب" => "Gold",
+            "نقره‌کوب" => "Silver",
+            _ => ""
+        };
+    }
 
     private string GetRollFinishingDetail(string service, string key) =>
         rollFinishingDetails.TryGetValue(service, out var details) && details.TryGetValue(key, out var value)
@@ -675,6 +718,7 @@
                     new(LocalizationService["PlateProvider"], LocalizePlateProvider(plateProvider))
                 };
                 selectedServices = spec.SelectedServices ?? new();
+                sheetFinishingDetails = spec.FinishingDetails ?? new();
             }
         }
         catch (JsonException) { errorMessage = LocalizationService["SavedJobSpecificationsUnreadable"]; }
