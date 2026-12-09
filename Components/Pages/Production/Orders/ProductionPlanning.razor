@@ -254,7 +254,7 @@
             entity.AvoidOvertime = avoidOvertime;
             entity.AvoidNightShift = avoidNightShift;
 
-            if (steps.Count > 0)
+            if (steps.Sum(x => ProductionPlanningTime.OperationMinutes(x.PlannedHours)) > minutes)
             {
                 var allocation = ProductionPlanningTime.AllocateOperationMinutes(minutes, steps.Select(x => x.PlannedHours).ToArray());
                 for (var i = 0; i < steps.Count; i++)

@@ -58,6 +58,7 @@ builder.Services.AddScoped<ProductionExecutionService>();
 builder.Services.AddScoped<ProductionInventoryService>();
 builder.Services.AddScoped<ProductionPostingService>();
 builder.Services.AddScoped<ProductionSchedulingService>();
+builder.Services.AddHostedService<ProductionScheduleOverrunMonitor>();
 builder.Services.AddScoped<ProductionQualityPostingService>();
 builder.Services.AddScoped<ProductionOrderCompletionService>();
 builder.Services.AddScoped<SalesDeliveryService>();

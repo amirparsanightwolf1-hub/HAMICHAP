@@ -1574,6 +1574,8 @@
 
 /* Whole-job priority controls in machine scheduling. */
 .manager-queue-actions { display:grid; gap:6px; margin-bottom:12px; }
+.manager-job-selection { margin:10px 12px 0; font-size:.8rem; }
+.machine-schedule .machine-workload-panel > summary { cursor:pointer; display:list-item; }
 .manager-job-rank { display:flex; align-items:center; gap:6px; margin:0 12px 10px; }
 .manager-job-lock { margin:0 12px 10px; }
 .manager-job-rank > span { flex:1; font-size:.78rem; font-weight:650; color:#315a79; }

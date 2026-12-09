@@ -1,5 +1,6 @@
 @page "/production/machine-schedule"
 @rendermode InteractiveServer
+@implements IDisposable
 @using System.Globalization
 @using static HamiChap_MES_ERP.Components.Pages.Production.Orders.ProductionCalendarPeriod
 @using System.Security.Claims
@@ -50,12 +51,13 @@
                         <span class="badge bg-secondary">@orders.Count</span>
                     </div>
                     <div class="card-body order-queue">
-                        <p class="small text-muted">@T("Set the order of whole jobs, then apply the queue to the machine calendar. Earlier jobs get first choice of available machine time.", "اولویت کل سفارش‌ها را تعیین و سپس صف را روی تقویم دستگاه‌ها اعمال کنید.")</p>
+                        <p class="small text-muted">@T("Select one or more jobs to schedule in priority order.", "یک یا چند سفارش را برای زمان‌بندی بر اساس اولویت انتخاب کنید.")</p>
                         @if (canEdit)
                         {
                             <div class="manager-queue-actions">
-                                <button type="button" class="btn btn-primary btn-sm w-100" disabled="@(queueBusy || !OrderedQueue.Any(x => CanMoveJob(x) && IsSequenceConfirmed(x)))" @onclick="ApplyQueueAsync">
-                                    <i class="bi bi-calendar-check" aria-hidden="true"></i> @T("Apply job priorities", "اعمال اولویت سفارش‌ها")
+                                <button type="button" class="btn btn-primary btn-sm w-100"
+                                        disabled="@(queueBusy || checkedOrders.Count == 0)" @onclick="ScheduleCheckedOrdersAsync">
+                                    <i class="bi bi-calendar-check" aria-hidden="true"></i> @T("Schedule selected", "زمان‌بندی انتخاب‌شده‌ها") (@checkedOrders.Count)
                                 </button>
                                 <button type="button" class="btn btn-outline-secondary btn-sm w-100" disabled="@queueBusy" @onclick="ResetQueueAsync">
                                     @T("Sort by delivery date", "ترتیب بر اساس تاریخ تحویل")
@@ -70,6 +72,15 @@
                         {
                             var canDrag = CanPlaceOrder(order);
                             <div @key="order.Id" class="queue-order @(selectedOrderId == order.Id ? "queue-order-selected" : "")">
+                                @if (canEdit && CanChooseForScheduling(order))
+                                {
+                                    <label class="form-check manager-job-selection">
+                                        <input type="checkbox" class="form-check-input" checked="@checkedOrders.Contains(order.Id)"
+                                               disabled="@queueBusy" @onchange="e => SetOrderChecked(order.Id, e.Value is true)"
+                                               aria-label="@T($"Select {order.OrderNumber} for scheduling", $"انتخاب {order.OrderNumber} برای زمان‌بندی")" />
+                                        @T("Select for scheduling", "انتخاب برای زمان‌بندی")
+                                    </label>
+                                }
                                 <button type="button" class="queue-order-toggle"
                                         draggable="@(canDrag ? "true" : "false")"
                                         @ondragstart="() => StartDrag(order)" @ondragend="EndDrag"
@@ -114,34 +125,18 @@
                         <div class="card-body">
                             <strong>@HamiChap_MES_ERP.Models.Sales.JobReferences.ProductionTitle(orderForEdit)</strong><small class="text-muted d-block">@orderForEdit.OrderNumber</small>
                             <div class="small text-muted mt-2">@L["CeoWindow"]: @FormatDateTime(orderForEdit.PlannedStartDate) – @FormatDateTime(orderForEdit.PlannedEndDate)</div>
-                            <div class="manager-duration-budget mt-2">
-                                <div>@L["MachineDuration"]: <strong>@DurationLabel(AllocatedMinutes)</strong></div>
-                            </div>
-                            <div class="small text-muted mt-2">@L["DirectProductionSchedulingHelp"]</div>
-
-                            <div class="manager-sequence-approval mt-3">
-                                @if (IsSequenceConfirmed(orderForEdit))
-                                {
-                                    <div class="manager-sequence-approved">
-                                        <strong>@L["SequenceConfirmed"]</strong>
-                                        <small>@FormatDateTime(orderForEdit.OperationsSequenceConfirmedAt)</small>
-                                    </div>
-                                }
-                                else
-                                {
-                                    <div class="manager-sequence-pending">
-                                        <strong>@L["SequencePendingConfirmation"]</strong>
-                                        <small>@L["ConfirmSequenceBeforeScheduling"]</small>
-                                    </div>
-                                }
-                                @if (canEdit)
-                                {
-                                    <button type="button" class="btn btn-primary btn-sm w-100 mt-2"
-                                            disabled="@(queueBusy || SelectedOperations.Count == 0 || !CanMoveJob(orderForEdit))"
-                                            @onclick="ConfirmOperationSequence">@L["ConfirmAndAutoSchedule"]</button>
-                                    <p class="small text-muted mt-2 mb-0">@L["AutoScheduleAfterReconfirmation"]</p>
-                                }
-                            </div>
+                            <p class="small mt-2 mb-0">
+                                @T("Operation time", "زمان عملیات")
+                                <strong>@DurationLabel(AllocatedMinutes)</strong> / @DurationLabel(orderForEdit.EstimatedDurationMinutes)
+                            </p>
+                            @if (canEdit && CanMoveJob(orderForEdit))
+                            {
+                                <button type="button" class="btn btn-outline-primary btn-sm w-100 mt-2"
+                                        disabled="@(queueBusy || SelectedOperations.Count == 0 || !orderForEdit.PlannedStartDate.HasValue)"
+                                        @onclick="() => ScheduleOrdersAsync(new[] { orderForEdit.Id })">
+                                    @T("Schedule this job", "زمان‌بندی این سفارش")
+                                </button>
+                            }
 
                             @if (canEdit)
                             {
@@ -175,7 +170,6 @@
                             <span class="badge bg-secondary">@SelectedOperations.Count</span>
                         </div>
                         <div class="card-body order-queue manager-operation-queue">
-                            <div class="machine-return-hint">@L["AutoRoutingOperationInstructions"]</div>
                             @if (SelectedOperations.Count == 0)
                             {
                                 <p class="small text-muted">@L["NoOperationsGenerated"]</p>
@@ -317,6 +311,14 @@
                                         <small>@schedule.Machine.Name · @schedule.ProductionOperation.Name · @DurationLabel(OperationMinutes(schedule.ProductionOperation))</small>
                                     </button>
                                 }
+                                @foreach (var external in ExternalOperationsInSlot(slot.Start, slot.End))
+                                {
+                                    <button type="button" class="@CalendarChipClass manager-stage-chip order-@ShiftClass(external.OutsourcedPlannedStart!.Value.Hour)"
+                                            @onclick:stopPropagation="true" @onclick="() => SelectOperation(external.Id)">
+                                        @QueueJobTitle(external.ProductionOrder) · #@external.Sequence
+                                        <small>@L["OutsourcedOperation"] · @external.Name</small>
+                                    </button>
+                                }
                             </SlotContent>
                         </ProductionCalendar>
                         @if (canEdit)
@@ -330,11 +332,8 @@
                     </div>
                 </div>
 
-                <div class="card mt-3 machine-workload-panel">
-                    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <strong>@L["MachineWorkload"]</strong>
-                        <span class="small text-muted">@L["MachineWorkloadDescription"]</span>
-                    </div>
+                <details class="card mt-3 machine-workload-panel">
+                    <summary class="card-header"><strong>@L["MachineWorkload"]</strong></summary>
                     <div class="card-body">
                         <div class="machine-workload-scroll">
                             <table class="machine-workload-table">
@@ -391,7 +390,7 @@
                         }
                         <p class="small text-muted mt-2 mb-0">@L["MachineWorkloadLegend"]</p>
                     </div>
-                </div>
+                </details>
             </section>
         </div>
     }
@@ -403,6 +402,9 @@
     private bool canView;
     private bool canEdit;
     private bool queueBusy;
+    private readonly HashSet<long> checkedOrders = new();
+    private readonly CancellationTokenSource refreshCancellation = new();
+    private bool refreshStarted;
     private string T(string en, string fa) => L.IsPersian ? fa : en;
     private bool isError;
     private string? message;
@@ -450,6 +452,10 @@
         !bookings.Any(x => x.ProductionOperation.ProductionOrderId == order.Id && x.Status != ScheduleStatus.Planned && x.Status != ScheduleStatus.Cancelled);
 
     private bool CanMoveJob(ProductionOrder order) => CanMoveJob(order, operations, schedules);
+
+    private bool CanChooseForScheduling(ProductionOrder order) =>
+        order.PlannedStartDate.HasValue && order.PlannedEndDate.HasValue &&
+        operations.Any(x => x.ProductionOrderId == order.Id) && CanMoveJob(order);
 
     private static IOrderedEnumerable<ProductionOrder> InQueueOrder(IEnumerable<ProductionOrder> source) =>
         source.OrderBy(x => x.QueuePosition ?? int.MaxValue)
@@ -692,28 +698,76 @@
         }
     }
 
-    private async Task ReloadAsync()
+    protected override void OnAfterRender(bool firstRender)
     {
-        await using var db = await DbFactory.CreateDbContextAsync();
-        orders = await db.ProductionOrders.AsNoTracking()
+        if (canView && !refreshStarted)
+        {
+            refreshStarted = true;
+            _ = RefreshCalendarAsync(refreshCancellation.Token);
+        }
+    }
+
+    private async Task RefreshCalendarAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                try
+                {
+                    await InvokeAsync(async () =>
+                    {
+                        if (queueBusy || draggedOrderId.HasValue || HasPendingStageEdits) return;
+                        await ReloadAsync(cancellationToken);
+                        StateHasChanged();
+                    });
+                }
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+                {
+                    Logger.LogWarning(ex, "Could not refresh the machine calendar");
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        refreshCancellation.Cancel();
+        refreshCancellation.Dispose();
+    }
+
+    private async Task ReloadAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = await DbFactory.CreateDbContextAsync(cancellationToken);
+        var loadedOrders = await db.ProductionOrders.AsNoTracking()
             .Include(x => x.SalesOrder).ThenInclude(x => x.Customer)
             .Include(x => x.SalesOrder).ThenInclude(x => x.Quotation).ThenInclude(x => x.SalesRequest)
             .Include(x => x.SalesOrder).ThenInclude(x => x.Quotation).ThenInclude(x => x.Lines).ThenInclude(x => x.SourceRequest)
             .Where(x => x.Status != ProductionOrderStatus.Cancelled)
-            .AsSplitQuery().OrderBy(x => x.PlannedStartDate).ToListAsync();
-        machines = await db.Machines.AsNoTracking()
-            .Where(x => x.IsActive).OrderBy(x => x.Name).ToListAsync();
-        operations = await db.ProductionOperations.AsNoTracking()
+            .AsSplitQuery().OrderBy(x => x.PlannedStartDate).ToListAsync(cancellationToken);
+        var loadedMachines = await db.Machines.AsNoTracking()
+            .Where(x => x.IsActive).OrderBy(x => x.Name).ToListAsync(cancellationToken);
+        var loadedOperations = await db.ProductionOperations.AsNoTracking()
             .Include(x => x.ProductionOrder).Include(x => x.WorkCenter)
-            .OrderBy(x => x.ProductionOrderId).ThenBy(x => x.Sequence).ToListAsync();
-        schedules = await db.ProductionSchedules.AsNoTracking()
+            .OrderBy(x => x.ProductionOrderId).ThenBy(x => x.Sequence).ToListAsync(cancellationToken);
+        var loadedSchedules = await db.ProductionSchedules.AsNoTracking()
             .Include(x => x.Machine)
             .Include(x => x.ProductionOperation).ThenInclude(x => x.ProductionOrder)
             .Where(x => x.Status != ScheduleStatus.Cancelled)
-            .OrderBy(x => x.PlannedStart).ToListAsync();
+            .OrderBy(x => x.PlannedStart).ToListAsync(cancellationToken);
 
+        if (cancellationToken.CanBeCanceled && (queueBusy || draggedOrderId.HasValue || HasPendingStageEdits)) return;
+        orders = loadedOrders;
+        machines = loadedMachines;
+        operations = loadedOperations;
+        schedules = loadedSchedules;
         if (!selectedOrderId.HasValue || orders.All(x => x.Id != selectedOrderId.Value))
             selectedOrderId = orders.FirstOrDefault()?.Id;
+        checkedOrders.IntersectWith(orders.Where(CanChooseForScheduling).Select(x => x.Id));
     }
 
     private void SelectOrder(long id, bool showApprovedDate = true)
@@ -769,6 +823,12 @@
         schedules.Where(booking => ProductionPlanningTime.HasProductiveTime(
             booking.PlannedStart, booking.PlannedEnd, booking.ProductionOperation.ProductionOrder.AvoidOvertime,
             booking.ProductionOperation.ProductionOrder.AvoidNightShift, start, end));
+
+    private IEnumerable<ProductionOperation> ExternalOperationsInSlot(DateTime start, DateTime end) =>
+        operations.Where(x => x.IsOutsourced && x.Status != ProductionOperationStatus.Cancelled &&
+            x.OutsourcedPlannedStart is DateTime externalStart && x.OutsourcedPlannedEnd is DateTime externalEnd &&
+            ProductionPlanningTime.HasProductiveTime(externalStart, externalEnd,
+                x.ProductionOrder.AvoidOvertime, x.ProductionOrder.AvoidNightShift, start, end));
 
     private ProductionSchedule? CurrentSchedule(long operationId) =>
         schedules.FirstOrDefault(x => x.ProductionOperationId == operationId);
@@ -1016,6 +1076,11 @@
                     "پیش از قرار دادن سفارش در تقویم، ترتیب عملیات آن را تأیید کنید."));
                 return;
             }
+            if (steps.Sum(OperationMinutes) > order.EstimatedDurationMinutes)
+            {
+                ShowError(T("Operation time exceeds the approved duration.", "مدت عملیات از زمان تأییدشده بیشتر است."));
+                return;
+            }
 
             if (order.PlannedStartDate is not DateTime approvedStart ||
                 order.PlannedEndDate is not DateTime approvedEnd || start < approvedStart || start >= approvedEnd ||
@@ -1091,12 +1156,18 @@
         }
     }
 
-    private Task ApplyQueueAsync() => RebuildQueueAsync(null);
-    private Task ConfirmOperationSequence() => RebuildQueueAsync(selectedOrderId);
-
-    private async Task RebuildQueueAsync(long? confirmOrderId)
+    private void SetOrderChecked(long orderId, bool isChecked)
     {
-        if (!canEdit || queueBusy) return;
+        if (queueBusy) return;
+        if (isChecked) checkedOrders.Add(orderId);
+        else checkedOrders.Remove(orderId);
+    }
+
+    private Task ScheduleCheckedOrdersAsync() => ScheduleOrdersAsync(checkedOrders.ToArray());
+
+    private async Task ScheduleOrdersAsync(IReadOnlyCollection<long> orderIds)
+    {
+        if (!canEdit || queueBusy || orderIds.Count == 0) return;
         queueBusy = true;
         try
         {
@@ -1115,35 +1186,24 @@
                 .Where(x => x.Status != ScheduleStatus.Cancelled).ToListAsync();
             var availableMachines = await db.Machines.Where(x => x.IsActive).ToListAsync();
 
-            var routes = InQueueOrder(all.Where(x => CanMoveJob(x, steps, bookings)))
+            var routes = InQueueOrder(all.Where(x => orderIds.Contains(x.Id) && CanMoveJob(x, steps, bookings)))
                 .Select(order => (Order: order, Steps: steps.Where(s => s.ProductionOrderId == order.Id).ToList()))
-                .Where(x => x.Order.Id == confirmOrderId || IsSequenceConfirmed(x.Order, x.Steps)).ToList();
+                .ToList();
 
-            if (confirmOrderId.HasValue && routes.All(x => x.Order.Id != confirmOrderId.Value))
+            if (routes.Count != orderIds.Count)
             {
                 ShowError(L["CannotChangeActiveSchedule"]);
                 return;
             }
-            if (routes.Count == 0)
-            {
-                ShowError(T("Confirm operation estimates for at least one job first.", "ابتدا زمان مراحل حداقل یک سفارش را تأیید کنید."));
-                return;
-            }
 
-            // Fixed bookings, including released or running work, are not replaced.
-            // A running operation with a stale planned end requires an updated finish estimate.
             var now = DateTime.Now;
-            if (bookings.Any(x => x.Status == ScheduleStatus.Running && x.PlannedEnd <= now))
-            {
-                ShowError(T("A running operation is past its estimated finish. Update its finish before rebuilding the queue.",
-                    "زمان پایان تخمینی یکی از عملیات در حال اجرا گذشته است. پیش از زمان‌بندی مجدد آن را به‌روزرسانی کنید."));
-                return;
-            }
+            var horizon = now.AddDays(365);
+            // Until the overdue check revises a running booking, keep its machine reserved.
             var movableIds = routes.SelectMany(x => x.Steps).Select(x => x.Id).ToHashSet();
             var existing = bookings.Where(x => !movableIds.Contains(x.ProductionOperationId))
-                .Select(x => new ProductionAutomaticScheduler.BusyInterval(x.MachineId, x.PlannedStart, x.PlannedEnd)).ToList();
+                .Select(x => new ProductionAutomaticScheduler.BusyInterval(x.MachineId, x.PlannedStart,
+                    x.Status == ScheduleStatus.Running && x.PlannedEnd <= now ? horizon : x.PlannedEnd)).ToList();
             var plans = new List<(ProductionOrder Order, List<ProductionOperation> Steps, List<ProductionAutomaticScheduler.Placement> Plan)>();
-            var horizon = now.AddDays(365);
             foreach (var route in routes)
             {
                 var order = route.Order;
@@ -1156,10 +1216,10 @@
                 }
                 var deadline = DeliveryDeadline(order);
                 var end = deadline.HasValue && deadline.Value < horizon ? deadline.Value : horizon;
-                if (stageList.Sum(OperationMinutes) != order.EstimatedDurationMinutes)
+                if (stageList.Sum(OperationMinutes) > order.EstimatedDurationMinutes)
                 {
                     ShowError(HamiChap_MES_ERP.Models.Sales.JobReferences.ProductionLabel(order) + ": " +
-                        T("Stage durations must match the CEO's estimated duration.", "مدت مراحل باید با مدت برآوردشده مدیرعامل برابر باشد."));
+                        T("Operation time exceeds the approved duration.", "مدت عملیات از زمان تأییدشده بیشتر است."));
                     return;
                 }
                 if (!ProductionAutomaticScheduler.TryBuild(order, stageList, availableMachines, existing,
@@ -1175,7 +1235,7 @@
                     .Select(x => new ProductionAutomaticScheduler.BusyInterval(x.MachineId!.Value, x.Start, x.End)));
             }
 
-            // All jobs must fit before any existing booking is changed.
+            // All selected jobs must fit before their existing bookings are changed.
             foreach (var booking in bookings.Where(x => movableIds.Contains(x.ProductionOperationId)))
                 booking.Status = ScheduleStatus.Cancelled;
             foreach (var entry in plans)
@@ -1188,11 +1248,12 @@
             await db.SaveChangesAsync();
             await tx.CommitAsync();
             await ReloadAsync();
-            ShowSuccess(T($"Machine calendar updated for {plans.Count} jobs in priority order.", $"تقویم دستگاه‌ها برای {plans.Count} سفارش بر اساس اولویت به‌روزرسانی شد."));
+            checkedOrders.ExceptWith(orderIds);
+            ShowSuccess(T($"Scheduled {plans.Count} jobs in priority order.", $"{plans.Count} سفارش بر اساس اولویت زمان‌بندی شد."));
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Could not rebuild production priority queue");
+            Logger.LogError(ex, "Could not schedule the selected jobs");
             ShowError(L["AutoScheduleFailed"]);
         }
         finally { queueBusy = false; }
@@ -1228,6 +1289,13 @@
             {
                 ShowError(L["ConfirmSequenceBeforeScheduling"]);
                 return;
+            }
+            var finishedAt = DateTime.Now;
+            if (step.OutsourcedPlannedEnd is DateTime scheduledEnd && finishedAt > scheduledEnd)
+            {
+                await ProductionOperationOverrunScheduler.RescheduleOverdueAsync(db, step, null, finishedAt,
+                    CancellationToken.None, finishing: true, sender: approver);
+                step.OutsourcedPlannedEnd = finishedAt;
             }
             step.Status = ProductionOperationStatus.Completed;
             var next = await db.ProductionOperations
