@@ -1,4 +1,4 @@
-﻿@implements IDisposable
+﻿@implements IAsyncDisposable
 
 @using Microsoft.AspNetCore.Components.Authorization
 @using Services
@@ -6,10 +6,16 @@
 @inject NavigationManager Navigation
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject SessionInactivityService InactivityService
+@inject IJSRuntime JS
 
 @code
 {
     private bool logoutTriggered;
+    private bool disposed;
+    private Task? browserInitialization;
+    private IJSObjectReference? module;
+    private IJSObjectReference? browserTracker;
+    private DotNetObjectReference<SessionActivityTracker>? callback;
 
     protected override void OnInitialized()
     {
@@ -19,14 +25,51 @@
             += HandleAuthenticationStateChanged;
     }
 
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            browserInitialization = StartBrowserTrackingAsync();
+            return browserInitialization;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private async Task StartBrowserTrackingAsync()
+    {
+        try
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>(
+                "import", Navigation.ToAbsoluteUri("js/sessionActivityTracker.js").ToString());
+
+            if (disposed)
+            {
+                return;
+            }
+
+            callback = DotNetObjectReference.Create(this);
+            browserTracker = await module.InvokeAsync<IJSObjectReference>("start", callback);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    [JSInvokable]
+    public void RecordActivity()
+    {
+        if (!disposed && !logoutTriggered)
+        {
+            InactivityService.RecordActivity();
+        }
+    }
+
     private void HandleLocationChanged(
         object? sender,
         LocationChangedEventArgs e)
     {
-        if (!logoutTriggered)
-        {
-            InactivityService.RecordActivity();
-        }
+        RecordActivity();
     }
 
     private async void HandleAuthenticationStateChanged(
@@ -34,7 +77,8 @@
     {
         var state = await task;
 
-        if (state.User.Identity?.IsAuthenticated != true &&
+        if (!disposed &&
+            state.User.Identity?.IsAuthenticated != true &&
             !logoutTriggered)
         {
             logoutTriggered = true;
@@ -48,11 +92,38 @@
         }
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
+        disposed = true;
         Navigation.LocationChanged -= HandleLocationChanged;
 
         AuthenticationStateProvider.AuthenticationStateChanged
             -= HandleAuthenticationStateChanged;
+
+        try
+        {
+            if (browserInitialization is not null)
+            {
+                await browserInitialization;
+            }
+
+            if (browserTracker is not null)
+            {
+                await browserTracker.InvokeVoidAsync("stop");
+                await browserTracker.DisposeAsync();
+            }
+
+            if (module is not null)
+            {
+                await module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        finally
+        {
+            callback?.Dispose();
+        }
     }
 }
