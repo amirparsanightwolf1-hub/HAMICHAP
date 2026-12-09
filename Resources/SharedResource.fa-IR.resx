@@ -5015,4 +5015,6 @@
   <data name="JobBoardValueExisting" xml:space="preserve"><value>موجود</value></data>
   <data name="JobBoardValueManual" xml:space="preserve"><value>دستی</value></data>
   <data name="JobBoardValueMachine" xml:space="preserve"><value>ماشینی</value></data>
+  <data name="InventoryOtherItems" xml:space="preserve"><value>سایر اقلام</value></data>
+  <data name="InventoryFinishedProducts" xml:space="preserve"><value>محصولات نهایی</value></data>
 </root>
