@@ -237,6 +237,10 @@
                     <label class="form-label"><i class="bi bi-speedometer2 app-field-icon" aria-hidden="true"></i> @LocalizationService["Grammage"]</label>
                     <InputNumber class="form-control" @bind-Value="spec.Grammage" />
 
+                    <label class="form-label" for="sheet-die"><i class="bi bi-scissors app-field-icon" aria-hidden="true"></i> @LocalizationService["Die"]</label>
+                    <InputText id="sheet-die" class="form-control" @bind-Value="spec.Die"
+                               placeholder="@ToolingText("Die description or identifier", "توضیحات یا شناسه دایکات")" />
+
                     <label class="form-label"><i class="bi bi-geo-alt app-field-icon" aria-hidden="true"></i> @LocalizationService["ProductionLocation"]</label>
                     <div>
                         <input class="form-control" list="sheet-production-locations" @bind="spec.ProductionLocation" placeholder="@LocalizationService["SelectOrEnterLocation"]" />
