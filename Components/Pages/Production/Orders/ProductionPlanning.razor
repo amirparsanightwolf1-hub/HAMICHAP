@@ -55,53 +55,54 @@
                         }
                         @foreach (var order in orderQueue)
                         {
-                            <div class="queue-order @(selectedOrderId == order.Id ? "queue-order-selected" : "")"
-                                 draggable="@(canEditPlan ? "true" : "false")"
-                                 @ondragstart="() => StartDrag(order.Id)"
-                                 @onclick="() => SelectOrder(order.Id)">
-                                <div class="d-flex justify-content-between gap-2">
-                                    <strong>@HamiChap_MES_ERP.Models.Sales.JobReferences.ProductionTitle(order)<small class="text-muted d-block">@order.OrderNumber</small></strong>
-                                    <small>@(order.PlannedStartDate.HasValue ? "Scheduled" : "Unscheduled")</small>
-                                </div>
-                                <div class="small text-muted">@order.SalesOrder?.Customer?.Name</div>
-                                <div class="small">Duration: @FormatDuration(order.EstimatedDurationMinutes)</div>
-                                <div class="small text-muted">
-                                    @(order.AvoidOvertime ? "Avoids overtime" : "Overtime allowed")
-                                    <span> · </span>
-                                    @(order.AvoidNightShift ? "Avoids night shift" : "Night shift allowed")
-                                </div>
+                            var isExpanded = selectedOrderId == order.Id;
+                            var settingsId = $"order-settings-{order.Id}";
+                            <div @key="order.Id" class="queue-order @(isExpanded ? "queue-order-selected" : "")">
+                                <button type="button" class="queue-order-toggle"
+                                        aria-expanded="@(isExpanded ? "true" : "false")"
+                                        aria-controls="@(isExpanded ? settingsId : null)"
+                                        draggable="@(canEditPlan && !isSavingPlan ? "true" : "false")"
+                                        disabled="@isSavingPlan"
+                                        @ondragstart="() => StartDrag(order.Id)"
+                                        @onclick="() => ToggleOrderSettings(order.Id)">
+                                    <span class="d-flex justify-content-between gap-2">
+                                        <strong>@HamiChap_MES_ERP.Models.Sales.JobReferences.ProductionTitle(order)<small class="text-muted d-block">@order.OrderNumber</small></strong>
+                                        <span class="d-flex align-items-start gap-2">
+                                            <small>@(order.PlannedStartDate.HasValue ? "Scheduled" : "Unscheduled")</small>
+                                            <i class="bi @(isExpanded ? "bi-chevron-up" : "bi-chevron-down")" aria-hidden="true"></i>
+                                        </span>
+                                    </span>
+                                    <span class="small text-muted d-block">@order.SalesOrder?.Customer?.Name</span>
+                                    <span class="small d-block">Duration: @FormatDuration(order.EstimatedDurationMinutes)</span>
+                                    <span class="small text-muted d-block">
+                                        @(order.AvoidOvertime ? "Avoids overtime" : "Overtime allowed")
+                                        <span> · </span>
+                                        @(order.AvoidNightShift ? "Avoids night shift" : "Night shift allowed")
+                                    </span>
+                                </button>
+                                @if (isExpanded)
+                                {
+                                    <div id="@settingsId" class="queue-order-settings" role="group" aria-label="@L["Order settings"]">
+                                        <div class="mb-3">
+                                            <label class="form-label" for="planning-duration">@L["Estimated duration (hours)"]</label>
+                                            <input type="number" class="form-control" id="planning-duration" min="0.25" step="0.25" @bind="estimatedDurationHours" disabled="@(!canEditPlan || isSavingPlan)" />
+                                        </div>
+                                        <div class="form-check mb-2">
+                                            <input class="form-check-input" type="checkbox" id="avoidOvertime" @bind="avoidOvertime" disabled="@(!canEditPlan || isSavingPlan)" />
+                                            <label class="form-check-label" for="avoidOvertime">@L["Avoid overtime (17:00–22:00)"]</label>
+                                        </div>
+                                        <div class="form-check mb-3">
+                                            <input class="form-check-input" type="checkbox" id="avoidNight" @bind="avoidNightShift" disabled="@(!canEditPlan || isSavingPlan)" />
+                                            <label class="form-check-label" for="avoidNight">@L["Avoid night shift (22:00–08:00)"]</label>
+                                        </div>
+                                        @if (canEditPlan)
+                                        {
+                                            <button type="button" class="btn btn-outline-primary btn-sm w-100" @onclick="SaveOrderSettings" disabled="@isSavingPlan">@L["Save settings"]</button>
+                                        }
+                                        <div class="small text-muted mt-2">@L["The lunch break is always excluded. Prohibited shifts are skipped and are not shown as active production time."]</div>
+                                    </div>
+                                }
                             </div>
-                        }
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="card-header"><strong>@L["Order settings"]</strong></div>
-                    <div class="card-body">
-                        @if (selectedOrder == null)
-                        {
-                            <div class="text-muted small">@L["Select an order first."]</div>
-                        }
-                        else
-                        {
-                            <div class="mb-3">
-                                <strong>@HamiChap_MES_ERP.Models.Sales.JobReferences.ProductionTitle(selectedOrder)</strong><small class="text-muted d-block">@selectedOrder.OrderNumber</small>
-                                <label class="form-label mt-2">@L["Estimated duration (hours)"]</label>
-                                <input type="number" class="form-control" min="0.25" step="0.25" @bind="estimatedDurationHours" disabled="@(!canEditPlan || isSavingPlan)" />
-                            </div>
-                            <div class="form-check mb-2">
-                                <input class="form-check-input" type="checkbox" id="avoidOvertime" @bind="avoidOvertime" disabled="@(!canEditPlan || isSavingPlan)" />
-                                <label class="form-check-label" for="avoidOvertime">@L["Avoid overtime (17:00–22:00)"]</label>
-                            </div>
-                            <div class="form-check mb-3">
-                                <input class="form-check-input" type="checkbox" id="avoidNight" @bind="avoidNightShift" disabled="@(!canEditPlan || isSavingPlan)" />
-                                <label class="form-check-label" for="avoidNight">@L["Avoid night shift (22:00–08:00)"]</label>
-                            </div>
-                            @if (canEditPlan)
-                            {
-                                <button class="btn btn-outline-primary btn-sm w-100" @onclick="SaveOrderSettings" disabled="@isSavingPlan">@L["Save settings"]</button>
-                            }
-                            <div class="small text-muted mt-2">@L["The lunch break is always excluded. Prohibited shifts are skipped and are not shown as active production time."]</div>
                         }
                     </div>
                 </div>
@@ -219,7 +220,6 @@
     private static readonly string[] PersianWeekDays = { "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday" };
     private static readonly string[] PersianMonthNames = { "Farvardin", "Ordibehesht", "Khordad", "Tir", "Mordad", "Shahrivar", "Mehr", "Aban", "Azar", "Dey", "Bahman", "Esfand" };
 
-    private ProductionOrder? selectedOrder;
     private List<ProductionOrder> orderQueue = new();
     private bool isLoading = true;
     private string? errorMessage;
@@ -292,23 +292,28 @@
             // This page is independent of any individual ProductionOrder.
             // Select an order from the queue only when the user wants to schedule it.
             selectedOrderId = null;
-            selectedOrder = null;
         }
         catch (Exception ex) { errorMessage = ex.Message; }
         finally { isLoading = false; }
     }
 
-    private void SelectOrder(long orderId)
+    private void ToggleOrderSettings(long orderId)
     {
+        SelectOrder(selectedOrderId == orderId ? null : orderId);
+    }
+
+    private void SelectOrder(long? orderId)
+    {
+        if (isSavingPlan) return;
+
         selectedOrderId = orderId;
-        selectedOrder = orderQueue.FirstOrDefault(x => x.Id == orderId);
         LoadSelectedOrderSettings();
         successMessage = null;
     }
 
     private void LoadSelectedOrderSettings()
     {
-        selectedOrder = orderQueue.FirstOrDefault(x => x.Id == selectedOrderId);
+        var selectedOrder = orderQueue.FirstOrDefault(x => x.Id == selectedOrderId);
         if (selectedOrder == null) return;
         estimatedDurationHours = Math.Max(0.25m, selectedOrder.EstimatedDurationMinutes / 60m);
         avoidOvertime = selectedOrder.AvoidOvertime;
@@ -372,7 +377,7 @@
             await db.SaveChangesAsync();
             await transaction.CommitAsync();
             await ReloadQueueAsync();
-            SelectOrder(orderId);
+            LoadSelectedOrderSettings();
             successMessage = L["CEO duration, machine-step allocations and permitted shifts are consistent."];
         }
         catch (Exception ex) { errorMessage = ex.Message; }
@@ -437,7 +442,7 @@
             await transaction.CommitAsync();
 
             await ReloadQueueAsync();
-            SelectOrder(orderId);
+            LoadSelectedOrderSettings();
             successMessage = $"{entity.OrderNumber} scheduled: {FormatJalaliDateTime(actualStart)} – {FormatJalaliDateTime(end)}. Break time is excluded.";
         }
         catch (Exception ex)

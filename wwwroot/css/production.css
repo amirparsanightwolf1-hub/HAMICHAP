@@ -74,16 +74,13 @@
 
     /* Order cards */
     .production-planning .queue-order {
-        position: relative;
         margin: 0 0 10px;
-        padding: 12px 12px 11px;
         border: 1px solid #e1e6ef;
         border-right: 3px solid #9aa6c2;
         border-radius: 9px;
         background: #fff;
         box-shadow: 0 2px 6px rgba(13, 23, 65, .035);
-        cursor: grab;
-        transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease, background .16s ease;
+        transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
     }
 
         .production-planning .queue-order:last-child {
@@ -94,12 +91,6 @@
             border-color: #aab5ce;
             border-right-color: var(--planning-navy);
             box-shadow: 0 5px 13px rgba(13, 23, 65, .09);
-            transform: translateY(-1px);
-        }
-
-        .production-planning .queue-order:active {
-            cursor: grabbing;
-            transform: scale(.99);
         }
 
         .production-planning .queue-order strong {
@@ -129,7 +120,32 @@
             color: var(--planning-navy);
         }
 
-    /* Settings card controls */
+    .production-planning .queue-order-toggle {
+        display: block;
+        width: 100%;
+        padding: 12px 12px 11px;
+        border: 0;
+        border-radius: inherit;
+        background: transparent;
+        color: inherit;
+        text-align: start;
+    }
+
+        .production-planning .queue-order-toggle[draggable="true"]:active {
+            cursor: grabbing;
+        }
+
+        .production-planning .queue-order-toggle:focus-visible {
+            outline: 2px solid var(--planning-navy);
+            outline-offset: -2px;
+        }
+
+    .production-planning .queue-order-settings {
+        padding: 12px;
+        border-top: 1px solid var(--planning-border);
+    }
+
+    /* Settings controls */
     .production-planning .form-control {
         border-color: #d8deea;
         border-radius: 7px;
