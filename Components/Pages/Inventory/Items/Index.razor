@@ -33,7 +33,7 @@
 <div class="card mb-4">
     <div class="card-header inventory-form-header"><strong>@LocalizationService["Add"]</strong></div>
 
-    <div class="card-body">
+    <fieldset class="card-body" disabled="@busy">
 
         <div class="row g-3">
 
@@ -137,9 +137,10 @@
 
                     <input class="form-check-input"
                            type="checkbox"
+                           id="item-is-finished-product"
                            @bind="newItem.IsFinishedProduct" />
 
-                    <label class="form-check-label">
+                    <label class="form-check-label" for="item-is-finished-product">
                         @LocalizationService["FinishedProduct"]
                     </label>
 
@@ -233,6 +234,7 @@
         <div class="mt-4">
 
             <button class="btn btn-primary"
+                    disabled="@busy"
                     @onclick="Save">
 
                 @LocalizationService["AddItem"]
@@ -241,7 +243,7 @@
 
         </div>
 
-    </div>
+    </fieldset>
 
 </div>
 
@@ -249,7 +251,20 @@
      Items List
      ========================================= -->
 
-<div class="inventory-table-scroll">
+<div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="@LocalizationService["Type"]">
+    <button type="button" class="btn @(!showFinishedProducts ? "btn-primary" : "btn-outline-secondary")"
+            aria-pressed="@(!showFinishedProducts ? "true" : "false")" aria-controls="inventory-items-list"
+            disabled="@busy" @onclick="() => ChangePageAsync(1, false)">
+        @LocalizationService["InventoryOtherItems"]
+    </button>
+    <button type="button" class="btn @(showFinishedProducts ? "btn-primary" : "btn-outline-secondary")"
+            aria-pressed="@(showFinishedProducts ? "true" : "false")" aria-controls="inventory-items-list"
+            disabled="@busy" @onclick="() => ChangePageAsync(1, true)">
+        @LocalizationService["InventoryFinishedProducts"]
+    </button>
+</div>
+
+<div id="inventory-items-list" class="inventory-table-scroll" aria-busy="@(busy ? "true" : "false")">
 <table class="table table-bordered table-hover table-responsive-cards">
 
     <thead>
@@ -411,8 +426,8 @@
 
             <button type="button"
                     class="btn btn-outline-secondary"
-                    disabled="@(currentPage <= 1)"
-                    @onclick="PreviousPage">
+                    disabled="@(busy || currentPage <= 1)"
+                    @onclick="() => ChangePageAsync(currentPage - 1, showFinishedProducts)">
 
                 @LocalizationService["Previous"]
 
@@ -424,8 +439,8 @@
 
             <button type="button"
                     class="btn btn-outline-secondary"
-                    disabled="@(currentPage >= totalPages)"
-                    @onclick="NextPage">
+                    disabled="@(busy || currentPage >= totalPages)"
+                    @onclick="() => ChangePageAsync(currentPage + 1, showFinishedProducts)">
 
                 @LocalizationService["Next"]
 
@@ -449,6 +464,8 @@
     private Item newItem = new();
 
     private string? errorMessage;
+    private bool showFinishedProducts;
+    private bool busy = true;
 
     // =========================================
     // Pagination
@@ -461,91 +478,70 @@
     private int totalCount;
 
     private int totalPages =>
-        totalCount == 0
-            ? 0
-            : (int)Math.Ceiling(
-                totalCount / (double)pageSize);
+        PageCount(totalCount);
 
     protected override async Task OnInitializedAsync()
     {
-        await Load();
+        try
+        {
+            units = await Db.Units
+                .Where(x => x.IsActive)
+                .OrderBy(x => x.Name)
+                .ToListAsync();
+
+            categories = await Db.ItemCategories
+                .Where(x => x.IsActive)
+                .OrderBy(x => x.Name)
+                .ToListAsync();
+
+            await LoadItemsAsync(1, showFinishedProducts);
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 
-    private async Task Load()
+    private static int PageCount(int count) => (int)Math.Ceiling(count / (double)pageSize);
+
+    private async Task LoadItemsAsync(int page, bool finishedProducts)
     {
-        // =========================================
-        // Count total items
-        // =========================================
-
-        totalCount = await Db.Items.CountAsync();
-
-        // =========================================
-        // Keep current page valid
-        // =========================================
-
-        if (currentPage > totalPages && totalPages > 0)
-        {
-            currentPage = totalPages;
-        }
-
-        if (totalPages == 0)
-        {
-            currentPage = 1;
-        }
-
-        // =========================================
-        // Load only current page
-        // =========================================
-
-        items = await Db.Items
+        var query = Db.Items.AsNoTracking().Where(item => item.IsFinishedProduct == finishedProducts);
+        var count = await query.CountAsync();
+        page = Math.Clamp(page, 1, Math.Max(1, PageCount(count)));
+        var pageItems = await query
             .Include(x => x.Category)
             .Include(x => x.Unit)
             .OrderBy(x => x.Code)
-            .Skip((currentPage - 1) * pageSize)
+            .ThenBy(x => x.Id)
+            .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
 
-        // =========================================
-        // Load dropdown data
-        // =========================================
-
-        units = await Db.Units
-            .Where(x => x.IsActive)
-            .OrderBy(x => x.Name)
-            .ToListAsync();
-
-        categories = await Db.ItemCategories
-            .Where(x => x.IsActive)
-            .OrderBy(x => x.Name)
-            .ToListAsync();
+        items = pageItems;
+        totalCount = count;
+        currentPage = page;
+        showFinishedProducts = finishedProducts;
     }
 
-    private async Task PreviousPage()
+    private async Task ChangePageAsync(int page, bool finishedProducts)
     {
-        if (currentPage <= 1)
+        if (busy || (page == currentPage && finishedProducts == showFinishedProducts)) return;
+
+        busy = true;
+        try
         {
-            return;
+            await LoadItemsAsync(page, finishedProducts);
         }
-
-        currentPage--;
-
-        await Load();
-    }
-
-    private async Task NextPage()
-    {
-        if (currentPage >= totalPages)
+        finally
         {
-            return;
+            busy = false;
         }
-
-        currentPage++;
-
-        await Load();
     }
 
     private async Task Save()
     {
+        if (busy) return;
         errorMessage = null;
 
         newItem.Code = newItem.Code.Trim();
@@ -600,33 +596,24 @@
         var normalizedCode =
             newItem.Code.ToUpperInvariant();
 
-        var codeExists = await Db.Items
-            .AnyAsync(x =>
-                x.Code.ToUpper() == normalizedCode);
-
-        if (codeExists)
-        {
-            errorMessage =
-                $"Item code '{newItem.Code}' already exists.";
-
-            return;
-        }
-
-        newItem.IsActive = true;
-
+        busy = true;
         try
         {
+            if (await Db.Items.AnyAsync(x => x.Code.ToUpper() == normalizedCode))
+            {
+                errorMessage = $"Item code '{newItem.Code}' already exists.";
+                return;
+            }
+
+            newItem.IsActive = true;
+            var finishedProduct = newItem.IsFinishedProduct;
             Db.Items.Add(newItem);
 
             await Db.SaveChangesAsync();
 
             newItem = new Item();
 
-            // Return to first page so the newly added
-            // item can be shown according to Code order.
-            currentPage = 1;
-
-            await Load();
+            await LoadItemsAsync(1, finishedProduct);
         }
         catch (DbUpdateException)
         {
@@ -635,6 +622,10 @@
 
             Db.Entry(newItem).State =
                 EntityState.Detached;
+        }
+        finally
+        {
+            busy = false;
         }
     }
 }

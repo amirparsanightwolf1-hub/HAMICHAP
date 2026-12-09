@@ -3913,4 +3913,6 @@
   <data name="JobBoardValueExisting" xml:space="preserve"><value>Existing</value></data>
   <data name="JobBoardValueManual" xml:space="preserve"><value>Manual</value></data>
   <data name="JobBoardValueMachine" xml:space="preserve"><value>Machine</value></data>
+  <data name="InventoryOtherItems" xml:space="preserve"><value>Other items</value></data>
+  <data name="InventoryFinishedProducts" xml:space="preserve"><value>Finished products</value></data>
 </root>
