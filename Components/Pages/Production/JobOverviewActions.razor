@@ -1,0 +1,42 @@
+@using HamiChap_MES_ERP.Services
+@using static HamiChap_MES_ERP.Services.JobProcessOverviewService
+@inject LocalizationService L
+
+<div class="job-overview-row-actions">
+    @foreach (var action in Actions())
+    {
+        <a class="job-overview-row-action" href="@action.Url" title="@L[action.Label]"
+           aria-label="@($"{L[action.Label]} · {Job.Title}")">
+            <i class="bi @action.Icon" aria-hidden="true"></i>
+            @if (!IconsOnly)
+            {
+                <span>@L[action.Label]</span>
+            }
+        </a>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public JobRow Job { get; set; } = default!;
+    [Parameter] public bool IconsOnly { get; set; }
+    [Parameter] public bool CanViewMachineSchedule { get; set; }
+
+    private IEnumerable<(string Url, string Icon, string Label)> Actions()
+    {
+        yield return ($"/jobs/{Job.RequestId}", "bi-card-text", "JobBoardViewJob");
+        if (!IconsOnly)
+            yield return (Job.EditUrl, "bi-pencil-square", "OpenJob");
+        if (Job.Quantity > 0)
+            yield return (Job.ProofUrl, "bi-file-earmark-check", "OpenApprovalProof");
+        if (Job.QuotationId is long quotationId)
+            yield return ($"/sales/quotations/edit/{quotationId}", "bi-file-earmark-text", "Quotation");
+        if (Job.SalesOrderId is long salesOrderId)
+            yield return ($"/sales/orders/edit/{salesOrderId}", "bi-bag", "SalesOrder");
+        if (Job.ProductionOrderId is long productionOrderId)
+        {
+            yield return ($"/production/orders/edit/{productionOrderId}", "bi-box-seam", "ProductionOrder");
+            if (CanViewMachineSchedule)
+                yield return ($"/production/machine-schedule?orderId={productionOrderId}", "bi-calendar-week", "JobBoardOpenSchedule");
+        }
+    }
+}

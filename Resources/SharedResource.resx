@@ -3078,28 +3078,28 @@
     <value>Jobs</value>
   </data>
   <data name="JobOverview" xml:space="preserve">
-    <value>Job process overview</value>
+    <value>Production jobs</value>
   </data>
   <data name="JobOverviewDescription" xml:space="preserve">
-    <value>See the required production steps for each Roll or Sheet item and follow recorded progress.</value>
+    <value>Track orders from request to production and open the next action for each job.</value>
   </data>
   <data name="JobOverviewAccessDenied" xml:space="preserve">
     <value>You do not have permission to view sales jobs or production orders.</value>
   </data>
   <data name="JobOverviewActiveProduction" xml:space="preserve">
-    <value>Orders in production</value>
+    <value>Active production</value>
   </data>
   <data name="JobOverviewCompletedJobs" xml:space="preserve">
-    <value>Jobs with completed routes</value>
+    <value>Completed production</value>
   </data>
   <data name="JobOverviewSharedRoutes" xml:space="preserve">
     <value>Shared production routes</value>
   </data>
   <data name="JobOverviewSearchPlaceholder" xml:space="preserve">
-    <value>Search job title, request number or customer</value>
+    <value>Job title, customer, request, quote, or order number</value>
   </data>
   <data name="JobOverviewProductionActive" xml:space="preserve">
-    <value>In production / ready / QC</value>
+    <value>Active production</value>
   </data>
   <data name="JobOverviewNotScheduled" xml:space="preserve">
     <value>Not scheduled</value>
@@ -3138,13 +3138,13 @@
     <value>Machine or process assignment needs production manager review.</value>
   </data>
   <data name="JobOverviewRecentResults" xml:space="preserve">
-    <value>Showing up to 150 recent matching jobs. Search by title or number to find older jobs.</value>
+    <value>Up to 150 recent jobs per search</value>
   </data>
   <data name="JobOverviewNoJobs" xml:space="preserve">
     <value>No matching jobs</value>
   </data>
   <data name="JobOverviewSearchHint" xml:space="preserve">
-    <value>Try another name or job number, or clear the filters.</value>
+    <value>Try another keyword or clear the filters.</value>
   </data>
   <data name="JobOverviewLoadingError" xml:space="preserve">
     <value>Could not load the job overview. Try refreshing.</value>
@@ -3717,7 +3717,7 @@
     <value>Compact view</value>
   </data>
   <data name="JobOverviewCompactHint" xml:space="preserve">
-    <value>Spreadsheet view: one row per job. Scroll horizontally to see every saved specification and production detail.</value>
+    <value>Use Columns to add details. Scroll the table to see additional groups.</value>
   </data>
   <data name="JobOverviewCompactRequestStatus" xml:space="preserve">
     <value>Request status</value>
@@ -3726,7 +3726,7 @@
     <value>Production status</value>
   </data>
   <data name="JobOverviewCompactCompletedStages" xml:space="preserve">
-    <value>Completed / total stages</value>
+    <value>Completed stages</value>
   </data>
   <data name="JobOverviewCompactQuantityProgress" xml:space="preserve">
     <value>Quantity progress</value>
@@ -3735,7 +3735,7 @@
     <value>Shared production route</value>
   </data>
   <data name="JobOverviewCompactVerifiedRoute" xml:space="preserve">
-    <value>Verified operations</value>
+    <value>Verified route</value>
   </data>
   <data name="JobOverviewCompactPlannedStart" xml:space="preserve">
     <value>Planned start</value>
@@ -3767,4 +3767,150 @@
   <data name="DirectProductionSchedulingHelp" xml:space="preserve">
     <value>Set stage durations and confirm. The system finds the earliest compatible machine slots and sets the production dates automatically.</value>
   </data>
+  <data name="JobBoardGroupJob" xml:space="preserve"><value>Job &amp; customer</value></data>
+  <data name="JobBoardGroupProgress" xml:space="preserve"><value>Production progress</value></data>
+  <data name="JobBoardGroupSchedule" xml:space="preserve"><value>Dates &amp; schedule</value></data>
+  <data name="JobBoardGroupSales" xml:space="preserve"><value>Sales &amp; orders</value></data>
+  <data name="JobBoardGroupActions" xml:space="preserve"><value>Actions</value></data>
+  <data name="JobBoardGroupOperations" xml:space="preserve"><value>Operations</value></data>
+  <data name="JobBoardGroupMaterials" xml:space="preserve"><value>Materials &amp; dimensions</value></data>
+  <data name="JobBoardGroupPrinting" xml:space="preserve"><value>Printing &amp; colors</value></data>
+  <data name="JobBoardGroupFinishing" xml:space="preserve"><value>Finishing &amp; requirements</value></data>
+  <data name="JobBoardGroupArtwork" xml:space="preserve"><value>Artwork &amp; references</value></data>
+  <data name="JobBoardGroupNotes" xml:space="preserve"><value>Notes &amp; items</value></data>
+  <data name="JobBoardGroupOther" xml:space="preserve"><value>Other specifications</value></data>
+  <data name="JobBoardJobNumber" xml:space="preserve"><value>Job number</value></data>
+  <data name="JobBoardPinnedJob" xml:space="preserve"><value>Job title (always shown)</value></data>
+  <data name="JobBoardColumns" xml:space="preserve"><value>Columns</value></data>
+  <data name="JobBoardColumnsVisible" xml:space="preserve"><value>{0} of {1} columns</value></data>
+  <data name="JobBoardColumnsDescription" xml:space="preserve"><value>Choose columns by group. Saved changes follow your account.</value></data>
+  <data name="JobBoardShowGroup" xml:space="preserve"><value>Show group</value></data>
+  <data name="JobBoardHideGroup" xml:space="preserve"><value>Hide group</value></data>
+  <data name="JobBoardDefaultColumns" xml:space="preserve"><value>Default columns</value></data>
+  <data name="JobBoardShowAllColumns" xml:space="preserve"><value>Show all columns</value></data>
+  <data name="JobBoardSaveColumns" xml:space="preserve"><value>Save columns</value></data>
+  <data name="JobBoardDiscardColumns" xml:space="preserve"><value>Discard changes</value></data>
+  <data name="JobBoardUnsavedColumns" xml:space="preserve"><value>Unsaved column changes</value></data>
+  <data name="JobBoardColumnsSaved" xml:space="preserve"><value>Columns saved to your account.</value></data>
+  <data name="JobBoardColumnsLoadError" xml:space="preserve"><value>Could not load saved columns.</value></data>
+  <data name="JobBoardColumnsSaveError" xml:space="preserve"><value>Could not save your columns. Try again.</value></data>
+  <data name="JobBoardFullScreen" xml:space="preserve"><value>Full screen</value></data>
+  <data name="JobBoardExitFullScreen" xml:space="preserve"><value>Exit full screen</value></data>
+  <data name="JobBoardNotRequired" xml:space="preserve"><value>Not required</value></data>
+  <data name="JobBoardDueDate" xml:space="preserve"><value>Requested delivery</value></data>
+  <data name="JobBoardOverdue" xml:space="preserve"><value>Production past due</value></data>
+  <data name="JobBoardOverdueHint" xml:space="preserve"><value>The requested delivery date has passed and production is still open.</value></data>
+  <data name="JobBoardDateFilters" xml:space="preserve"><value>Date filters</value></data>
+  <data name="JobBoardGregorianFilters" xml:space="preserve"><value>Date filters use the Gregorian calendar.</value></data>
+  <data name="JobBoardRequestRangeError" xml:space="preserve"><value>Request date range must end on or after its start date.</value></data>
+  <data name="JobBoardDeliveryRangeError" xml:space="preserve"><value>Delivery date range must end on or after its start date.</value></data>
+  <data name="JobBoardSort" xml:space="preserve"><value>Sort by</value></data>
+  <data name="JobBoardRecentFirst" xml:space="preserve"><value>Newest requests</value></data>
+  <data name="JobBoardDueFirst" xml:space="preserve"><value>Earliest delivery</value></data>
+  <data name="JobBoardProgressFirst" xml:space="preserve"><value>Most progress</value></data>
+  <data name="JobBoardResults" xml:space="preserve"><value>Showing {0} of {1} jobs</value></data>
+  <data name="JobBoardRoutingDataIssue" xml:space="preserve"><value>Invalid specifications</value></data>
+  <data name="JobBoardViewJob" xml:space="preserve"><value>Job record</value></data>
+  <data name="JobBoardOpenSchedule" xml:space="preserve"><value>Open machine schedule for this order</value></data>
+  <data name="JobBoardPlanning" xml:space="preserve"><value>Production planning</value></data>
+  <data name="JobBoardNewJob" xml:space="preserve"><value>New job</value></data>
+  <data name="JobBoardNoProgress" xml:space="preserve"><value>Progress unavailable</value></data>
+  <data name="JobBoardEmptyValue" xml:space="preserve"><value>Not recorded</value></data>
+  <data name="JobBoardFieldPlateCount" xml:space="preserve"><value>Printing plate count</value></data>
+  <data name="JobBoardFieldPrintRunSheets" xml:space="preserve"><value>Sheet count before cutting</value></data>
+  <data name="JobBoardFieldSheetCount" xml:space="preserve"><value>Sheet count after cutting</value></data>
+  <data name="JobBoardFieldSheetsAreCut" xml:space="preserve"><value>Sheets are cut</value></data>
+  <data name="JobBoardFieldHasInspector" xml:space="preserve"><value>Inspector required</value></data>
+  <data name="JobBoardFieldHasSample" xml:space="preserve"><value>Sample required</value></data>
+  <data name="JobBoardFieldPrintingPlateCountOverride" xml:space="preserve"><value>Manual plate count</value></data>
+  <data name="JobBoardFieldArtworkFiles" xml:space="preserve"><value>Artwork files</value></data>
+  <data name="JobBoardFieldRelativePath" xml:space="preserve"><value>File path</value></data>
+  <data name="JobBoardFieldOriginalFileName" xml:space="preserve"><value>File name</value></data>
+  <data name="JobBoardFieldSelectedServices" xml:space="preserve"><value>Selected services</value></data>
+  <data name="JobBoardFieldToolingProviders" xml:space="preserve"><value>Tooling providers</value></data>
+  <data name="JobBoardFieldFinishingDetails" xml:space="preserve"><value>Finishing details</value></data>
+  <data name="JobBoardFieldMaterialPlan" xml:space="preserve"><value>Material estimate</value></data>
+  <data name="JobBoardFieldFrontCmykColors" xml:space="preserve"><value>Front CMYK colors</value></data>
+  <data name="JobBoardFieldBackCmykColors" xml:space="preserve"><value>Back CMYK colors</value></data>
+  <data name="JobBoardFieldFrontPantoneSwatches" xml:space="preserve"><value>Front Pantone swatches</value></data>
+  <data name="JobBoardFieldBackPantoneSwatches" xml:space="preserve"><value>Back Pantone swatches</value></data>
+  <data name="JobBoardFieldWorkflowFields" xml:space="preserve"><value>Workflow settings</value></data>
+  <data name="JobBoardFieldWastePercent" xml:space="preserve"><value>Waste percentage</value></data>
+  <data name="JobBoardFieldDimensionUnit" xml:space="preserve"><value>Dimension unit</value></data>
+  <data name="JobBoardFieldLanes" xml:space="preserve"><value>Lanes</value></data>
+  <data name="JobBoardFieldWebWidthMm" xml:space="preserve"><value>Web width (mm)</value></data>
+  <data name="JobBoardFieldRollGrammage" xml:space="preserve"><value>Roll grammage</value></data>
+  <data name="JobBoardFieldLabelsPerFinishedRoll" xml:space="preserve"><value>Labels per finished roll</value></data>
+  <data name="JobBoardFieldFinishedQuantity" xml:space="preserve"><value>Finished quantity</value></data>
+  <data name="JobBoardFieldProductsPerSheet" xml:space="preserve"><value>Products per sheet</value></data>
+  <data name="JobBoardFieldNetQuantity" xml:space="preserve"><value>Net quantity</value></data>
+  <data name="JobBoardFieldGrossQuantity" xml:space="preserve"><value>Gross quantity</value></data>
+  <data name="JobBoardFieldAreaSquareMetres" xml:space="preserve"><value>Area (m²)</value></data>
+  <data name="JobBoardFieldWeightKg" xml:space="preserve"><value>Weight (kg)</value></data>
+  <data name="JobBoardFieldFinishedRolls" xml:space="preserve"><value>Finished rolls</value></data>
+  <data name="JobBoardFieldDesignAndImposition" xml:space="preserve"><value>Design and imposition</value></data>
+  <data name="JobBoardFieldPlateSupply" xml:space="preserve"><value>Plate supply</value></data>
+  <data name="JobBoardFieldPaper" xml:space="preserve"><value>Paper</value></data>
+  <data name="JobBoardFieldPrintingPlate" xml:space="preserve"><value>Printing block</value></data>
+  <data name="JobBoardFieldFoilStamping" xml:space="preserve"><value>Foil stamping</value></data>
+  <data name="JobBoardFieldLamination" xml:space="preserve"><value>Lamination</value></data>
+  <data name="JobBoardFieldDieCutSlitting" xml:space="preserve"><value>Die cutting and slitting</value></data>
+  <data name="JobBoardFieldSettlementMethod" xml:space="preserve"><value>Settlement method</value></data>
+  <data name="JobBoardFieldHex" xml:space="preserve"><value>Screen color</value></data>
+  <data name="JobBoardFieldCyan" xml:space="preserve"><value>Cyan</value></data>
+  <data name="JobBoardFieldMagenta" xml:space="preserve"><value>Magenta</value></data>
+  <data name="JobBoardFieldYellow" xml:space="preserve"><value>Yellow</value></data>
+  <data name="JobBoardFieldBlack" xml:space="preserve"><value>Black</value></data>
+  <data name="JobBoardStageSheetCutting" xml:space="preserve"><value>Sheet cutting</value></data>
+  <data name="JobBoardStageSheetPrinting" xml:space="preserve"><value>Sheet offset printing</value></data>
+  <data name="JobBoardStageDieCutting" xml:space="preserve"><value>Die cutting</value></data>
+  <data name="JobBoardStageCoating" xml:space="preserve"><value>Cylinder coating</value></data>
+  <data name="JobBoardStageScreenPrinting" xml:space="preserve"><value>Screen printing</value></data>
+  <data name="JobBoardStageRollPrinting" xml:space="preserve"><value>Roll offset / flexo printing</value></data>
+  <data name="JobBoardStageRollLamination" xml:space="preserve"><value>Roll lamination</value></data>
+  <data name="JobBoardStageRollSlitting" xml:space="preserve"><value>Roll die cutting / slitting</value></data>
+  <data name="JobBoardStageRollFoil" xml:space="preserve"><value>Roll foil stamping</value></data>
+  <data name="JobBoardStageWaterMatte" xml:space="preserve"><value>Water-based matte lamination</value></data>
+  <data name="JobBoardStageWaterGloss" xml:space="preserve"><value>Water-based gloss lamination</value></data>
+  <data name="JobBoardStageThermalMatte" xml:space="preserve"><value>Thermal matte lamination</value></data>
+  <data name="JobBoardStageThermalGloss" xml:space="preserve"><value>Thermal gloss lamination</value></data>
+  <data name="JobBoardStageThermalMetal" xml:space="preserve"><value>Thermal metallic lamination</value></data>
+  <data name="JobBoardStageSpotUv" xml:space="preserve"><value>Spot UV</value></data>
+  <data name="JobBoardStageCylinderUv" xml:space="preserve"><value>Cylinder UV</value></data>
+  <data name="JobBoardStageGoldFoil" xml:space="preserve"><value>Gold foil stamping</value></data>
+  <data name="JobBoardStageSilverFoil" xml:space="preserve"><value>Silver foil stamping</value></data>
+  <data name="JobBoardStageColorFoil" xml:space="preserve"><value>Colored foil</value></data>
+  <data name="JobBoardStageEmbossing" xml:space="preserve"><value>Embossing</value></data>
+  <data name="JobBoardStageBoxGluing" xml:space="preserve"><value>Box gluing</value></data>
+  <data name="JobBoardStageCutPack" xml:space="preserve"><value>Cutting and packaging</value></data>
+  <data name="Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="Running" xml:space="preserve"><value>Running</value></data>
+  <data name="Submitted" xml:space="preserve"><value>Submitted</value></data>
+  <data name="UnderEvaluation" xml:space="preserve"><value>Under evaluation</value></data>
+  <data name="JobBoardFactory" xml:space="preserve"><value>Factory</value></data>
+  <data name="JobBoardFieldDelamRelamColor" xml:space="preserve"><value>Delam / relam color</value></data>
+  <data name="JobBoardFieldSide" xml:space="preserve"><value>Side</value></data>
+  <data name="JobBoardFieldFilmThicknessMicron" xml:space="preserve"><value>Film thickness (µm)</value></data>
+  <data name="JobBoardFieldFoilMeltType" xml:space="preserve"><value>Foil melt type</value></data>
+  <data name="JobBoardFieldFoilColour" xml:space="preserve"><value>Foil color</value></data>
+  <data name="JobBoardFieldFoilColourCustom" xml:space="preserve"><value>Custom foil color</value></data>
+  <data name="JobBoardFieldToolingProvider" xml:space="preserve"><value>Tooling provider</value></data>
+  <data name="JobBoardFieldToolingStatus" xml:space="preserve"><value>Tooling status</value></data>
+  <data name="JobBoardFieldScreenProvider" xml:space="preserve"><value>Screen provider</value></data>
+  <data name="JobBoardFieldGluingMethod" xml:space="preserve"><value>Gluing method</value></data>
+  <data name="JobBoardValueFront" xml:space="preserve"><value>Front</value></data>
+  <data name="JobBoardValueBack" xml:space="preserve"><value>Back</value></data>
+  <data name="JobBoardValueBoth" xml:space="preserve"><value>Both sides</value></data>
+  <data name="JobBoardValueGold" xml:space="preserve"><value>Gold</value></data>
+  <data name="JobBoardValueSilver" xml:space="preserve"><value>Silver</value></data>
+  <data name="JobBoardValueCopper" xml:space="preserve"><value>Copper</value></data>
+  <data name="JobBoardValueHolographic" xml:space="preserve"><value>Holographic</value></data>
+  <data name="JobBoardValueOther" xml:space="preserve"><value>Other</value></data>
+  <data name="JobBoardValueHotMelt" xml:space="preserve"><value>Hot melt</value></data>
+  <data name="JobBoardValueColdMelt" xml:space="preserve"><value>Cold melt</value></data>
+  <data name="JobBoardValueNew" xml:space="preserve"><value>New</value></data>
+  <data name="JobBoardValueExisting" xml:space="preserve"><value>Existing</value></data>
+  <data name="JobBoardValueManual" xml:space="preserve"><value>Manual</value></data>
+  <data name="JobBoardValueMachine" xml:space="preserve"><value>Machine</value></data>
 </root>

@@ -4168,28 +4168,28 @@
     <value>کارها</value>
   </data>
   <data name="JobOverview" xml:space="preserve">
-    <value>نمای کلی فرایندهای کار</value>
+    <value>کارهای تولید</value>
   </data>
   <data name="JobOverviewDescription" xml:space="preserve">
-    <value>مراحل تولید موردنیاز هر کار رول یا شیت و پیشرفت ثبت‌شده آن را مشاهده کنید.</value>
+    <value>سفارش‌ها را از درخواست تا تولید پیگیری کنید و اقدامات هر کار را در دسترس داشته باشید.</value>
   </data>
   <data name="JobOverviewAccessDenied" xml:space="preserve">
     <value>شما مجوز مشاهده کارهای فروش یا سفارش‌های تولید را ندارید.</value>
   </data>
   <data name="JobOverviewActiveProduction" xml:space="preserve">
-    <value>سفارش‌های در حال تولید</value>
+    <value>تولید فعال</value>
   </data>
   <data name="JobOverviewCompletedJobs" xml:space="preserve">
-    <value>کارهای با مراحل تکمیل‌شده</value>
+    <value>تولید تکمیل‌شده</value>
   </data>
   <data name="JobOverviewSharedRoutes" xml:space="preserve">
     <value>مسیرهای تولید مشترک</value>
   </data>
   <data name="JobOverviewSearchPlaceholder" xml:space="preserve">
-    <value>جست‌وجوی عنوان کار، شماره درخواست یا مشتری</value>
+    <value>عنوان کار، مشتری یا شماره درخواست، پیش‌فاکتور یا سفارش</value>
   </data>
   <data name="JobOverviewProductionActive" xml:space="preserve">
-    <value>در حال تولید / آماده / کنترل کیفیت</value>
+    <value>تولید فعال</value>
   </data>
   <data name="JobOverviewNotScheduled" xml:space="preserve">
     <value>هنوز زمان‌بندی نشده</value>
@@ -4228,13 +4228,13 @@
     <value>تخصیص ماشین یا فرایند نیازمند بررسی مدیر تولید است.</value>
   </data>
   <data name="JobOverviewRecentResults" xml:space="preserve">
-    <value>حداکثر ۱۵۰ کار مطابق با جست‌وجو نمایش داده می‌شود. برای یافتن کارهای قدیمی عنوان یا شماره را جست‌وجو کنید.</value>
+    <value>حداکثر ۱۵۰ کار اخیر در هر جست‌وجو</value>
   </data>
   <data name="JobOverviewNoJobs" xml:space="preserve">
     <value>کاری مطابق با جست‌وجو یافت نشد</value>
   </data>
   <data name="JobOverviewSearchHint" xml:space="preserve">
-    <value>عنوان یا شماره دیگری وارد کنید یا فیلترها را پاک کنید.</value>
+    <value>عبارت دیگری جست‌وجو کنید یا فیلترها را پاک کنید.</value>
   </data>
   <data name="JobOverviewLoadingError" xml:space="preserve">
     <value>نمای کلی کارها بارگذاری نشد. دوباره تلاش کنید.</value>
@@ -4819,7 +4819,7 @@
     <value>نمای فشرده</value>
   </data>
   <data name="JobOverviewCompactHint" xml:space="preserve">
-    <value>نمای جدولی: هر سفارش در یک ردیف است. برای دیدن همه مشخصات ذخیره‌شده و جزئیات تولید به‌صورت افقی پیمایش کنید.</value>
+    <value>برای افزودن جزئیات، ستون‌ها را انتخاب کنید. برای دیدن گروه‌های دیگر، جدول را پیمایش کنید.</value>
   </data>
   <data name="JobOverviewCompactRequestStatus" xml:space="preserve">
     <value>وضعیت درخواست</value>
@@ -4828,7 +4828,7 @@
     <value>وضعیت تولید</value>
   </data>
   <data name="JobOverviewCompactCompletedStages" xml:space="preserve">
-    <value>مراحل تکمیل‌شده / کل مراحل</value>
+    <value>مراحل تکمیل‌شده</value>
   </data>
   <data name="JobOverviewCompactQuantityProgress" xml:space="preserve">
     <value>پیشرفت تعداد</value>
@@ -4837,7 +4837,7 @@
     <value>مسیر تولید مشترک</value>
   </data>
   <data name="JobOverviewCompactVerifiedRoute" xml:space="preserve">
-    <value>عملیات تأییدشده</value>
+    <value>مسیر تولید ثبت‌شده</value>
   </data>
   <data name="JobOverviewCompactPlannedStart" xml:space="preserve">
     <value>شروع برنامه‌ریزی‌شده</value>
@@ -4869,4 +4869,150 @@
   <data name="DirectProductionSchedulingHelp" xml:space="preserve">
     <value>زمان مراحل را تعیین و تأیید کنید. سامانه اولین زمان‌های آزاد دستگاه‌های سازگار را یافته و تاریخ‌های تولید را خودکار تعیین می‌کند.</value>
   </data>
+  <data name="JobBoardGroupJob" xml:space="preserve"><value>کار و مشتری</value></data>
+  <data name="JobBoardGroupProgress" xml:space="preserve"><value>پیشرفت تولید</value></data>
+  <data name="JobBoardGroupSchedule" xml:space="preserve"><value>تاریخ‌ها و زمان‌بندی</value></data>
+  <data name="JobBoardGroupSales" xml:space="preserve"><value>فروش و سفارش‌ها</value></data>
+  <data name="JobBoardGroupActions" xml:space="preserve"><value>اقدامات</value></data>
+  <data name="JobBoardGroupOperations" xml:space="preserve"><value>عملیات</value></data>
+  <data name="JobBoardGroupMaterials" xml:space="preserve"><value>مواد و ابعاد</value></data>
+  <data name="JobBoardGroupPrinting" xml:space="preserve"><value>چاپ و رنگ‌ها</value></data>
+  <data name="JobBoardGroupFinishing" xml:space="preserve"><value>خدمات تکمیلی و نیازمندی‌ها</value></data>
+  <data name="JobBoardGroupArtwork" xml:space="preserve"><value>طرح و مراجع</value></data>
+  <data name="JobBoardGroupNotes" xml:space="preserve"><value>یادداشت‌ها و اقلام</value></data>
+  <data name="JobBoardGroupOther" xml:space="preserve"><value>سایر مشخصات</value></data>
+  <data name="JobBoardJobNumber" xml:space="preserve"><value>شماره کار</value></data>
+  <data name="JobBoardPinnedJob" xml:space="preserve"><value>عنوان کار (همیشه نمایان)</value></data>
+  <data name="JobBoardColumns" xml:space="preserve"><value>ستون‌ها</value></data>
+  <data name="JobBoardColumnsVisible" xml:space="preserve"><value>{0} از {1} ستون</value></data>
+  <data name="JobBoardColumnsDescription" xml:space="preserve"><value>ستون‌ها را بر اساس گروه انتخاب کنید. تغییرات ذخیره‌شده در حساب کاربری شما باقی می‌ماند.</value></data>
+  <data name="JobBoardShowGroup" xml:space="preserve"><value>نمایش گروه</value></data>
+  <data name="JobBoardHideGroup" xml:space="preserve"><value>پنهان کردن گروه</value></data>
+  <data name="JobBoardDefaultColumns" xml:space="preserve"><value>ستون‌های پیش‌فرض</value></data>
+  <data name="JobBoardShowAllColumns" xml:space="preserve"><value>نمایش همه ستون‌ها</value></data>
+  <data name="JobBoardSaveColumns" xml:space="preserve"><value>ذخیره ستون‌ها</value></data>
+  <data name="JobBoardDiscardColumns" xml:space="preserve"><value>لغو تغییرات</value></data>
+  <data name="JobBoardUnsavedColumns" xml:space="preserve"><value>تغییرات ذخیره‌نشده ستون‌ها</value></data>
+  <data name="JobBoardColumnsSaved" xml:space="preserve"><value>ستون‌ها در حساب کاربری شما ذخیره شدند.</value></data>
+  <data name="JobBoardColumnsLoadError" xml:space="preserve"><value>بارگذاری ستون‌های ذخیره‌شده انجام نشد.</value></data>
+  <data name="JobBoardColumnsSaveError" xml:space="preserve"><value>ذخیره ستون‌ها انجام نشد. دوباره تلاش کنید.</value></data>
+  <data name="JobBoardFullScreen" xml:space="preserve"><value>تمام‌صفحه</value></data>
+  <data name="JobBoardExitFullScreen" xml:space="preserve"><value>خروج از تمام‌صفحه</value></data>
+  <data name="JobBoardNotRequired" xml:space="preserve"><value>نیاز نیست</value></data>
+  <data name="JobBoardDueDate" xml:space="preserve"><value>تحویل درخواستی</value></data>
+  <data name="JobBoardOverdue" xml:space="preserve"><value>تولید گذشته از موعد</value></data>
+  <data name="JobBoardOverdueHint" xml:space="preserve"><value>موعد تحویل درخواستی گذشته و تولید هنوز باز است.</value></data>
+  <data name="JobBoardDateFilters" xml:space="preserve"><value>فیلترهای تاریخ</value></data>
+  <data name="JobBoardGregorianFilters" xml:space="preserve"><value>فیلترهای تاریخ بر اساس تقویم میلادی هستند.</value></data>
+  <data name="JobBoardRequestRangeError" xml:space="preserve"><value>پایان بازه تاریخ درخواست باید در تاریخ شروع یا پس از آن باشد.</value></data>
+  <data name="JobBoardDeliveryRangeError" xml:space="preserve"><value>پایان بازه تاریخ تحویل باید در تاریخ شروع یا پس از آن باشد.</value></data>
+  <data name="JobBoardSort" xml:space="preserve"><value>مرتب‌سازی بر اساس</value></data>
+  <data name="JobBoardRecentFirst" xml:space="preserve"><value>جدیدترین درخواست‌ها</value></data>
+  <data name="JobBoardDueFirst" xml:space="preserve"><value>نزدیک‌ترین موعد تحویل</value></data>
+  <data name="JobBoardProgressFirst" xml:space="preserve"><value>بیشترین پیشرفت</value></data>
+  <data name="JobBoardResults" xml:space="preserve"><value>نمایش {0} از {1} کار</value></data>
+  <data name="JobBoardRoutingDataIssue" xml:space="preserve"><value>مشخصات نامعتبر</value></data>
+  <data name="JobBoardViewJob" xml:space="preserve"><value>پرونده کار</value></data>
+  <data name="JobBoardOpenSchedule" xml:space="preserve"><value>مشاهده برنامه دستگاه این سفارش</value></data>
+  <data name="JobBoardPlanning" xml:space="preserve"><value>برنامه‌ریزی تولید</value></data>
+  <data name="JobBoardNewJob" xml:space="preserve"><value>کار جدید</value></data>
+  <data name="JobBoardNoProgress" xml:space="preserve"><value>پیشرفت در دسترس نیست</value></data>
+  <data name="JobBoardEmptyValue" xml:space="preserve"><value>ثبت نشده</value></data>
+  <data name="JobBoardFieldPlateCount" xml:space="preserve"><value>تعداد زینک</value></data>
+  <data name="JobBoardFieldPrintRunSheets" xml:space="preserve"><value>تعداد شیت قبل از برش</value></data>
+  <data name="JobBoardFieldSheetCount" xml:space="preserve"><value>تعداد شیت بعد از برش</value></data>
+  <data name="JobBoardFieldSheetsAreCut" xml:space="preserve"><value>شیت‌ها برش می‌خورند</value></data>
+  <data name="JobBoardFieldHasInspector" xml:space="preserve"><value>نیاز به بازرس</value></data>
+  <data name="JobBoardFieldHasSample" xml:space="preserve"><value>نیاز به نمونه</value></data>
+  <data name="JobBoardFieldPrintingPlateCountOverride" xml:space="preserve"><value>تعداد دستی زینک</value></data>
+  <data name="JobBoardFieldArtworkFiles" xml:space="preserve"><value>فایل‌های طرح</value></data>
+  <data name="JobBoardFieldRelativePath" xml:space="preserve"><value>مسیر فایل</value></data>
+  <data name="JobBoardFieldOriginalFileName" xml:space="preserve"><value>نام فایل</value></data>
+  <data name="JobBoardFieldSelectedServices" xml:space="preserve"><value>خدمات انتخاب‌شده</value></data>
+  <data name="JobBoardFieldToolingProviders" xml:space="preserve"><value>تأمین‌کنندگان قالب و ابزار</value></data>
+  <data name="JobBoardFieldFinishingDetails" xml:space="preserve"><value>جزئیات خدمات تکمیلی</value></data>
+  <data name="JobBoardFieldMaterialPlan" xml:space="preserve"><value>برآورد مواد</value></data>
+  <data name="JobBoardFieldFrontCmykColors" xml:space="preserve"><value>رنگ‌های CMYK رو</value></data>
+  <data name="JobBoardFieldBackCmykColors" xml:space="preserve"><value>رنگ‌های CMYK پشت</value></data>
+  <data name="JobBoardFieldFrontPantoneSwatches" xml:space="preserve"><value>نمونه‌رنگ‌های پنتون رو</value></data>
+  <data name="JobBoardFieldBackPantoneSwatches" xml:space="preserve"><value>نمونه‌رنگ‌های پنتون پشت</value></data>
+  <data name="JobBoardFieldWorkflowFields" xml:space="preserve"><value>تنظیمات گردش کار</value></data>
+  <data name="JobBoardFieldWastePercent" xml:space="preserve"><value>درصد ضایعات</value></data>
+  <data name="JobBoardFieldDimensionUnit" xml:space="preserve"><value>واحد ابعاد</value></data>
+  <data name="JobBoardFieldLanes" xml:space="preserve"><value>تعداد مسیرها</value></data>
+  <data name="JobBoardFieldWebWidthMm" xml:space="preserve"><value>عرض رول (میلی‌متر)</value></data>
+  <data name="JobBoardFieldRollGrammage" xml:space="preserve"><value>گرماژ رول</value></data>
+  <data name="JobBoardFieldLabelsPerFinishedRoll" xml:space="preserve"><value>تعداد لیبل در هر رول نهایی</value></data>
+  <data name="JobBoardFieldFinishedQuantity" xml:space="preserve"><value>تعداد نهایی</value></data>
+  <data name="JobBoardFieldProductsPerSheet" xml:space="preserve"><value>تعداد محصول در هر شیت</value></data>
+  <data name="JobBoardFieldNetQuantity" xml:space="preserve"><value>مقدار خالص</value></data>
+  <data name="JobBoardFieldGrossQuantity" xml:space="preserve"><value>مقدار ناخالص</value></data>
+  <data name="JobBoardFieldAreaSquareMetres" xml:space="preserve"><value>مساحت (متر مربع)</value></data>
+  <data name="JobBoardFieldWeightKg" xml:space="preserve"><value>وزن (کیلوگرم)</value></data>
+  <data name="JobBoardFieldFinishedRolls" xml:space="preserve"><value>تعداد رول نهایی</value></data>
+  <data name="JobBoardFieldDesignAndImposition" xml:space="preserve"><value>طراحی و فرم‌بندی</value></data>
+  <data name="JobBoardFieldPlateSupply" xml:space="preserve"><value>تأمین زینک</value></data>
+  <data name="JobBoardFieldPaper" xml:space="preserve"><value>کاغذ</value></data>
+  <data name="JobBoardFieldPrintingPlate" xml:space="preserve"><value>کلیشه چاپ</value></data>
+  <data name="JobBoardFieldFoilStamping" xml:space="preserve"><value>طلاکوبی</value></data>
+  <data name="JobBoardFieldLamination" xml:space="preserve"><value>سلفون‌کشی</value></data>
+  <data name="JobBoardFieldDieCutSlitting" xml:space="preserve"><value>دایکات و اسلیت</value></data>
+  <data name="JobBoardFieldSettlementMethod" xml:space="preserve"><value>روش تسویه</value></data>
+  <data name="JobBoardFieldHex" xml:space="preserve"><value>رنگ نمایشی</value></data>
+  <data name="JobBoardFieldCyan" xml:space="preserve"><value>فیروزه‌ای</value></data>
+  <data name="JobBoardFieldMagenta" xml:space="preserve"><value>ارغوانی</value></data>
+  <data name="JobBoardFieldYellow" xml:space="preserve"><value>زرد</value></data>
+  <data name="JobBoardFieldBlack" xml:space="preserve"><value>مشکی</value></data>
+  <data name="JobBoardStageSheetCutting" xml:space="preserve"><value>برش شیت</value></data>
+  <data name="JobBoardStageSheetPrinting" xml:space="preserve"><value>چاپ افست شیت</value></data>
+  <data name="JobBoardStageDieCutting" xml:space="preserve"><value>قالب‌زنی</value></data>
+  <data name="JobBoardStageCoating" xml:space="preserve"><value>پوشش سیلندری</value></data>
+  <data name="JobBoardStageScreenPrinting" xml:space="preserve"><value>چاپ سیلک</value></data>
+  <data name="JobBoardStageRollPrinting" xml:space="preserve"><value>چاپ افست یا فلکسوی رول</value></data>
+  <data name="JobBoardStageRollLamination" xml:space="preserve"><value>سلفون رول</value></data>
+  <data name="JobBoardStageRollSlitting" xml:space="preserve"><value>دایکات یا اسلیت رول</value></data>
+  <data name="JobBoardStageRollFoil" xml:space="preserve"><value>فویل‌کوبی رول</value></data>
+  <data name="JobBoardStageWaterMatte" xml:space="preserve"><value>سلفون پایه‌آب مات</value></data>
+  <data name="JobBoardStageWaterGloss" xml:space="preserve"><value>سلفون پایه‌آب براق</value></data>
+  <data name="JobBoardStageThermalMatte" xml:space="preserve"><value>سلفون حرارتی مات</value></data>
+  <data name="JobBoardStageThermalGloss" xml:space="preserve"><value>سلفون حرارتی براق</value></data>
+  <data name="JobBoardStageThermalMetal" xml:space="preserve"><value>سلفون حرارتی متالایز</value></data>
+  <data name="JobBoardStageSpotUv" xml:space="preserve"><value>یووی موضعی</value></data>
+  <data name="JobBoardStageCylinderUv" xml:space="preserve"><value>یووی سیلندری</value></data>
+  <data name="JobBoardStageGoldFoil" xml:space="preserve"><value>طلاکوبی</value></data>
+  <data name="JobBoardStageSilverFoil" xml:space="preserve"><value>نقره‌کوبی</value></data>
+  <data name="JobBoardStageColorFoil" xml:space="preserve"><value>فویل رنگی</value></data>
+  <data name="JobBoardStageEmbossing" xml:space="preserve"><value>برجسته‌کاری</value></data>
+  <data name="JobBoardStageBoxGluing" xml:space="preserve"><value>جعبه‌چسبانی</value></data>
+  <data name="JobBoardStageCutPack" xml:space="preserve"><value>برش و بسته‌بندی</value></data>
+  <data name="Close" xml:space="preserve"><value>بستن</value></data>
+  <data name="Retry" xml:space="preserve"><value>تلاش مجدد</value></data>
+  <data name="Running" xml:space="preserve"><value>در حال اجرا</value></data>
+  <data name="Submitted" xml:space="preserve"><value>ارسال‌شده</value></data>
+  <data name="UnderEvaluation" xml:space="preserve"><value>در حال ارزیابی</value></data>
+  <data name="JobBoardFactory" xml:space="preserve"><value>کارخانه</value></data>
+  <data name="JobBoardFieldDelamRelamColor" xml:space="preserve"><value>رنگ دیلم / ریلم</value></data>
+  <data name="JobBoardFieldSide" xml:space="preserve"><value>سمت</value></data>
+  <data name="JobBoardFieldFilmThicknessMicron" xml:space="preserve"><value>ضخامت سلفون (میکرون)</value></data>
+  <data name="JobBoardFieldFoilMeltType" xml:space="preserve"><value>نوع ذوب فویل</value></data>
+  <data name="JobBoardFieldFoilColour" xml:space="preserve"><value>رنگ فویل</value></data>
+  <data name="JobBoardFieldFoilColourCustom" xml:space="preserve"><value>رنگ سفارشی فویل</value></data>
+  <data name="JobBoardFieldToolingProvider" xml:space="preserve"><value>تأمین‌کننده قالب یا کلیشه</value></data>
+  <data name="JobBoardFieldToolingStatus" xml:space="preserve"><value>وضعیت قالب یا کلیشه</value></data>
+  <data name="JobBoardFieldScreenProvider" xml:space="preserve"><value>تأمین‌کننده شابلون</value></data>
+  <data name="JobBoardFieldGluingMethod" xml:space="preserve"><value>روش چسبانی</value></data>
+  <data name="JobBoardValueFront" xml:space="preserve"><value>رو</value></data>
+  <data name="JobBoardValueBack" xml:space="preserve"><value>پشت</value></data>
+  <data name="JobBoardValueBoth" xml:space="preserve"><value>دو طرف</value></data>
+  <data name="JobBoardValueGold" xml:space="preserve"><value>طلایی</value></data>
+  <data name="JobBoardValueSilver" xml:space="preserve"><value>نقره‌ای</value></data>
+  <data name="JobBoardValueCopper" xml:space="preserve"><value>مسی</value></data>
+  <data name="JobBoardValueHolographic" xml:space="preserve"><value>هولوگرام</value></data>
+  <data name="JobBoardValueOther" xml:space="preserve"><value>سایر</value></data>
+  <data name="JobBoardValueHotMelt" xml:space="preserve"><value>هات‌ملت</value></data>
+  <data name="JobBoardValueColdMelt" xml:space="preserve"><value>کلد‌ملت</value></data>
+  <data name="JobBoardValueNew" xml:space="preserve"><value>جدید</value></data>
+  <data name="JobBoardValueExisting" xml:space="preserve"><value>موجود</value></data>
+  <data name="JobBoardValueManual" xml:space="preserve"><value>دستی</value></data>
+  <data name="JobBoardValueMachine" xml:space="preserve"><value>ماشینی</value></data>
 </root>

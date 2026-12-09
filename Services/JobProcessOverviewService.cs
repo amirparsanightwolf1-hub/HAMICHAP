@@ -47,6 +47,7 @@ public static class JobProcessOverviewService
         public string RequestItems { get; init; } = "";
         public decimal? Quantity { get; init; }
         public long? QuotationId { get; init; }
+        public string? QuotationNumber { get; init; }
         public long? SalesOrderId { get; init; }
         public string? SalesOrderNumber { get; init; }
         public long? ProductionOrderId { get; init; }
@@ -59,8 +60,8 @@ public static class JobProcessOverviewService
         public string ProductionNotes { get; init; } = "";
         // Every saved specification field is retained as a compact table column,
         // including type-specific and future fields that are not in the card view.
-        public IReadOnlyDictionary<string, string> SpecificationValues { get; init; }
-            = new Dictionary<string, string>();
+        public IReadOnlyDictionary<string, JsonElement> SpecificationValues { get; init; }
+            = new Dictionary<string, JsonElement>();
         public IReadOnlyList<ProcessStage> Stages { get; init; } = Array.Empty<ProcessStage>();
         public bool SharedProductionRoute { get; init; }
         public bool InvalidSpecifications { get; init; }
@@ -75,6 +76,13 @@ public static class JobProcessOverviewService
         public decimal? ProducedQuantity { get; init; }
         public decimal? OrderedQuantity { get; init; }
         public int? QuantityProgressPercent { get; init; }
+        public bool IsProductionComplete => ProductionStatus == ProductionOrderStatus.Completed ||
+            (UsingRecordedOperations && JobProgressPercent == 100);
+        public bool IsProductionActive => ProductionStatus is ProductionOrderStatus.InProduction or
+            ProductionOrderStatus.ReadyToStart or ProductionOrderStatus.QualityControl;
+        public bool IsPastDue(DateTime today) => RequestedDeliveryDate is DateTime dueDate &&
+            dueDate.Date < today.Date && RequestStatus != SalesRequestStatus.Cancelled &&
+            ProductionStatus != ProductionOrderStatus.Cancelled && !IsProductionComplete;
         public int CompletedStages => Stages.Count(x => x.State == StageState.Completed);
         public int ActiveStages => Stages.Count(x => x.State != StageState.Cancelled);
         public string EditUrl => $"/sales/requests/{(JobType == SalesJobType.Roll ? "roll" : "sheet")}/edit/{RequestId}";
@@ -110,10 +118,17 @@ public static class JobProcessOverviewService
             if (!string.IsNullOrWhiteSpace(search))
             {
                 var term = search.Trim();
+                var matchingOrderQuotes = db.SalesOrders.Where(order => order.OrderNumber.Contains(term) ||
+                    db.ProductionOrders.Any(production => production.SalesOrderId == order.Id &&
+                        production.OrderNumber.Contains(term))).Select(order => order.QuotationId);
+                var matchingQuotes = db.Quotations.Where(quote => quote.QuotationNumber.Contains(term) ||
+                    matchingOrderQuotes.Contains(quote.Id));
                 query = query.Where(r =>
                     r.RequestNumber.Contains(term) ||
                     r.Customer.Name.Contains(term) ||
-                    r.JobSpecificationJson.Contains(term));
+                    r.JobSpecificationJson.Contains(term) ||
+                    matchingQuotes.Any(quote => quote.SalesRequestId == r.Id ||
+                        quote.Lines.Any(line => line.SourceRequestId == r.Id)));
             }
         }
 
@@ -304,14 +319,15 @@ public static class JobProcessOverviewService
                 stages = recorded.Select(op =>
                 {
                     var schedule = schedulesByOperation[op.Id]
+                        .Where(x => x.Status != ScheduleStatus.Cancelled)
                         .OrderByDescending(x => x.PlannedStart).FirstOrDefault();
                     return new ProcessStage(
                         op.Sequence,
                         op.Name,
                         FromStatus(op.Status),
                         schedule?.Machine?.Name ?? op.WorkCenter?.Name,
-                        schedule?.PlannedStart,
-                        schedule?.PlannedEnd,
+                        op.IsOutsourced ? op.OutsourcedPlannedStart : schedule?.PlannedStart,
+                        op.IsOutsourced ? op.OutsourcedPlannedEnd : schedule?.PlannedEnd,
                         op.Name.StartsWith("REVIEW |", StringComparison.OrdinalIgnoreCase));
                 }).ToList();
                 jobProgress = CalculateProgress(recorded);
@@ -350,6 +366,7 @@ public static class JobProcessOverviewService
                     (string.IsNullOrWhiteSpace(l.Notes) ? "" : $" — {l.Notes}"))),
                 Quantity = request.Lines.FirstOrDefault()?.Quantity,
                 QuotationId = quote?.Id,
+                QuotationNumber = quote?.QuotationNumber,
                 SalesOrderId = salesOrder?.Id,
                 SalesOrderNumber = salesOrder?.OrderNumber,
                 ProductionOrderId = productionOrder?.Id,
@@ -395,9 +412,9 @@ public static class JobProcessOverviewService
         return (int)decimal.Round(finished * 100m / active, 0);
     }
 
-    private static IReadOnlyDictionary<string, string> ExtractSpecificationValues(string? json)
+    private static IReadOnlyDictionary<string, JsonElement> ExtractSpecificationValues(string? json)
     {
-        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var values = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
         if (string.IsNullOrWhiteSpace(json))
             return values;
 
@@ -408,7 +425,7 @@ public static class JobProcessOverviewService
                 return values;
 
             foreach (var property in document.RootElement.EnumerateObject())
-                values[property.Name] = FormatSpecificationValue(property.Value);
+                values[property.Name] = property.Value.Clone();
         }
         catch (JsonException)
         {
@@ -417,24 +434,6 @@ public static class JobProcessOverviewService
         }
 
         return values;
-    }
-
-    private static string FormatSpecificationValue(JsonElement value)
-    {
-        return value.ValueKind switch
-        {
-            JsonValueKind.String => value.GetString() ?? "",
-            JsonValueKind.Number => value.ToString(),
-            JsonValueKind.True => "✓",
-            JsonValueKind.False => "✕",
-            JsonValueKind.Array => string.Join("; ",
-                value.EnumerateArray().Select(FormatSpecificationValue)
-                    .Where(text => !string.IsNullOrWhiteSpace(text))),
-            JsonValueKind.Object => string.Join("; ",
-                value.EnumerateObject().Select(property =>
-                    $"{property.Name}: {FormatSpecificationValue(property.Value)}")),
-            _ => ""
-        };
     }
 
     private static string ExtractTitle(string? json, string fallback)
