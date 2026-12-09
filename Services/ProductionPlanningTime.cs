@@ -105,9 +105,12 @@ public static class ProductionPlanningTime
     }
 
     public static bool HasProductiveTime(DateTime start, DateTime end,
-        bool avoidOvertime, bool avoidNight, DateTime windowStart, DateTime windowEnd) =>
-        ProductiveSegments(start, end, avoidOvertime, avoidNight)
-            .Any(x => x.Start < windowEnd && x.End > windowStart);
+        bool avoidOvertime, bool avoidNight, DateTime windowStart, DateTime windowEnd)
+    {
+        var overlapStart = start > windowStart ? start : windowStart;
+        var overlapEnd = end < windowEnd ? end : windowEnd;
+        return ProductiveSegments(overlapStart, overlapEnd, avoidOvertime, avoidNight).Any();
+    }
 
     public static bool ProductiveConflict(DateTime aStart, DateTime aEnd, bool aAvoidOvertime,
         bool aAvoidNight, DateTime bStart, DateTime bEnd, bool bAvoidOvertime, bool bAvoidNight)

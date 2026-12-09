@@ -1,7 +1,7 @@
 @page "/production/planning"
 @inject LocalizationService L
 
-@using System.Globalization
+@using static HamiChap_MES_ERP.Components.Pages.Production.Orders.ProductionCalendarPeriod
 @using HamiChap_MES_ERP.Data
 @using HamiChap_MES_ERP.Services
 @using HamiChap_MES_ERP.Models.Production
@@ -63,7 +63,7 @@
                                         aria-controls="@(isExpanded ? settingsId : null)"
                                         draggable="@(canEditPlan && !isSavingPlan ? "true" : "false")"
                                         disabled="@isSavingPlan"
-                                        @ondragstart="() => StartDrag(order.Id)"
+                                        @ondragstart="() => StartDrag(order.Id)" @ondragend="EndDrag"
                                         @onclick="() => ToggleOrderSettings(order.Id)">
                                     <span class="d-flex justify-content-between gap-2">
                                         <strong>@HamiChap_MES_ERP.Models.Sales.JobReferences.ProductionTitle(order)<small class="text-muted d-block">@order.OrderNumber</small></strong>
@@ -109,106 +109,31 @@
             </aside>
 
             <section class="planning-calendar-panel">
-        <div class="card mb-4">
-            <div class="card-body">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-                    <div class="d-flex align-items-center gap-2">
-                        <button class="btn btn-sm btn-outline-secondary" @onclick="PreviousPeriod">‹</button>
-                        <h5 class="mb-0">@PeriodTitle</h5>
-                        <button class="btn btn-sm btn-outline-secondary" @onclick="NextPeriod">›</button>
-                    </div>
-                    <div class="btn-group" role="group">
-                        <button class="btn @(viewMode == CalendarView.Month ? "btn-primary" : "btn-outline-primary")" @onclick="() => SetView(CalendarView.Month)">@L["Month"]</button>
-                        <button class="btn @(viewMode == CalendarView.Week ? "btn-primary" : "btn-outline-primary")" @onclick="() => SetView(CalendarView.Week)">@L["Week"]</button>
-                        <button class="btn @(viewMode == CalendarView.Day ? "btn-primary" : "btn-outline-primary")" @onclick="() => SetView(CalendarView.Day)">@L["Day"]</button>
-                    </div>
-                </div>
-
-                <div class="shift-legend mb-3">
-                    <span><i class="shift-dot work"></i> @L["Regular work 08:00–13:00 / 14:00–17:00"]</span>
-                    <span><i class="shift-dot break"></i> @L["Break 13:00–14:00"]</span>
-                    <span><i class="shift-dot overtime"></i> @L["Overtime 17:00–22:00"]</span>
-                    <span><i class="shift-dot night"></i> @L["Night 22:00–08:00"]</span>
-                </div>
-
-                @if (viewMode == CalendarView.Month)
-                {
-                    <div class="month-grid">
-                        @foreach (var dayName in PersianWeekDays)
-                        {
-                            <div class="month-weekday">@dayName</div>
-                        }
-                        @foreach (var date in MonthDates)
-                        {
-                            var isCurrentMonth = Persian.GetMonth(date) == Persian.GetMonth(displayMonth) &&
-                                                 Persian.GetYear(date) == Persian.GetYear(displayMonth);
-                            <div class="month-day @(isCurrentMonth ? "" : "outside-month") @(date.Date == DateTime.Today ? "today" : "")"
-                                 @onclick="() => PlaceSelectedOrder(date.Date, new TimeSpan(8, 0, 0))"
-                                 @ondragover:preventDefault="true"
-                                 @ondrop:preventDefault="true"
-                                 @ondrop="() => DropOrder(date.Date, new TimeSpan(8, 0, 0))">
-                                <div class="month-day-number">@Persian.GetDayOfMonth(date)</div>
-                                @foreach (var order in OrdersForDate(date))
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <ProductionCalendar Period="calendar" CanPlace="@(canEditPlan && !isSavingPlan)"
+                                            PlaceSlot="PlaceSelectedOrder" DropSlot="DropOrder"
+                                            PeriodChanged="StateHasChanged">
+                            <SlotContent Context="slot">
+                                @foreach (var order in OrdersInSlot(slot.Start, slot.End))
                                 {
-                                    <div class="month-order-chip @OrderColor(order)"
-                                         draggable="@(canEditPlan ? "true" : "false")"
-                                         title="@OrderTooltip(order)"
-                                         @ondragstart="() => StartDrag(order.Id)"
-                                         @onclick:stopPropagation="true"
-                                         @onclick="() => SelectOrder(order.Id)">
+                                    <button type="button" class="@CalendarChipClass @OrderColor(order)"
+                                            draggable="@(canEditPlan && !isSavingPlan ? "true" : "false")"
+                                            title="@OrderTooltip(order)"
+                                            @ondragstart="() => StartDrag(order.Id)" @ondragend="EndDrag"
+                                            @onclick:stopPropagation="true" @onclick="() => SelectOrder(order.Id)">
                                         @HamiChap_MES_ERP.Models.Sales.JobReferences.ProductionTitle(order)
-                                    </div>
+                                    </button>
                                 }
-                            </div>
-                        }
-                    </div>
-                    <div class="small text-muted mt-2">@L["In Month view, click or drop an order on a date to schedule it from 08:00. Use Week or Day view to choose a specific start time."]</div>
-                }
-                else
-                {
-                    <div class="timeline-scroll">
-                        <div class="timeline" style="--day-count:@VisibleDates.Count">
-                            <div class="timeline-time-head"></div>
-                            @foreach (var date in VisibleDates)
-                            {
-                                <div class="timeline-day-head">
-                                    <strong>@Persian.GetDayOfMonth(date)</strong>
-                                    <small>@PersianMonthNames[Persian.GetMonth(date) - 1]</small>
-                                </div>
-                            }
-
-                            @for (var hour = 0; hour < 24; hour++)
-                            {
-                                <div class="timeline-hour">@hour.ToString("00"):00</div>
-                                @foreach (var date in VisibleDates)
-                                {
-                                    var slotOrders = OrdersForHour(date, hour);
-                                    <div class="timeline-slot @ShiftClass(hour)"
-                                         title="@ShiftName(hour) — click or drop to schedule"
-                                         @onclick="() => PlaceSelectedOrder(date.Date, TimeSpan.FromHours(hour))"
-                                         @ondragover:preventDefault="true"
-                                         @ondrop:preventDefault="true"
-                                         @ondrop="() => DropOrder(date.Date, TimeSpan.FromHours(hour))">
-                                        @foreach (var order in slotOrders)
-                                        {
-                                            <div class="timeline-order @OrderColor(order)"
-                                                 draggable="@(canEditPlan ? "true" : "false")"
-                                                 title="@OrderTooltip(order)"
-                                                 @ondragstart="() => StartDrag(order.Id)"
-                                                 @onclick:stopPropagation="true"
-                                                 @onclick="() => SelectOrder(order.Id)">
-                                                @HamiChap_MES_ERP.Models.Sales.JobReferences.ProductionTitle(order)
-                                            </div>
-                                        }
-                                    </div>
-                                }
-                            }
+                            </SlotContent>
+                        </ProductionCalendar>
+                        <div class="small text-muted mt-2">
+                            @(calendar.View == CalendarView.Month
+                                ? L["In Month view, click or drop an order on a date to schedule it from 08:00. Use Week or Day view to choose a specific start time."]
+                                : L["Click a time slot or drop an order onto it to set the start time. Multiple orders may occupy the same time slot."])
                         </div>
                     </div>
-                    <div class="small text-muted mt-2">@L["Click a time slot or drop an order onto it to set the start time. Multiple orders may occupy the same time slot."]</div>
-                }
-            </div>
-        </div>
+                </div>
             </section>
         </div>
     }
@@ -216,17 +141,12 @@
 
 
 @code {
-    private static readonly PersianCalendar Persian = new();
-    private static readonly string[] PersianWeekDays = { "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday" };
-    private static readonly string[] PersianMonthNames = { "Farvardin", "Ordibehesht", "Khordad", "Tir", "Mordad", "Shahrivar", "Mehr", "Aban", "Azar", "Dey", "Bahman", "Esfand" };
+    private readonly ProductionCalendarPeriod calendar = new();
 
     private List<ProductionOrder> orderQueue = new();
     private bool isLoading = true;
     private string? errorMessage;
     private string? successMessage;
-    private CalendarView viewMode = CalendarView.Month;
-    private DateTime displayMonth = DateTime.Today;
-    private DateTime displayDate = DateTime.Today;
     private long? selectedOrderId;
     private bool canEditPlan;
     private bool isSavingPlan;
@@ -235,33 +155,7 @@
     private bool avoidOvertime;
     private bool avoidNightShift;
 
-    private string PeriodTitle => viewMode switch
-    {
-        CalendarView.Month => $"{Persian.GetYear(displayMonth)}/{Persian.GetMonth(displayMonth):00}",
-        CalendarView.Week => $"{FormatJalali(VisibleDates.First())} – {FormatJalali(VisibleDates.Last())}",
-        _ => FormatJalali(displayDate)
-    };
-
-    private List<DateTime> MonthDates
-    {
-        get
-        {
-            var first = new DateTime(Persian.GetYear(displayMonth), Persian.GetMonth(displayMonth), 1, Persian);
-            var offset = ((int)first.DayOfWeek + 1) % 7;
-            return Enumerable.Range(0, 42).Select(i => first.AddDays(-offset + i)).ToList();
-        }
-    }
-
-    private List<DateTime> VisibleDates
-    {
-        get
-        {
-            if (viewMode == CalendarView.Day) return new() { displayDate.Date };
-            var offset = ((int)displayDate.DayOfWeek + 1) % 7;
-            var saturday = displayDate.Date.AddDays(-offset);
-            return Enumerable.Range(0, 7).Select(i => saturday.AddDays(i)).ToList();
-        }
-    }
+    private string CalendarChipClass => calendar.View == CalendarView.Month ? "month-order-chip" : "timeline-order";
 
     protected override async Task OnInitializedAsync()
     {
@@ -386,29 +280,23 @@
 
     private void StartDrag(long orderId)
     {
+        if (!canEditPlan || isSavingPlan) return;
         draggedOrderId = orderId;
         SelectOrder(orderId);
     }
 
-    private async Task DropOrder(DateTime date, TimeSpan startTime)
+    private void EndDrag() => draggedOrderId = null;
+
+    private Task DropOrder(DateTime start)
     {
-        if (draggedOrderId.HasValue)
-        {
-            SelectOrder(draggedOrderId.Value);
-            await ScheduleOrderAsync(draggedOrderId.Value, date.Date.Add(startTime));
-            draggedOrderId = null;
-        }
-        else if (selectedOrderId.HasValue)
-        {
-            await ScheduleOrderAsync(selectedOrderId.Value, date.Date.Add(startTime));
-        }
+        if (draggedOrderId is not long orderId) return Task.CompletedTask;
+        EndDrag();
+        return ScheduleOrderAsync(orderId, start);
     }
 
-    private async Task PlaceSelectedOrder(DateTime date, TimeSpan startTime)
-    {
-        if (!selectedOrderId.HasValue) return;
-        await ScheduleOrderAsync(selectedOrderId.Value, date.Date.Add(startTime));
-    }
+    private Task PlaceSelectedOrder(DateTime start) => selectedOrderId is long orderId
+        ? ScheduleOrderAsync(orderId, start)
+        : Task.CompletedTask;
 
     private async Task ScheduleOrderAsync(long orderId, DateTime requestedStart)
     {
@@ -427,6 +315,13 @@
 
             var duration = Math.Max(1, entity.EstimatedDurationMinutes);
             var actualStart = ProductionPlanningTime.NextAllowedProductionMinute(requestedStart, entity.AvoidOvertime, entity.AvoidNightShift);
+            if (actualStart != requestedStart)
+            {
+                errorMessage = L.IsPersian
+                    ? "شروع در این شیفت مجاز نیست. ساعت دیگری انتخاب کنید."
+                    : "This order cannot start in that shift. Choose another hour.";
+                return;
+            }
             var end = ProductionPlanningTime.CalculateEndDateTime(actualStart, duration, entity.AvoidOvertime, entity.AvoidNightShift);
 
             if ((entity.PlannedStartDate != actualStart || entity.PlannedEndDate != end) &&
@@ -452,83 +347,10 @@
         finally { isSavingPlan = false; }
     }
 
-    private List<ProductionOrder> OrdersForDate(DateTime date)
-    {
-        var dayStart = date.Date;
-        var dayEnd = dayStart.AddDays(1);
-        return orderQueue
-            .Where(order => IsOrderActiveDuring(order, dayStart, dayEnd))
-            .ToList();
-    }
-
-    private List<ProductionOrder> OrdersForHour(DateTime date, int hour)
-    {
-        // Reject shift windows that this specific order is not permitted to use.
-        // The lunch break is never an active production slot.
-        return orderQueue.Where(order =>
-        {
-            if (!order.PlannedStartDate.HasValue || !order.PlannedEndDate.HasValue)
-                return false;
-
-            var allowedHour =
-                (hour >= 8 && hour < 13) ||
-                (hour >= 14 && hour < 17) ||
-                (hour >= 17 && hour < 22 && !order.AvoidOvertime) ||
-                ((hour >= 22 || hour < 8) && !order.AvoidNightShift);
-
-            if (!allowedHour)
-                return false;
-
-            var slotStart = date.Date.AddHours(hour);
-            var slotEnd = slotStart.AddHours(1);
-
-            return order.PlannedStartDate.Value < slotEnd &&
-                   order.PlannedEndDate.Value > slotStart;
-        }).ToList();
-    }
-
-    private static List<(DateTime Start, DateTime End)> GetActiveProductionSegments(ProductionOrder order)
-    {
-        var segments = new List<(DateTime Start, DateTime End)>();
-
-        if (order.PlannedStartDate is not DateTime plannedStart ||
-            order.PlannedEndDate is not DateTime plannedEnd ||
-            plannedEnd <= plannedStart)
-        {
-            return segments;
-        }
-
-        // Build only the shift windows this order is allowed to use.
-        // The lunch break is deliberately absent from this list.
-        for (var date = plannedStart.Date; date <= plannedEnd.Date; date = date.AddDays(1))
-        {
-            AddAllowedWindow(date.AddHours(8), date.AddHours(13));   // Regular shift
-            AddAllowedWindow(date.AddHours(14), date.AddHours(17));  // Regular shift
-
-            if (!order.AvoidOvertime)
-                AddAllowedWindow(date.AddHours(17), date.AddHours(22));
-
-            if (!order.AvoidNightShift)
-                AddAllowedWindow(date.AddHours(22), date.AddDays(1).AddHours(8));
-        }
-
-        return segments;
-
-        void AddAllowedWindow(DateTime windowStart, DateTime windowEnd)
-        {
-            var segmentStart = windowStart > plannedStart ? windowStart : plannedStart;
-            var segmentEnd = windowEnd < plannedEnd ? windowEnd : plannedEnd;
-
-            if (segmentStart < segmentEnd)
-                segments.Add((segmentStart, segmentEnd));
-        }
-    }
-
-    private static bool IsOrderActiveDuring(ProductionOrder order, DateTime slotStart, DateTime slotEnd)
-    {
-        return GetActiveProductionSegments(order)
-            .Any(segment => segment.Start < slotEnd && segment.End > slotStart);
-    }
+    private IEnumerable<ProductionOrder> OrdersInSlot(DateTime start, DateTime end) =>
+        orderQueue.Where(order => order.PlannedStartDate is DateTime plannedStart &&
+            order.PlannedEndDate is DateTime plannedEnd &&
+            ProductionPlanningTime.HasProductiveTime(plannedStart, plannedEnd, order.AvoidOvertime, order.AvoidNightShift, start, end));
 
     private async Task ReloadQueueAsync()
     {
@@ -543,52 +365,13 @@
             .ToListAsync();
     }
 
-    private void SetView(CalendarView view)
-    {
-        viewMode = view;
-        if (view == CalendarView.Month) displayMonth = new DateTime(displayDate.Year, displayDate.Month, 1);
-    }
-
-    private void PreviousPeriod()
-    {
-        if (viewMode == CalendarView.Month) { displayMonth = Persian.AddMonths(displayMonth, -1); displayDate = displayMonth; }
-        else displayDate = displayDate.AddDays(viewMode == CalendarView.Week ? -7 : -1);
-    }
-
-    private void NextPeriod()
-    {
-        if (viewMode == CalendarView.Month) { displayMonth = Persian.AddMonths(displayMonth, 1); displayDate = displayMonth; }
-        else displayDate = displayDate.AddDays(viewMode == CalendarView.Week ? 7 : 1);
-    }
-
-    private void GoToToday()
-    {
-        displayDate = DateTime.Today;
-        displayMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
-    }
-
-    private string FormatJalali(DateTime date) =>
-        $"{Persian.GetYear(date):0000}/{Persian.GetMonth(date):00}/{Persian.GetDayOfMonth(date):00}";
+    private void GoToToday() => calendar.Date = DateTime.Today;
 
     private string FormatJalaliDateTime(DateTime? date) =>
-        date.HasValue ? $"{FormatJalali(date.Value)} {date.Value:HH:mm}" : "-";
+        date.HasValue ? $"{FormatDate(date.Value)} {date.Value:HH:mm}" : "-";
 
     private static string FormatDuration(int minutes) =>
         $"{minutes / 60m:0.##} hours";
-
-    private string ShiftClass(int hour) =>
-        hour >= 8 && hour < 13 || hour >= 14 && hour < 17 ? "work" :
-        hour == 13 ? "break" :
-        hour >= 17 && hour < 22 ? "overtime" : "night";
-
-    private string ShiftName(int hour) =>
-        ShiftClass(hour) switch
-        {
-            "work" => "Regular work",
-            "break" => "Break",
-            "overtime" => "Overtime",
-            _ => "Night shift"
-        };
 
     private string OrderColor(ProductionOrder order)
     {
@@ -599,5 +382,4 @@
     private string OrderTooltip(ProductionOrder order) =>
         $"{HamiChap_MES_ERP.Models.Sales.JobReferences.ProductionLabel(order)} | {order.OrderNumber} | {order.SalesOrder?.Customer?.Name} | {FormatJalaliDateTime(order.PlannedStartDate)} – {FormatJalaliDateTime(order.PlannedEndDate)}";
 
-    private enum CalendarView { Month, Week, Day }
 }

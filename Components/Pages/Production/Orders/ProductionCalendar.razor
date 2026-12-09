@@ -1,0 +1,120 @@
+@using System.Globalization
+@using HamiChap_MES_ERP.Services
+@using static HamiChap_MES_ERP.Components.Pages.Production.Orders.ProductionCalendarPeriod
+@inject LocalizationService L
+
+<div class="calendar-toolbar">
+    <h5 class="mb-0" aria-live="polite">@Period.Title</h5>
+    <div class="btn-group" role="group" aria-label="@(L.IsPersian ? "نمای تقویم" : "Calendar view")">
+        @foreach (var view in Views)
+        {
+            var active = Period.View == view;
+            <button type="button" class="btn btn-sm @(active ? "btn-primary" : "btn-outline-primary")"
+                    aria-pressed="@(active ? "true" : "false")" @onclick="() => SetView(view)">@L[view.ToString()]</button>
+        }
+    </div>
+</div>
+
+<div class="shift-legend mb-3">
+    <span><i class="shift-dot work"></i> @L["Regular work 08:00–13:00 / 14:00–17:00"]</span>
+    <span><i class="shift-dot break"></i> @L["Break 13:00–14:00"]</span>
+    <span><i class="shift-dot overtime"></i> @L["Overtime 17:00–22:00"]</span>
+    <span><i class="shift-dot night"></i> @L["Night 22:00–08:00"]</span>
+</div>
+
+@ChildContent
+
+<div class="calendar-with-navigation">
+    <button type="button" class="btn btn-outline-secondary calendar-period-button calendar-period-previous"
+            aria-label="@L["Previous"]" title="@L["Previous"]" @onclick="() => MovePeriod(-1)">
+        <i class="bi bi-chevron-left" aria-hidden="true"></i>
+    </button>
+    <div class="calendar-grid-container">
+        @if (Period.View == CalendarView.Month)
+        {
+            <div class="month-grid">
+                @foreach (var weekday in Weekdays)
+                {
+                    <div class="month-weekday">@L[weekday]</div>
+                }
+                @foreach (var date in Period.MonthDates)
+                {
+                    var currentMonth = Persian.GetMonth(date) == Persian.GetMonth(Period.Date) &&
+                                       Persian.GetYear(date) == Persian.GetYear(Period.Date);
+                    var start = date.AddHours(8);
+                    <div @key="date" class="month-day @(currentMonth ? "" : "outside-month") @(date == DateTime.Today ? "today" : "") @(CanPlace ? "calendar-drop-target" : "")"
+                         title="@SlotTitle(start)"
+                         @onclick="() => Place(start)" @ondrop="() => Drop(start)"
+                         @ondragover:preventDefault="CanPlace" @ondrop:preventDefault="CanPlace">
+                        <div class="month-day-number">@Persian.GetDayOfMonth(date)</div>
+                        @SlotContent((date, date.AddDays(1)))
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            var dates = Period.VisibleDates;
+            <div class="timeline-scroll" @key="Period.View">
+                <div class="timeline" style="--day-count:@dates.Count">
+                    <div class="timeline-time-head"></div>
+                    @foreach (var date in dates)
+                    {
+                        <div class="timeline-day-head @(date == DateTime.Today ? "today" : "")">
+                            <strong>@L[date.DayOfWeek.ToString()]</strong>
+                            <small>@FormatDate(date)</small>
+                        </div>
+                    }
+                    @for (var hour = 0; hour < 24; hour++)
+                    {
+                        <div class="timeline-hour">@hour.ToString("00", CultureInfo.InvariantCulture):00</div>
+                        @foreach (var date in dates)
+                        {
+                            var start = date.AddHours(hour);
+                            <div @key="start" class="timeline-slot @ShiftClass(start.Hour) @(CanPlace ? "calendar-drop-target" : "")" title="@SlotTitle(start)"
+                                 @onclick="() => Place(start)" @ondrop="() => Drop(start)"
+                                 @ondragover:preventDefault="CanPlace" @ondrop:preventDefault="CanPlace">
+                                @SlotContent((start, start.AddHours(1)))
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        }
+    </div>
+    <button type="button" class="btn btn-outline-secondary calendar-period-button calendar-period-next"
+            aria-label="@L["Next"]" title="@L["Next"]" @onclick="() => MovePeriod(1)">
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+    </button>
+</div>
+
+@code {
+    private static readonly CalendarView[] Views = Enum.GetValues<CalendarView>();
+    private static readonly string[] Weekdays =
+        { "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday" };
+
+    [Parameter, EditorRequired] public ProductionCalendarPeriod Period { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment<(DateTime Start, DateTime End)> SlotContent { get; set; } = default!;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public bool CanPlace { get; set; }
+    [Parameter] public EventCallback PeriodChanged { get; set; }
+    [Parameter] public EventCallback<DateTime> PlaceSlot { get; set; }
+    [Parameter] public EventCallback<DateTime> DropSlot { get; set; }
+
+    private static string SlotTitle(DateTime start) => $"{FormatDate(start)} {start:HH:mm}";
+
+    private Task Place(DateTime start) => CanPlace ? PlaceSlot.InvokeAsync(start) : Task.CompletedTask;
+    private Task Drop(DateTime start) => CanPlace ? DropSlot.InvokeAsync(start) : Task.CompletedTask;
+
+    private Task SetView(CalendarView view)
+    {
+        Period.View = view;
+        return PeriodChanged.InvokeAsync();
+    }
+
+    private Task MovePeriod(int direction)
+    {
+        Period.Move(direction);
+        return PeriodChanged.InvokeAsync();
+    }
+}

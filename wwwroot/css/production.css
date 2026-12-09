@@ -2,6 +2,7 @@
 /* Production Planning — clean Hami navy theme */
 
 .production-planning {
+    container-type: inline-size;
     --planning-navy: #0d1741;
     --planning-navy-soft: #eef1f8;
     --planning-border: #dfe4ee;
@@ -17,14 +18,12 @@
         gap: 18px;
         align-items: start;
         width: 100%;
-        direction: ltr;
     }
 
     .production-planning .planning-order-panel,
     .production-planning .planning-calendar-panel {
         min-width: 0;
         width: 100%;
-        direction: rtl;
     }
 
     .production-planning .planning-order-panel {
@@ -206,10 +205,44 @@
         display: inline-block;
     }
 
+    .production-planning .calendar-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+
+    .production-planning .calendar-with-navigation {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: clamp(4px, 1cqi, 12px);
+    }
+
+    .production-planning .calendar-period-button {
+        display: grid;
+        place-items: center;
+        width: clamp(28px, 5cqi, 40px);
+        height: 42px;
+        padding: 0;
+        border-radius: 8px;
+    }
+
+    [dir="rtl"] .production-planning .calendar-period-button .bi {
+        transform: scaleX(-1);
+    }
+
+    .production-planning .calendar-grid-container {
+        min-width: 0;
+    }
+
     /* Month calendar */
     .production-planning .month-grid {
         display: grid;
-        grid-template-columns: repeat(7, minmax(0, 1fr));
+        grid-template-columns: repeat(7, minmax(52px, 1fr));
+        overflow-x: auto;
         gap: 5px;
         border: 0;
     }
@@ -231,14 +264,15 @@
         border: 1px solid #e2e6ee;
         border-radius: 7px;
         background: #fff;
-        cursor: pointer;
         overflow: hidden;
         transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
     }
 
-        .production-planning .month-day:hover,
-        .production-planning .timeline-slot:hover {
-            outline: none;
+        .production-planning .calendar-drop-target {
+            cursor: pointer;
+        }
+
+        .production-planning .calendar-drop-target:hover {
             border-color: #7d8bad;
             box-shadow: inset 0 0 0 1px rgba(13, 23, 65, .12);
         }
@@ -271,12 +305,12 @@
         background: var(--planning-navy);
     }
 
-    .production-planning .month-order-chip {
+    .production-planning :is(.month-order-chip, .timeline-order) {
         display: block;
         width: 100%;
         border: 0;
         border-radius: 5px;
-        text-align: right;
+        text-align: start;
         font-size: .68rem;
         font-weight: 600;
         padding: 5px 7px;
@@ -285,8 +319,12 @@
         text-overflow: ellipsis;
         white-space: nowrap;
         color: #fff;
-        cursor: grab;
+        cursor: pointer;
         box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
+    }
+
+    .production-planning :is(.month-order-chip, .timeline-order, .queue-order-toggle)[draggable="true"] {
+        cursor: grab;
     }
 
     .production-planning .order-work {
@@ -316,7 +354,6 @@
     .production-planning .timeline {
         display: grid;
         grid-template-columns: 64px repeat(var(--day-count), minmax(110px, 1fr));
-        min-width: 650px;
     }
 
     .production-planning .timeline-time-head,
@@ -332,7 +369,7 @@
     }
 
     .production-planning .timeline-time-head {
-        left: 0;
+        inset-inline-start: 0;
         z-index: 4;
     }
 
@@ -352,7 +389,7 @@
 
     .production-planning .timeline-hour {
         position: sticky;
-        left: 0;
+        inset-inline-start: 0;
         z-index: 2;
         background: #f7f8fb;
         border: 1px solid #e5e8ef;
@@ -367,11 +404,10 @@
     .production-planning .timeline-slot {
         border: 1px solid #e5e8ef;
         min-height: 54px;
-        padding: 3px;
+        padding: 4px 4px 8px;
         display: flex;
         flex-direction: column;
         gap: 3px;
-        cursor: pointer;
         transition: border-color .15s ease, box-shadow .15s ease;
     }
 
@@ -392,21 +428,18 @@
         }
 
     .production-planning .timeline-order {
-        font-size: .67rem;
-        line-height: 1.35;
-        padding: 5px 6px;
-        border: 0;
-        border-radius: 5px;
-        color: #fff;
-        font-weight: 600;
-        text-align: right;
-        overflow: hidden;
-        cursor: grab;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, .13);
+        margin: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .production-planning .timeline-day-head.today {
+        background: var(--planning-navy-soft);
+        border-color: #8290b0;
     }
 
 /* Responsive */
-@media (max-width: 767.98px) {
+@container (max-width: 720px) {
     .production-planning .planning-layout {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -1151,11 +1184,6 @@
 }
 .machine-schedule .machine-calendar-cell .month-order-chip small { font-size: .75rem; }
 .machine-schedule .queue-order { cursor: default; }
-@media (max-width: 900px) {
-    .machine-schedule .planning-layout { grid-template-columns: 1fr; }
-    .machine-schedule .planning-order-panel,
-    .machine-schedule .planning-calendar-panel { grid-column: 1; position: static; }
-}
 
 
 /* Sales-first calendar blue accent, including the original planner and machine breakdown. */
@@ -1357,6 +1385,12 @@
 
 
 /* Production Manager: exact CEO calendar grid and palette, enhanced with operation cards. */
+.machine-schedule .manager-window-chip {
+    border: 1px dashed #8290b0;
+    background: rgba(255,255,255,.82);
+    color: #264962;
+    box-shadow: none;
+}
 .machine-schedule .manager-stage-chip {
     position: relative;
     white-space: normal;
@@ -1365,18 +1399,12 @@
     outline: 1px solid rgba(255,255,255,.72);
     border-inline-start: 3px solid #0c568d;
     box-shadow: 0 2px 5px rgba(12,86,141,.16);
-    cursor: grab;
 }
-.machine-schedule .timeline-order.manager-stage-chip small {
+.machine-schedule .manager-stage-chip small {
     display: block;
     color: inherit;
     font-weight: 500;
     margin-top: 2px;
-}
-.machine-schedule .month-day .manager-stage-chip {
-    font-size: .7rem;
-    line-height: 1.45;
-    padding: 7px 6px;
 }
 .machine-schedule .manager-duration-budget {
     border: 1px solid #d2e4f1;
@@ -1394,6 +1422,9 @@
 .machine-schedule .manager-operation-queue {
     max-height: 58vh;
 }
+.machine-schedule .manager-operation-queue .queue-order {
+    padding: 12px;
+}
 .machine-schedule .manager-operation-editor summary {
     color: #0c568d;
     cursor: pointer;
@@ -1405,10 +1436,8 @@
     border-radius: 7px;
     padding: 8px;
 }
-.machine-schedule .planning-order-panel > .card:first-child .queue-order { cursor: pointer; }
-.machine-schedule .manager-operation-queue .queue-order { cursor: grab; }
+.machine-schedule .manager-operation-queue .queue-order { cursor: pointer; }
 .machine-schedule .machine-return-hint { line-height: 1.6; }
-.machine-schedule .timeline-scroll { max-height: 720px; }
 
 
 /* Production Manager machine allocation: one shared CEO calendar plus machine occupancy. */
@@ -1545,6 +1574,7 @@
 
 /* Whole-job priority controls in machine scheduling. */
 .manager-queue-actions { display:grid; gap:6px; margin-bottom:12px; }
-.manager-job-rank { display:flex; align-items:center; gap:6px; margin:7px 0; }
+.manager-job-rank { display:flex; align-items:center; gap:6px; margin:0 12px 10px; }
+.manager-job-lock { margin:0 12px 10px; }
 .manager-job-rank > span { flex:1; font-size:.78rem; font-weight:650; color:#315a79; }
 .manager-job-rank .btn { min-width:32px; min-height:30px; padding:3px 7px; }
