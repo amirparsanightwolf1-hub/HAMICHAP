@@ -263,7 +263,7 @@
                     </div>
 
                     <div class="proof-panel proof-dimensions-panel">
-                        <div class="proof-panel-title">@LocalizationService["ProofDimensionsAndSizes"]</div>
+                        <div class="proof-panel-title">@LocalizationService[request.JobType == SalesJobType.Sheet ? "ProofPaperDimensionsAndSizes" : "ProofDimensionsAndSizes"]</div>
                         <div class="proof-panel-body">
                             @if (request.JobType == SalesJobType.Roll)
                             {
