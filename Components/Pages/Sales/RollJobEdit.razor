@@ -697,6 +697,16 @@
     private bool HasMissingToolingProvider() => spec.SelectedServices.Any(service =>
         RequiresTooling(service) && GetToolingProvider(service) is not ("Factory" or "Customer"));
 
+    private bool HasMissingFoilColour()
+    {
+        if (!spec.SelectedServices.Contains("رنگ فویل")) return false;
+        if (!spec.FinishingDetails.TryGetValue("رنگ فویل", out var details) ||
+            !details.TryGetValue("FoilColour", out var colour) || string.IsNullOrWhiteSpace(colour))
+            return true;
+        return colour == "Other" &&
+            (!details.TryGetValue("FoilColourCustom", out var customColour) || string.IsNullOrWhiteSpace(customColour));
+    }
+
     private void ToggleService(string service, ChangeEventArgs args)
     {
         var selected = args.Value is bool value && value;
@@ -844,6 +854,12 @@
         if (HasMissingToolingProvider())
         {
             errorMessage = ToolingText("Select a factory or customer tooling provider for each selected die / embossing service.", "برای هر خدمت قالب یا برجسته‌کاری انتخاب‌شده، تأمین‌کننده قالب (کارخانه یا مشتری) را مشخص کنید.");
+            return;
+        }
+
+        if (HasMissingFoilColour())
+        {
+            errorMessage = ToolingText("Choose a foil colour for the selected Foil colour service.", "برای خدمت رنگ فویل، رنگ موردنظر را انتخاب کنید.");
             return;
         }
 
