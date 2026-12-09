@@ -49,6 +49,16 @@
                     </div>
                     <div class="card-body order-queue">
                         <p class="small text-muted">@L["Select an order, then click a calendar slot, or drag it onto the calendar. Scheduled orders can also be dragged to a new start."]</p>
+                        @if (canEditPlan)
+                        {
+                            <div class="planning-unschedule-drop-zone @(draggedOrderId.HasValue ? "is-drop-target" : "")"
+                                 @ondragover:preventDefault="canEditPlan && draggedOrderId.HasValue && !isSavingPlan"
+                                 @ondrop:preventDefault="canEditPlan && draggedOrderId.HasValue && !isSavingPlan"
+                                 @ondrop="DropOrderToUnscheduledAsync">
+                                <i class="bi bi-calendar-x" aria-hidden="true"></i>
+                                <span>@(L.IsPersian ? "برای لغو زمان‌بندی، سفارش را اینجا رها کنید." : "Drop a scheduled order here to unschedule it.")</span>
+                            </div>
+                        }
                         @if (orderQueue.Count == 0)
                         {
                             <div class="text-muted small">@L["There are no active production orders."]</div>
@@ -286,6 +296,63 @@
     }
 
     private void EndDrag() => draggedOrderId = null;
+
+    private async Task DropOrderToUnscheduledAsync()
+    {
+        if (draggedOrderId is not long orderId) return;
+        EndDrag();
+        await UnscheduleOrderAsync(orderId);
+    }
+
+    private async Task UnscheduleOrderAsync(long orderId)
+    {
+        if (!canEditPlan || isSavingPlan) return;
+        isSavingPlan = true;
+        errorMessage = null;
+        successMessage = null;
+        try
+        {
+            if (!await CanEditPlanAsync()) throw new UnauthorizedAccessException(L["AccessDenied"]);
+
+            await using var db = await DbFactory.CreateDbContextAsync();
+            await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            var order = await db.ProductionOrders.FirstOrDefaultAsync(x => x.Id == orderId);
+            if (order is null || (!order.PlannedStartDate.HasValue && !order.PlannedEndDate.HasValue)) return;
+
+            var steps = await db.ProductionOperations.Where(x => x.ProductionOrderId == orderId).ToListAsync();
+            var operationIds = steps.Select(x => x.Id).ToList();
+            var bookings = await db.ProductionSchedules
+                .Where(x => operationIds.Contains(x.ProductionOperationId) && x.Status != ScheduleStatus.Cancelled)
+                .ToListAsync();
+            if (steps.Any(x => x.Status is ProductionOperationStatus.Running or ProductionOperationStatus.Completed) ||
+                bookings.Any(x => x.Status != ScheduleStatus.Planned))
+            {
+                errorMessage = L.IsPersian
+                    ? "این سفارش عملیات فعال یا تکمیل‌شده دارد و قابل لغو زمان‌بندی نیست."
+                    : "This order has active or completed operations and cannot be unscheduled.";
+                return;
+            }
+
+            foreach (var booking in bookings)
+                booking.Status = ScheduleStatus.Cancelled;
+            foreach (var step in steps)
+            {
+                step.OutsourcedPlannedStart = null;
+                step.OutsourcedPlannedEnd = null;
+            }
+
+            var orderNumber = order.OrderNumber;
+            order.PlannedStartDate = null;
+            order.PlannedEndDate = null;
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            await ReloadQueueAsync();
+            successMessage = $"{orderNumber} {(L.IsPersian ? "از زمان‌بندی خارج شد." : "was unscheduled.")}";
+        }
+        catch (Exception ex) { errorMessage = ex.InnerException?.Message ?? ex.Message; }
+        finally { isSavingPlan = false; }
+    }
 
     private Task DropOrder(DateTime start)
     {
