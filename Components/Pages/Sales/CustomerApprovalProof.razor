@@ -663,7 +663,9 @@
                     new(LocalizationService["PrintRun"], spec.PrintRunSheets?.ToString("N0") ?? "—"),
                     new(LocalizationService["SheetCount"], spec.SheetCount?.ToString("N0") ?? "—"),
                     new(LocalizationService["ZincPlate"], Empty(spec.Zinc)),
-                    new(LocalizationService["Die"], Empty(spec.Die)),
+                    new(LocalizationService["Die"], string.IsNullOrWhiteSpace(spec.Die)
+                        ? spec.SelectedServices.Contains("قالب") ? LocalizationService["Yes"] : "—"
+                        : spec.Die),
                     new(LocalizationService["Cliche"], Empty(spec.Cliche)),
                     new(LocalizationService["FrontPantoneColors"], Empty(frontPantoneColors)),
                     new(LocalizationService["BackPantoneColors"], Empty(backPantoneColors)),
