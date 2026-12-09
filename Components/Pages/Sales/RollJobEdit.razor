@@ -250,6 +250,21 @@
                             </section>
 
                             <JobPantonePicker Colors="spec.PantoneColors" IdPrefix="roll-pantone" Changed="RefreshColorCount" />
+
+                            <section class="cmyk-panel roll-delam-relam-panel">
+                                <label class="form-check">
+                                    <input class="form-check-input" type="checkbox"
+                                           checked="@spec.SelectedServices.Contains(RollFinishingServices.DelamRelamServiceValue)"
+                                           @onchange="args => ToggleService(RollFinishingServices.DelamRelamServiceValue, args)" />
+                                    <span class="form-check-label fw-semibold">@LocalizationService["ServiceDelamRelam"]</span>
+                                </label>
+                                @if (IsDelamRelamSelected)
+                                {
+                                    <label class="form-label mt-2" for="roll-delam-relam-color">@ToolingText("Delam / Relam colour", "رنگ دلام / رلام") <span class="text-danger">*</span></label>
+                                    <InputText id="roll-delam-relam-color" class="form-control" @bind-Value="spec.DelamRelamColor"
+                                               required placeholder="@ToolingText("Enter a colour or Pantone reference", "رنگ یا کد پنتون را وارد کنید")" />
+                                }
+                            </section>
                         </div>
                     </div>
                     <div class="label-specification-field">
@@ -257,8 +272,14 @@
                         <InputNumber class="form-control" @bind-Value="spec.RollDiameter" />
                     </div>
                     <div class="col-12">
-                        <label class="form-label fw-semibold"><i class="bi bi-arrow-repeat app-field-icon" aria-hidden="true"></i> @LocalizationService["RollOrientationUnwindDirection"]</label>
-                        <div class="text-muted small mb-2">@LocalizationService["ChooseRollOrientation"]</div>
+                        <label class="form-label fw-semibold"><i class="bi bi-arrow-repeat app-field-icon" aria-hidden="true"></i> @LocalizationService["RollOrientationUnwindDirection"]@if (spec.MachineGluing) { <span class="text-danger">*</span> }</label>
+                        <div class="text-muted small mb-2">
+                            @LocalizationService["ChooseRollOrientation"]
+                            @if (spec.MachineGluing)
+                            {
+                                <span class="text-danger">@ToolingText(" (required for machine gluing)", " (برای چسبانی ماشینی الزامی است)")</span>
+                            }
+                        </div>
                         <div class="orientation-grid orientation-grid-four" role="group"
                              aria-label="@LocalizationService["RollOrientationUnwindDirection"]">
                             @foreach (var choice in RollOrientationChoices.All)
@@ -290,17 +311,20 @@
                         }
                     </div>
 
-                    <div class="col-md-4 d-flex align-items-end">
-                        <label class="form-check job-edit-toggle-chip">
-                            <InputCheckbox class="form-check-input" @bind-Value="spec.HandGluing" />
-                            <span class="form-check-label">@LocalizationService["HandGluing"]</span>
-                        </label>
-                    </div>
-                    <div class="col-md-4 d-flex align-items-end">
-                        <label class="form-check job-edit-toggle-chip">
-                            <InputCheckbox class="form-check-input" @bind-Value="spec.MachineGluing" />
-                            <span class="form-check-label">@LocalizationService["MachineGluing"]</span>
-                        </label>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">@ToolingText("Gluing method (choose one)", "روش چسبانی (یکی را انتخاب کنید)") <span class="text-danger">*</span></label>
+                        <div class="d-flex flex-wrap gap-3" role="radiogroup" aria-required="true">
+                            <label class="form-check job-edit-toggle-chip">
+                                <input class="form-check-input" type="radio" name="roll-gluing-method" value="Hand"
+                                       checked="@IsHandGluingSelected" required @onchange="ChooseHandGluing" />
+                                <span class="form-check-label">@LocalizationService["HandGluing"]</span>
+                            </label>
+                            <label class="form-check job-edit-toggle-chip">
+                                <input class="form-check-input" type="radio" name="roll-gluing-method" value="Machine"
+                                       checked="@IsMachineGluingSelected" required @onchange="ChooseMachineGluing" />
+                                <span class="form-check-label">@LocalizationService["MachineGluing"]</span>
+                            </label>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -509,8 +533,7 @@
         ("Paper", "کاغذ", false),
         ("PrintingPlate", "کلیشه", true),
         ("Die", "قالب", true),
-        ("FoilStamping", "طلاکوب", true),
-        ("Lamination", "سلفون", true),
+
         ("DieCutSlitting", "دایکات اسلیت", true),
         ("SettlementMethod", "نحوه تسویه", false)
     };
@@ -638,6 +661,8 @@
                 frontCmykColors = ReadColorSelection(savedJson?["FrontCmykColors"]);
                 spec.PantoneColors ??= new();
                 spec.SelectedServices ??= new();
+                if (spec.SelectedServices.Remove(RollFinishingServices.LegacyDelamRelamServiceValue))
+                    spec.SelectedServices.Add(RollFinishingServices.DelamRelamServiceValue);
                 spec.ToolingProviders ??= new();
                 spec.FinishingDetails ??= new();
                 spec.MaterialPlan ??= new();
@@ -694,8 +719,31 @@
             spec.ToolingProviders.Remove(service);
     }
 
+    private bool IsHandGluingSelected => spec.HandGluing && !spec.MachineGluing;
+    private bool IsMachineGluingSelected => spec.MachineGluing && !spec.HandGluing;
+    private bool HasMissingGluingMethod => spec.HandGluing == spec.MachineGluing;
+    private bool HasMissingMachineOrientation => spec.MachineGluing && string.IsNullOrWhiteSpace(spec.RollOrientation);
+
+    private void ChooseHandGluing(ChangeEventArgs _) { spec.HandGluing = true; spec.MachineGluing = false; }
+    private void ChooseMachineGluing(ChangeEventArgs _) { spec.HandGluing = false; spec.MachineGluing = true; }
+
     private bool HasMissingToolingProvider() => spec.SelectedServices.Any(service =>
         RequiresTooling(service) && GetToolingProvider(service) is not ("Factory" or "Customer"));
+
+    private bool IsDelamRelamSelected =>
+        spec.SelectedServices.Contains(RollFinishingServices.DelamRelamServiceValue) ||
+        spec.SelectedServices.Contains(RollFinishingServices.LegacyDelamRelamServiceValue);
+
+    private bool HasMissingDelamRelamColour =>
+        IsDelamRelamSelected && string.IsNullOrWhiteSpace(spec.DelamRelamColor);
+
+    private static bool IsFoilService(string service) =>
+        service is "طلاکوب روتاری" or "طلاکوب تخت" or "رنگ فویل";
+
+    private bool HasMissingFoilMeltType() => spec.SelectedServices.Any(service =>
+        IsFoilService(service) &&
+        (!spec.FinishingDetails.TryGetValue(service, out var details) ||
+         !details.TryGetValue("FoilMeltType", out var meltType) || string.IsNullOrWhiteSpace(meltType)));
 
     private bool HasMissingFoilColour()
     {
@@ -717,6 +765,8 @@
             spec.SelectedServices.Remove(service);
             spec.ToolingProviders.Remove(service);
             spec.FinishingDetails.Remove(service);
+            if (service == RollFinishingServices.DelamRelamServiceValue)
+                spec.DelamRelamColor = "";
         }
     }
 
@@ -851,9 +901,33 @@
         if (isSaving || ArtworkReceiving) { errorMessage = ArtworkBusyMessage; return; }
         if (request is null || !canEditSpecifications) return;
 
+        if (HasMissingGluingMethod)
+        {
+            errorMessage = ToolingText("Choose either hand gluing or machine gluing.", "چسبانی دستی یا ماشینی را انتخاب کنید.");
+            return;
+        }
+
+        if (HasMissingMachineOrientation)
+        {
+            errorMessage = ToolingText("Choose a roll orientation when machine gluing is selected.", "برای چسبانی ماشینی، جهت رول را انتخاب کنید.");
+            return;
+        }
+
         if (HasMissingToolingProvider())
         {
             errorMessage = ToolingText("Select a factory or customer tooling provider for each selected die / embossing service.", "برای هر خدمت قالب یا برجسته‌کاری انتخاب‌شده، تأمین‌کننده قالب (کارخانه یا مشتری) را مشخص کنید.");
+            return;
+        }
+
+        if (HasMissingDelamRelamColour)
+        {
+            errorMessage = ToolingText("Enter a colour or Pantone reference for Delam / Relam.", "برای دلام / رلام، رنگ یا کد پنتون را وارد کنید.");
+            return;
+        }
+
+        if (HasMissingFoilMeltType())
+        {
+            errorMessage = ToolingText("Choose Hot melt or Cold melt for each selected foil service.", "برای هر خدمت فویل، هات‌ملت یا کلد‌ملت را انتخاب کنید.");
             return;
         }
 

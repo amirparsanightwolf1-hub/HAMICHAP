@@ -7,6 +7,10 @@ public sealed record RollFinishingGroup(string TitleKey, IReadOnlyList<RollFinis
 
 public static class RollFinishingServices
 {
+    // Keep the legacy stored value readable while new specifications use the corrected service name.
+    public const string DelamRelamServiceValue = "Delam/Relam";
+    public const string LegacyDelamRelamServiceValue = "دیلن میلن";
+
     public static IReadOnlyList<RollFinishingGroup> Groups { get; } =
     [
         new("ServiceGroupUvCoating",
@@ -30,8 +34,7 @@ public static class RollFinishingServices
         new("ServiceGroupEmbossingDie",
         [
             new("قالب روتاری", "ServiceRotaryDie"),
-            new("قالب تخت", "ServiceFlatDie"),
-            new("دیلن میلن", "ServiceDylanMilan")
+            new("قالب تخت", "ServiceFlatDie")
         ])
     ];
 }
