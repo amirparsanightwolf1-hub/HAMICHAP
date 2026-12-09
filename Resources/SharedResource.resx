@@ -3704,6 +3704,9 @@
   <data name="ProofDimensionsAndSizes" xml:space="preserve">
     <value>Label dimensions and sizes</value>
   </data>
+  <data name="ProofPaperDimensionsAndSizes" xml:space="preserve">
+    <value>Paper dimensions and sizes</value>
+  </data>
   <data name="JobOverviewViewMode" xml:space="preserve">
     <value>Job overview layout</value>
   </data>
