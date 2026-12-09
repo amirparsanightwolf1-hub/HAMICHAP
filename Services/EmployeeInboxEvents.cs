@@ -13,9 +13,11 @@ public static class EmployeeInboxEvents
     public const string ShipmentReady = "shipment-ready";
     public const string Message = "message";
     public const string OperationReady = "operation-ready";
+    public const string ProductionDelay = "production-delay";
     public const string LowStock = "low-stock";
     public const string LowStockResolved = "low-stock-resolved";
     public static readonly string[] OperatorRoles = { "Administrator", "Operator", "ProductionManager", "Production Manager", "Manager", "FloorManager", "Floor Manager", "Production" };
+    public static readonly string[] ProductionManagerRoles = { "ProductionManager", "Production Manager" };
 
     public static async Task<IReadOnlyList<string>> RecipientsAsync(ApplicationDbContext db, params string[] required)
     {
@@ -38,13 +40,21 @@ public static class EmployeeInboxEvents
             .Select(x => x.Id).Distinct().ToListAsync();
     }
 
+    public static async Task<IReadOnlyList<string>> ProductionManagerRecipientsAsync(ApplicationDbContext db)
+    {
+        var roles = ProductionManagerRoles.Select(x => x.ToUpperInvariant()).ToArray();
+        return await db.Users.Where(u => u.IsActive &&
+            db.UserRoles.Any(ur => ur.UserId == u.Id && db.Roles.Any(r => r.Id == ur.RoleId && roles.Contains(r.NormalizedName!))))
+            .Select(x => x.Id).ToListAsync();
+    }
+
     public static void Add(ApplicationDbContext db, IEnumerable<string> recipients, string kind, long sourceId,
-        string subject, string body, string subjectFa, string bodyFa, string? sender = null)
+        string subject, string body, string subjectFa, string bodyFa, string? sender = null, string? eventKey = null)
     {
         foreach (var id in recipients.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct())
             db.EmployeeInboxItems.Add(new EmployeeInboxItem
             {
-                RecipientUserId = id, SenderUserId = sender, EventKey = kind + ":" + sourceId,
+                RecipientUserId = id, SenderUserId = sender, EventKey = eventKey ?? kind + ":" + sourceId,
                 Kind = kind, SourceId = sourceId, Subject = Clip(subject), Body = body,
                 SubjectFa = Clip(subjectFa), BodyFa = bodyFa, CreatedAtUtc = DateTime.UtcNow
             });

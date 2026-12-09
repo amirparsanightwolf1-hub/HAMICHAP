@@ -383,7 +383,10 @@
         if (!step.ProductionOrder.PlannedStartDate.HasValue || !step.ProductionOrder.PlannedEndDate.HasValue)
             return L["OperatorBlockedCeoPlan"];
         if (now < step.ProductionOrder.PlannedStartDate.Value) return L["OperatorBlockedBeforeStart"];
-        if (now >= step.ProductionOrder.PlannedEndDate.Value) return L["OperatorBlockedAfterEnd"];
+        if (!ProductionPlanningTime.IsWithinStartWindow(now, step.ProductionOrder.PlannedStartDate.Value,
+                step.ProductionOrder.PlannedEndDate.Value, booking.PlannedStart, booking.PlannedEnd))
+            return L.IsPersian ? "زمان برنامه‌ریزی‌شده گذشته است. برنامه به‌روز دستگاه را بررسی کنید."
+                : "This booking's start window has passed. Check the updated machine schedule.";
         if (ProductionPlanningTime.NextAllowedProductionMinute(
                 now, step.ProductionOrder.AvoidOvertime, step.ProductionOrder.AvoidNightShift) > now)
             return L["OperatorBlockedShift"];
@@ -399,17 +402,6 @@
         return null;
     }
 
-    private bool IsAllowedToStartNow(ProductionOperation step)
-    {
-        var start = step.ProductionOrder.PlannedStartDate;
-        if (!start.HasValue || DateTime.Now < start.Value ||
-            step.ProductionOrder.OperationsSequenceConfirmedAt == null ||
-            (step.ProductionOrder.PlannedEndDate.HasValue &&
-             DateTime.Now >= step.ProductionOrder.PlannedEndDate.Value))
-            return false;
-        return ProductionPlanningTime.NextAllowedProductionMinute(DateTime.Now,
-            step.ProductionOrder.AvoidOvertime, step.ProductionOrder.AvoidNightShift) <= DateTime.Now;
-    }
     private List<ProductionOperation> UpcomingOperations =>
         VisibleOperations.Where(x => (x.Status is ProductionOperationStatus.Pending or ProductionOperationStatus.Ready) &&
             !AvailableOperations.Any(a => a.Id == x.Id)).ToList();
@@ -658,7 +650,7 @@
                 var now = DateTime.Now;
                 if (step.ProductionOrder.PlannedStartDate is not DateTime approvedStart ||
                     step.ProductionOrder.PlannedEndDate is not DateTime approvedEnd ||
-                    now < approvedStart || now >= approvedEnd ||
+                    !ProductionPlanningTime.IsWithinStartWindow(now, approvedStart, approvedEnd, booking.PlannedStart, booking.PlannedEnd) ||
                     ProductionPlanningTime.NextAllowedProductionMinute(now,
                         step.ProductionOrder.AvoidOvertime, step.ProductionOrder.AvoidNightShift) > now)
                     throw new InvalidOperationException(L["OperatorErrCeoWindow"]);
@@ -709,7 +701,8 @@
                     .OrderBy(x => x.Id).ToListAsync();
                 var durationExceeded = ActiveMinutes(events, DateTime.UtcNow) >
                     ProductionPlanningTime.OperationMinutes(step.PlannedHours);
-                var needsExtension = DateTime.Now > booking.PlannedEnd;
+                var finishedAt = DateTime.Now;
+                var needsExtension = finishedAt > booking.PlannedEnd;
                 var alreadyReported = events.Any(x => x.EventType == "Overrun");
                 if (needsExtension || (durationExceeded && !alreadyReported))
                 {
@@ -717,8 +710,11 @@
                     if (string.IsNullOrWhiteSpace(reason) || reason.Length > 1000)
                         throw new InvalidOperationException(L["OperatorErrDelayReasonRequired"]);
                     if (needsExtension)
-                        await ProductionOperationOverrunScheduler.ExtendAsync(
-                            db, step, booking, DateTime.Now);
+                    {
+                        await ProductionOperationOverrunScheduler.RescheduleOverdueAsync(db, step, booking, finishedAt,
+                            CancellationToken.None, finishing: true, reason: reason, sender: userId);
+                        booking.PlannedEnd = finishedAt;
+                    }
                     db.ProductionOperationEvents.Add(new ProductionOperationEvent
                     {
                         ProductionOperationId = operationId, EventType = "Overrun",
@@ -728,9 +724,9 @@
                 }
                 step.Status = ProductionOperationStatus.Completed;
                 booking.Status = ScheduleStatus.Completed;
-                if (DateTime.Now < booking.PlannedEnd)
+                if (finishedAt < booking.PlannedEnd)
                 {
-                    booking.PlannedEnd = DateTime.Now;
+                    booking.PlannedEnd = finishedAt;
                     await ProductionOperationEarlyCompletionScheduler.AdvanceFollowingAsync(
                         db, step, booking.PlannedEnd);
                 }
@@ -815,7 +811,7 @@
                 throw new InvalidOperationException(L["OperatorErrResumeBeforeExtend"]);
             var requestedEnd = booking.PlannedEnd.AddMinutes(minutes);
             if (DateTime.Now > requestedEnd) requestedEnd = DateTime.Now.AddMinutes(minutes);
-            await ProductionOperationOverrunScheduler.ExtendAsync(db, step, booking, requestedEnd);
+            await ProductionOperationOverrunScheduler.ExtendAsync(db, step, booking, requestedEnd, reason, userId);
             db.ProductionOperationEvents.Add(new ProductionOperationEvent
             {
                 ProductionOperationId = operationId,

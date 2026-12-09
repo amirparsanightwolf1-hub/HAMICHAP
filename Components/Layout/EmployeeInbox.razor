@@ -146,7 +146,8 @@
     private static string Icon(string kind) => kind switch
     {
         MaterialRequest => "bi-box-seam", MaterialIssued => "bi-box-arrow-right",
-        InvoiceReady => "bi-receipt", ShipmentReady => "bi-truck", OperationReady => "bi-gear", LowStock => "bi-exclamation-triangle", LowStockResolved => "bi-check-circle", _ => "bi-envelope"
+        InvoiceReady => "bi-receipt", ShipmentReady => "bi-truck", OperationReady => "bi-gear",
+        ProductionDelay => "bi-clock-history", LowStock => "bi-exclamation-triangle", LowStockResolved => "bi-check-circle", _ => "bi-envelope"
     };
 
     protected override async Task OnInitializedAsync()

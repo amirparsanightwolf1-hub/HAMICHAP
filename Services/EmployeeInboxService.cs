@@ -15,7 +15,7 @@ public sealed class EmployeeInboxService(IDbContextFactory<ApplicationDbContext>
         string Sender, DateTime CreatedAtUtc, bool Unread, string? Url, WarehouseRequestService.RequestRow? Material,
         LowStockAlert? StockAlert);
     public sealed record Snapshot(IReadOnlyList<Entry> Entries, int UnreadCount, int TotalCount, bool CanIssue);
-    private sealed record Access(string UserId, bool Warehouse, bool Accounting, bool Shipping, bool Operator, bool Stock);
+    private sealed record Access(string UserId, bool Warehouse, bool Accounting, bool Shipping, bool Operator, bool Stock, bool ProductionManager);
 
     private async Task<Access> GetAccessAsync(ClaimsPrincipal user, ApplicationDbContext db)
     {
@@ -28,12 +28,14 @@ public sealed class EmployeeInboxService(IDbContextFactory<ApplicationDbContext>
             await permissions.HasPermissionAsync(user, "Sales.Deliveries.View") &&
                 await permissions.HasPermissionAsync(user, "Sales.Deliveries.Post"),
             OperatorRoles.Any(user.IsInRole),
-            await permissions.HasPermissionAsync(user, "Inventory.Stock.View"));
+            await permissions.HasPermissionAsync(user, "Inventory.Stock.View"),
+            ProductionManagerRoles.Any(user.IsInRole));
     }
 
     private static IQueryable<EmployeeInboxItem> Visible(ApplicationDbContext db, Access access) =>
         db.EmployeeInboxItems.Where(x => x.RecipientUserId == access.UserId &&
             (x.Kind == Message || x.Kind == MaterialIssued || (access.Operator && x.Kind == OperationReady) ||
+             (access.ProductionManager && x.Kind == ProductionDelay) ||
              (access.Warehouse && x.Kind == MaterialRequest) ||
              (access.Stock && (x.Kind == LowStock || x.Kind == LowStockResolved)) ||
              (access.Accounting && x.Kind == InvoiceReady) ||
@@ -144,6 +146,7 @@ public sealed class EmployeeInboxService(IDbContextFactory<ApplicationDbContext>
             {
                 MaterialRequest => "/inventory/material-requests",
                 MaterialIssued or OperationReady => "/production/machine-operator",
+                ProductionDelay => "/production/machine-schedule",
                 InvoiceReady when x.SourceId.HasValue => $"/sales/invoices/edit/{x.SourceId.Value}",
                 ShipmentReady => "/inventory/shipments",
                 LowStock or LowStockResolved => "/inventory/low-stock",

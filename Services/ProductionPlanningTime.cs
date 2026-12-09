@@ -132,6 +132,10 @@ public static class ProductionPlanningTime
     public static int OperationMinutes(decimal plannedHours) =>
         Math.Max(1, (int)Math.Round(plannedHours * 60m, MidpointRounding.AwayFromZero));
 
+    public static bool IsWithinStartWindow(DateTime now, DateTime approvedStart, DateTime approvedEnd,
+        DateTime bookingStart, DateTime bookingEnd) =>
+        now >= approvedStart && now < bookingEnd && (now < approvedEnd || now >= bookingStart);
+
     /// <summary>Allocate every minute of the estimated order total, preserving relative operation weights.</summary>
     public static int[] AllocateOperationMinutes(int totalMinutes, IReadOnlyList<decimal> weights)
     {
