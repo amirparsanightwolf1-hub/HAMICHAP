@@ -54,6 +54,16 @@
                         <p class="small text-muted">@T("Select one or more jobs to schedule in priority order.", "یک یا چند سفارش را برای زمان‌بندی بر اساس اولویت انتخاب کنید.")</p>
                         @if (canEdit)
                         {
+                            <div class="machine-return-hint @(draggedOrderId.HasValue ? "is-drop-target" : "")"
+                                 @ondragover:preventDefault="canEdit && draggedOrderId.HasValue && !queueBusy"
+                                 @ondrop:preventDefault="canEdit && draggedOrderId.HasValue && !queueBusy"
+                                 @ondrop="DropOrderToUnscheduledAsync">
+                                <i class="bi bi-calendar-x" aria-hidden="true"></i>
+                                @T("Drop a scheduled order here to unschedule it and its planned operations.", "برای لغو زمان‌بندی سفارش و عملیات برنامه‌ریزی‌شده، آن را اینجا رها کنید.")
+                            </div>
+                        }
+                        @if (canEdit)
+                        {
                             <div class="manager-queue-actions">
                                 <button type="button" class="btn btn-primary btn-sm w-100"
                                         disabled="@(queueBusy || checkedOrders.Count == 0)" @onclick="ScheduleCheckedOrdersAsync">
@@ -170,6 +180,16 @@
                             <span class="badge bg-secondary">@SelectedOperations.Count</span>
                         </div>
                         <div class="card-body order-queue manager-operation-queue">
+                            @if (canEdit)
+                            {
+                                <div class="machine-return-hint @(draggedOperationId.HasValue ? "is-drop-target" : "")"
+                                     @ondragover:preventDefault="canEdit && draggedOperationId.HasValue && !queueBusy"
+                                     @ondrop:preventDefault="canEdit && draggedOperationId.HasValue && !queueBusy"
+                                     @ondrop="DropOperationToUnscheduledAsync">
+                                    <i class="bi bi-calendar-x" aria-hidden="true"></i>
+                                    @T("Drop a scheduled operation here to unschedule it.", "برای لغو زمان‌بندی عملیات، آن را اینجا رها کنید.")
+                                </div>
+                            }
                             @if (SelectedOperations.Count == 0)
                             {
                                 <p class="small text-muted">@L["NoOperationsGenerated"]</p>
@@ -306,6 +326,8 @@
                                 {
                                     <button type="button" class="@CalendarChipClass manager-stage-chip @ScheduleColor(schedule)"
                                             title="@OperationTooltip(schedule)"
+                                            draggable="@(CanUnscheduleOperation(schedule.ProductionOperation) ? "true" : "false")"
+                                            @ondragstart="() => StartDragOperation(schedule.ProductionOperationId)" @ondragend="EndDrag"
                                             @onclick:stopPropagation="true" @onclick="() => SelectOperation(schedule.ProductionOperationId)">
                                         @QueueJobTitle(schedule.ProductionOperation.ProductionOrder) · #@schedule.ProductionOperation.Sequence
                                         <small>@schedule.Machine.Name · @schedule.ProductionOperation.Name · @DurationLabel(OperationMinutes(schedule.ProductionOperation))</small>
@@ -314,6 +336,8 @@
                                 @foreach (var external in ExternalOperationsInSlot(slot.Start, slot.End))
                                 {
                                     <button type="button" class="@CalendarChipClass manager-stage-chip order-@ShiftClass(external.OutsourcedPlannedStart!.Value.Hour)"
+                                            draggable="@(CanUnscheduleOperation(external) ? "true" : "false")"
+                                            @ondragstart="() => StartDragOperation(external.Id)" @ondragend="EndDrag"
                                             @onclick:stopPropagation="true" @onclick="() => SelectOperation(external.Id)">
                                         @QueueJobTitle(external.ProductionOrder) · #@external.Sequence
                                         <small>@L["OutsourcedOperation"] · @external.Name</small>
@@ -410,6 +434,7 @@
     private string? message;
     private long? selectedOrderId;
     private long? draggedOrderId;
+    private long? draggedOperationId;
     private long? selectedOperationId;
 
     private string newOperationName = "";
@@ -718,7 +743,7 @@
                 {
                     await InvokeAsync(async () =>
                     {
-                        if (queueBusy || draggedOrderId.HasValue || HasPendingStageEdits) return;
+                        if (queueBusy || draggedOrderId.HasValue || draggedOperationId.HasValue || HasPendingStageEdits) return;
                         await ReloadAsync(cancellationToken);
                         StateHasChanged();
                     });
@@ -760,7 +785,7 @@
             .Where(x => x.Status != ScheduleStatus.Cancelled)
             .OrderBy(x => x.PlannedStart).ToListAsync(cancellationToken);
 
-        if (cancellationToken.CanBeCanceled && (queueBusy || draggedOrderId.HasValue || HasPendingStageEdits)) return;
+        if (cancellationToken.CanBeCanceled && (queueBusy || draggedOrderId.HasValue || draggedOperationId.HasValue || HasPendingStageEdits)) return;
         orders = loadedOrders;
         machines = loadedMachines;
         operations = loadedOperations;
@@ -1025,7 +1050,137 @@
         SelectOrder(order.Id, showApprovedDate: false);
     }
 
-    private void EndDrag() => draggedOrderId = null;
+    private void StartDragOperation(long operationId)
+    {
+        var operation = operations.FirstOrDefault(x => x.Id == operationId);
+        if (operation is null || !CanUnscheduleOperation(operation)) return;
+        draggedOperationId = operationId;
+        SelectOperation(operationId);
+    }
+
+    private bool CanUnscheduleOperation(ProductionOperation operation) =>
+        canEdit && !queueBusy &&
+        operation.Status is ProductionOperationStatus.Pending or ProductionOperationStatus.Ready &&
+        (operation.IsOutsourced
+            ? operation.OutsourcedPlannedStart.HasValue && operation.OutsourcedPlannedEnd.HasValue
+            : CurrentSchedule(operation.Id) is { Status: ScheduleStatus.Planned });
+
+    private void EndDrag()
+    {
+        draggedOrderId = null;
+        draggedOperationId = null;
+    }
+
+    private async Task DropOrderToUnscheduledAsync()
+    {
+        if (draggedOrderId is not long orderId) return;
+        EndDrag();
+        await UnscheduleOrderAsync(orderId);
+    }
+
+    private async Task DropOperationToUnscheduledAsync()
+    {
+        if (draggedOperationId is not long operationId) return;
+        EndDrag();
+        await UnscheduleOperationAsync(operationId);
+    }
+
+    private async Task UnscheduleOrderAsync(long orderId)
+    {
+        if (!canEdit || queueBusy) return;
+        queueBusy = true;
+        ClearMessage();
+        try
+        {
+            await RequireQueueManagerAsync();
+            if (HasPendingStageEdits)
+            {
+                ShowError(L["SaveStageEditsBeforeConfirmation"]);
+                return;
+            }
+
+            await using var db = await DbFactory.CreateDbContextAsync();
+            await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            var order = await db.ProductionOrders.FirstOrDefaultAsync(x => x.Id == orderId);
+            if (order is null) return;
+
+            var steps = await db.ProductionOperations.Where(x => x.ProductionOrderId == orderId).ToListAsync();
+            var bookings = await db.ProductionSchedules.Include(x => x.ProductionOperation)
+                .Where(x => x.Status != ScheduleStatus.Cancelled).ToListAsync();
+            if (!CanMoveJob(order, steps, bookings) ||
+                !await CancelPlannedOrderBookingsAsync(db, orderId))
+            {
+                ShowError(L["CannotChangeActiveSchedule"]);
+                return;
+            }
+
+            var orderNumber = order.OrderNumber;
+            order.PlannedStartDate = null;
+            order.PlannedEndDate = null;
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            await ReloadAsync();
+            ShowSuccess(T($"{orderNumber} and its planned operations were unscheduled.",
+                $"{orderNumber} و عملیات برنامه‌ریزی‌شده آن از زمان‌بندی خارج شدند."));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Could not unschedule production order {OrderId}", orderId);
+            ShowError(L["AutoScheduleFailed"]);
+        }
+        finally { queueBusy = false; }
+    }
+
+    private async Task UnscheduleOperationAsync(long operationId)
+    {
+        if (!canEdit || queueBusy) return;
+        queueBusy = true;
+        ClearMessage();
+        try
+        {
+            await RequireQueueManagerAsync();
+            if (HasPendingStageEdits)
+            {
+                ShowError(L["SaveStageEditsBeforeConfirmation"]);
+                return;
+            }
+
+            await using var db = await DbFactory.CreateDbContextAsync();
+            await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            var operation = await db.ProductionOperations.FirstOrDefaultAsync(x => x.Id == operationId);
+            if (operation is null) return;
+            if (operation.Status is not (ProductionOperationStatus.Pending or ProductionOperationStatus.Ready))
+            {
+                ShowError(L["CannotChangeActiveSchedule"]);
+                return;
+            }
+
+            var bookings = await db.ProductionSchedules
+                .Where(x => x.ProductionOperationId == operationId && x.Status != ScheduleStatus.Cancelled)
+                .ToListAsync();
+            if (bookings.Any(x => x.Status != ScheduleStatus.Planned))
+            {
+                ShowError(L["CannotChangeActiveSchedule"]);
+                return;
+            }
+            foreach (var booking in bookings)
+                booking.Status = ScheduleStatus.Cancelled;
+            operation.OutsourcedPlannedStart = null;
+            operation.OutsourcedPlannedEnd = null;
+
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            await ReloadAsync();
+            ShowSuccess(T($"Operation #{operation.Sequence} was unscheduled.",
+                $"عملیات شماره {operation.Sequence} از زمان‌بندی خارج شد."));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Could not unschedule production operation {OperationId}", operationId);
+            ShowError(L["AutoScheduleFailed"]);
+        }
+        finally { queueBusy = false; }
+    }
 
     private Task DropOrder(DateTime start)
     {
