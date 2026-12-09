@@ -1217,6 +1217,30 @@
     line-height: 1.5;
     margin-bottom: 14px;
 }
+.machine-schedule .machine-return-hint.is-drop-target {
+    background: #dceefb;
+    border-style: solid;
+    box-shadow: 0 0 0 2px rgba(12, 86, 141, .12);
+}
+.production-planning .planning-unschedule-drop-zone {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0 14px;
+    padding: 11px;
+    border: 2px dashed #accfe7;
+    border-radius: 8px;
+    background: #f8fcff;
+    color: #0c568d;
+    font-size: .84rem;
+    font-weight: 600;
+    line-height: 1.5;
+}
+.production-planning .planning-unschedule-drop-zone.is-drop-target {
+    border-style: solid;
+    background: #dceefb;
+    box-shadow: 0 0 0 2px rgba(12, 86, 141, .12);
+}
 .machine-schedule .machine-order-overview {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
