@@ -41,6 +41,7 @@
     .app-layout .nav-more-group a { padding-block:8px; }
     .app-layout .main-content { padding:0; min-width:0; min-height:100dvh; overflow-x:clip; }
     .hc-workspace-toolbar { display:flex; align-items:center; justify-content:flex-end; gap:12px; min-height:62px; padding:10px clamp(14px,2vw,28px); background:#fff; border-bottom:1px solid var(--erp-border); }
+    .hc-sidebar-toggle { display:none; }
     .hc-workspace-caption { display:flex; align-items:center; gap:8px; margin-inline-end:auto; color:#526b80; font-weight:650; font-size:.84rem; }
     .hc-workspace-caption i { color:var(--erp-primary); }
     .hc-page-breadcrumb { display:flex; align-items:center; gap:9px; min-width:0; margin-inline-end:auto; color:#526b80; font-size:.84rem; }
@@ -150,6 +151,8 @@
     .job-workspace .card { box-shadow:var(--erp-shadow); }
     @media(min-width:769px) {
         .app-layout .sidebar { position:sticky; top:0; height:100vh; height:100dvh; min-height:0; align-self:flex-start; }
+        .app-layout.sidebar-collapsed > .sidebar { display:none; }
+        .hc-sidebar-toggle { display:inline-grid; place-items:center; width:36px; height:36px; flex:none; }
     }
     @media(max-width:768px) {
         .app-layout .sidebar { align-self:auto; }

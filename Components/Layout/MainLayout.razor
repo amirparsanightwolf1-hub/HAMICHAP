@@ -11,7 +11,7 @@
 
 <SessionActivityTracker />
 
-<div class="app-layout">
+<div class="app-layout @(sidebarCollapsed ? "sidebar-collapsed" : "")">
 
     <button type="button" class="mobile-menu-btn" aria-controls="hc-sidebar"
             aria-expanded="@(menuOpen ? "true" : "false")"
@@ -280,6 +280,12 @@
 
     <main class="main-content">
         <div class="hc-workspace-toolbar no-print">
+            <button type="button" class="btn btn-sm btn-outline-secondary hc-sidebar-toggle"
+                    aria-controls="hc-sidebar" aria-expanded="@(sidebarCollapsed ? "false" : "true")"
+                    aria-label="@SidebarToggleLabel" title="@SidebarToggleLabel"
+                    @onclick="() => sidebarCollapsed = !sidebarCollapsed">
+                <i class="bi @(sidebarCollapsed ? "bi-layout-sidebar-inset" : "bi-layout-sidebar")" aria-hidden="true"></i>
+            </button>
             <div class="hc-workspace-caption"><i class="bi bi-grid-1x2" aria-hidden="true"></i><span>@(LocalizationService.IsPersian ? "فضای کاری" : "Workspace")</span></div>
             <nav class="hc-page-breadcrumb" aria-label="@(LocalizationService.IsPersian ? "موقعیت صفحه" : "Page location")">
                 @for (var index = 0; index < BreadcrumbItems.Count; index++)
@@ -337,11 +343,16 @@
 @code {
 
     private bool menuOpen = false;
+    private bool sidebarCollapsed;
     private bool showSalesDashboard;
     private bool showWarehouseDashboard;
     private bool showCeoDashboard;
     private bool showProductionDashboard;
     private bool showOperatorWorkspace;
+
+    private string SidebarToggleLabel => LocalizationService.IsPersian
+        ? (sidebarCollapsed ? "نمایش نوار کناری" : "جمع کردن نوار کناری")
+        : (sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar");
 
     private IReadOnlyList<(string Label, string Href)> BreadcrumbItems => BuildBreadcrumbItems();
 
