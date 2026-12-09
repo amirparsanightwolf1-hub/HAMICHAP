@@ -415,8 +415,7 @@
                                 <label for="workflow-@field.Key">@field.Label</label>
                                 <input id="workflow-@field.Key"
                                        class="form-control"
-                                       type="@(field.IsNumber ? "number" : "text")"
-                                       min="@(field.IsNumber ? "0" : null)"
+                                       type="text"
                                        @bind="workflowFields[field.Key]" />
                             }
                         </div>
@@ -503,18 +502,17 @@
     // Workflow values are stored inside JobSpecificationJson, so no database migration is required.
     private Dictionary<string, string> workflowFields = CreateWorkflowFields();
 
-    private static readonly (string Key, string Label, bool IsCheckbox, bool IsNumber)[] WorkflowFieldLabels =
+    private static readonly (string Key, string Label, bool IsCheckbox)[] WorkflowFieldLabels =
     {
-        ("DesignAndImposition", "طراحی و فرم‌بندی", true, false),
-        ("PlateSupply", "تامین زینک", false, false),
-        ("PlateCount", "تعداد زینک", false, true),
-        ("Paper", "کاغذ", false, false),
-        ("PrintingPlate", "کلیشه", true, false),
-        ("Die", "قالب", true, false),
-        ("FoilStamping", "طلاکوب", true, false),
-        ("Lamination", "سلفون", true, false),
-        ("DieCutSlitting", "دایکات اسلیت", true, false),
-        ("SettlementMethod", "نحوه تسویه", false, false)
+        ("DesignAndImposition", "طراحی و فرم‌بندی", true),
+        ("PlateSupply", "تامین زینک", false),
+        ("Paper", "کاغذ", false),
+        ("PrintingPlate", "کلیشه", true),
+        ("Die", "قالب", true),
+        ("FoilStamping", "طلاکوب", true),
+        ("Lamination", "سلفون", true),
+        ("DieCutSlitting", "دایکات اسلیت", true),
+        ("SettlementMethod", "نحوه تسویه", false)
     };
 
     private static Dictionary<string, string> CreateWorkflowFields() =>
@@ -631,6 +629,11 @@
                     {
                         workflowFields[field.Key] = savedWorkflow[field.Key]?.GetValue<string>() ?? string.Empty;
                     }
+
+                    // Preserve values saved through the former workflow field.
+                    if (savedWorkflow["PlateCount"] is JsonValue legacyPlateCount &&
+                        legacyPlateCount.TryGetValue<string>(out var count))
+                        workflowFields["PlateCount"] = count;
                 }
                 frontCmykColors = ReadColorSelection(savedJson?["FrontCmykColors"]);
                 spec.PantoneColors ??= new();
@@ -952,8 +955,8 @@
             var savedSpec = JsonNode.Parse(JsonSerializer.Serialize(spec)) as JsonObject ?? new JsonObject();
             savedSpec["FrontCmykColors"] = new JsonArray(frontCmykColors.OrderBy(c => c).Select(c => (JsonNode?)JsonValue.Create(c)).ToArray());
             var workflowJson = new JsonObject();
-            foreach (var field in WorkflowFieldLabels)
-                workflowJson[field.Key] = workflowFields[field.Key] ?? string.Empty;
+            foreach (var field in workflowFields)
+                workflowJson[field.Key] = field.Value;
             savedSpec["WorkflowFields"] = workflowJson;
             request.JobSpecificationJson = savedSpec.ToJsonString();
             await Db.SaveChangesAsync();
