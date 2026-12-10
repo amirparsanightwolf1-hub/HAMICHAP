@@ -2574,7 +2574,7 @@
   <data name="MachineWorkload" xml:space="preserve"><value>Machine workload</value></data>
   <data name="MachineWorkloadDescription" xml:space="preserve"><value>Operations grouped by machine across the visible dates and hours</value></data>
   <data name="ExistingMachineOverlap" xml:space="preserve"><value>Overlapping bookings detected</value></data>
-  <data name="MachineWorkloadLegend" xml:space="preserve"><value>Blue = machine busy; empty cells = available. Red = existing overlapping bookings requiring correction. One machine cannot run two operations simultaneously.</value></data>
+  <data name="MachineWorkloadLegend" xml:space="preserve"><value>Empty cells are available. Red cells contain overlapping bookings. Each booking shows its next action.</value></data>
   <data name="MachineSchedulingFailed" xml:space="preserve"><value>Unable to save the machine booking. Another scheduling change may have occurred; refresh and try another available slot.</value></data>
   <data name="BookedTasks" xml:space="preserve"><value>booked tasks</value></data>
   <data name="SequenceConfirmed" xml:space="preserve"><value>Operation sequence confirmed by Production Manager</value></data>
