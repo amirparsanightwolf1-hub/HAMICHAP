@@ -1408,11 +1408,9 @@
 .machine-schedule .machine-window-warning { font-weight: 700; }
 
 
-/* Production Manager: exact CEO calendar grid and palette, enhanced with operation cards. */
+/* Machine calendar: job windows and operation bookings. */
 .machine-schedule .manager-window-chip {
-    border: 1px dashed #8290b0;
-    background: rgba(255,255,255,.82);
-    color: #264962;
+    border: 1px dashed var(--action-border);
     box-shadow: none;
 }
 .machine-schedule .manager-stage-chip {
@@ -1421,7 +1419,6 @@
     text-align: start;
     overflow-wrap: anywhere;
     outline: 1px solid rgba(255,255,255,.72);
-    border-inline-start: 3px solid #0c568d;
     box-shadow: 0 2px 5px rgba(12,86,141,.16);
 }
 .machine-schedule .manager-stage-chip small {
@@ -1545,18 +1542,14 @@
     padding: 6px 8px;
     border: 0;
     border-radius: 6px;
-    background: #0c568d;
-    color: white;
     cursor: pointer;
     text-align: start;
     font-size: .72rem;
     overflow-wrap: anywhere;
 }
-.machine-schedule .machine-workload-chip:hover,
-.machine-schedule .machine-workload-chip:focus-visible { background: #08446f; }
 .machine-schedule .machine-workload-chip strong,
-.machine-schedule .machine-workload-chip span,
 .machine-schedule .machine-workload-chip small { display: block; color: inherit; }
+.machine-schedule .machine-workload-chip > span:not(.schedule-action-label) { display: block; }
 .machine-schedule .machine-workload-warning {
     display: block;
     font-weight: 700;
@@ -1604,3 +1597,94 @@
 .manager-job-lock { margin:0 12px 10px; }
 .manager-job-rank > span { flex:1; font-size:.78rem; font-weight:650; color:#315a79; }
 .manager-job-rank .btn { min-width:32px; min-height:30px; padding:3px 7px; }
+
+.machine-schedule [data-schedule-action="attention"] {
+    --action-surface: #fff1f0;
+    --action-label: #ffd9d5;
+    --action-border: #b83834;
+    --action-text: #862623;
+}
+.machine-schedule [data-schedule-action="planning"] {
+    --action-surface: #f7f1ff;
+    --action-label: #ebdcff;
+    --action-border: #7744ae;
+    --action-text: #592887;
+}
+.machine-schedule [data-schedule-action="waiting"] {
+    --action-surface: #fff8df;
+    --action-label: #fce8a8;
+    --action-border: #956304;
+    --action-text: #674601;
+}
+.machine-schedule [data-schedule-action="scheduled"] {
+    --action-surface: #eef5ff;
+    --action-label: #d7e7ff;
+    --action-border: #3168b4;
+    --action-text: #1c4e90;
+}
+.machine-schedule [data-schedule-action="active"] {
+    --action-surface: #eaf8f8;
+    --action-label: #c9eded;
+    --action-border: #187b82;
+    --action-text: #07545b;
+}
+.machine-schedule [data-schedule-action="complete"] {
+    --action-surface: #eff8eb;
+    --action-label: #d8edcc;
+    --action-border: #4a7b35;
+    --action-text: #345b26;
+}
+.machine-schedule [data-schedule-action="closed"] {
+    --action-surface: #f1f3f5;
+    --action-label: #e1e6ea;
+    --action-border: #6b747e;
+    --action-text: #434d57;
+}
+
+.machine-schedule :is(.queue-order, .manager-window-chip, .manager-stage-chip, .machine-workload-chip)[data-schedule-action] {
+    background: var(--action-surface);
+    border-inline-start: 4px solid var(--action-border);
+}
+.machine-schedule :is(.manager-window-chip, .manager-stage-chip, .machine-workload-chip)[data-schedule-action] {
+    color: var(--action-text);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.machine-schedule :is(.manager-window-chip, .manager-stage-chip, .machine-workload-chip)[data-schedule-action]:hover {
+    background: var(--action-label);
+}
+.machine-schedule :is(.manager-window-chip, .manager-stage-chip, .machine-workload-chip)[data-schedule-action]:focus-visible,
+.machine-schedule .queue-order-selected[data-schedule-action] {
+    outline: 2px solid var(--planning-navy);
+    outline-offset: -2px;
+}
+.machine-schedule .schedule-action-label {
+    display: inline-block;
+    max-width: 100%;
+    padding: .12em .48em;
+    border-radius: 4px;
+    background: var(--action-label);
+    color: var(--action-text);
+    font-size: .73rem;
+    font-weight: 700;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.machine-schedule :is(.queue-order, .manager-window-chip, .manager-stage-chip, .machine-workload-chip) .schedule-action-label {
+    margin-block: 4px;
+}
+.machine-schedule :is(.manager-window-chip, .manager-stage-chip, .machine-workload-chip) .schedule-action-label {
+    display: block;
+    width: fit-content;
+    margin-block-end: 0;
+    font-size: .68rem;
+}
+.machine-schedule .schedule-action-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 0;
+    margin: 0 0 .75rem;
+    list-style: none;
+}

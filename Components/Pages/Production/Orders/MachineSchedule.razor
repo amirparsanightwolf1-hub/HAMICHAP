@@ -81,7 +81,9 @@
                         @foreach (var order in OrderedQueue)
                         {
                             var canDrag = CanPlaceOrder(order);
-                            <div @key="order.Id" class="queue-order @(selectedOrderId == order.Id ? "queue-order-selected" : "")">
+                            var action = JobAction(order);
+                            <div @key="order.Id" class="queue-order @(selectedOrderId == order.Id ? "queue-order-selected" : "")"
+                                 data-schedule-action="@action.Tone">
                                 @if (canEdit && CanChooseForScheduling(order))
                                 {
                                     <label class="form-check manager-job-selection">
@@ -95,10 +97,8 @@
                                         draggable="@(canDrag ? "true" : "false")"
                                         @ondragstart="() => StartDrag(order)" @ondragend="EndDrag"
                                         @onclick="() => SelectOrder(order.Id)">
-                                    <span class="d-flex justify-content-between gap-2">
-                                        <strong>@HamiChap_MES_ERP.Models.Sales.JobReferences.ProductionTitle(order)<small class="text-muted d-block">@order.OrderNumber</small></strong>
-                                        <small>@(IsSequenceConfirmed(order) && order.PlannedStartDate.HasValue ? L["Scheduled"] : L["Unscheduled"])</small>
-                                    </span>
+                                    <strong>@HamiChap_MES_ERP.Models.Sales.JobReferences.ProductionTitle(order)<small class="text-muted d-block">@order.OrderNumber</small></strong>
+                                    <span class="schedule-action-label">@action.Label</span>
                                     <span class="small text-muted d-block">@order.SalesOrder?.Customer?.Name</span>
                                     <span class="small d-block">@T("Delivery", "تحویل"): @FormatDateTime(DeliveryDeadline(order))</span>
                                     <span class="small d-block">@L["CeoDuration"]: @DurationLabel(order.EstimatedDurationMinutes)</span>
@@ -202,12 +202,12 @@
                             @foreach (var step in SelectedOperations)
                             {
                                 var booking = CurrentSchedule(step.Id);
+                                var action = OperationAction(step);
                                 <div class="queue-order @(selectedOperationId == step.Id ? "queue-order-selected" : "")"
+                                     data-schedule-action="@action.Tone"
                                      @onclick="() => SelectOperation(step.Id)">
-                                    <div class="d-flex justify-content-between gap-2">
-                                        <strong>#@step.Sequence @step.Name</strong>
-                                        <small>@(step.IsOutsourced ? (step.OutsourcedPlannedStart.HasValue ? L["OutsourcedOperation"] : L["UnscheduledOperations"]) : booking == null ? L["UnscheduledOperations"] : L["Scheduled"])</small>
-                                    </div>
+                                    <strong class="d-block">#@step.Sequence @step.Name</strong>
+                                    <span class="schedule-action-label">@action.Label</span>
                                     @if (canEdit)
                                     {
                                         <div class="d-flex gap-2 mt-2 manager-sequence-buttons">
@@ -226,16 +226,20 @@
                                         <div class="small text-muted">@L["Machine"]: @MachineName(step)</div>
                                         <div class="small text-muted">@L["MachineSuggestions"]: @SuggestedMachineNames(step)</div>
                                     }
-                                    else if (step.OutsourcedPlannedStart.HasValue && step.OutsourcedPlannedEnd.HasValue)
+                                    else
                                     {
-                                        <div class="small text-muted">@FormatDateTime(step.OutsourcedPlannedStart) – @FormatDateTime(step.OutsourcedPlannedEnd)</div>
+                                        <div class="small text-muted">@L["OutsourcedOperation"]</div>
+                                        @if (step.OutsourcedPlannedStart.HasValue && step.OutsourcedPlannedEnd.HasValue)
+                                        {
+                                            <div class="small text-muted">@FormatDateTime(step.OutsourcedPlannedStart) – @FormatDateTime(step.OutsourcedPlannedEnd)</div>
+                                        }
                                     }
                                     <div class="small text-muted">@L["EstimatedHours"]: @DurationLabel(OperationMinutes(step))</div>
                                     @if (step.IsOutsourced && canEdit && step.Status is not (ProductionOperationStatus.Completed or ProductionOperationStatus.Cancelled))
                                     {
                                         <button type="button" class="btn btn-outline-success btn-sm mt-2"
                                                 @onclick:stopPropagation="true"
-                                                @onclick="() => CompleteOutsourcedOperation(step.Id)">Confirm external operation received / تأیید اتمام برون‌سپاری</button>
+                                                @onclick="() => CompleteOutsourcedOperation(step.Id)">@T("Confirm external receipt", "تأیید دریافت برون‌سپاری")</button>
                                     }
                                     @if (booking != null)
                                     {
@@ -301,46 +305,62 @@
                                 <div class="manager-selection-hint mb-3">
                                     @if (SelectedOperation is ProductionOperation selected)
                                     {
+                                        var action = OperationAction(selected);
                                         <strong>@L["SelectedOperation"]:</strong>
                                         <span>@QueueJobTitle(selected.ProductionOrder) · @selected.Name · @(selected.IsOutsourced ? L["OutsourcedOperation"] : MachineName(selected))</span>
                                         <span class="small text-muted">(@DurationLabel(OperationMinutes(selected)))</span>
+                                        <span class="schedule-action-label" data-schedule-action="@action.Tone">@action.Label</span>
                                     }
                                     else if (SelectedOrder is ProductionOrder selectedJob)
                                     {
+                                        var action = JobAction(selectedJob);
                                         <strong>@QueueJobTitle(selectedJob)</strong>
                                         <span class="small text-muted">@T("Approved window", "بازه تأییدشده") · @FormatDateTime(selectedJob.PlannedStartDate) – @FormatDateTime(selectedJob.PlannedEndDate)</span>
+                                        <span class="schedule-action-label" data-schedule-action="@action.Tone">@action.Label</span>
                                     }
                                 </div>
+                                <ul class="schedule-action-legend" aria-label="@T("Job and operation action colors", "رنگ اقدام‌های سفارش و عملیات")">
+                                    @foreach (var item in ActionLegend)
+                                    {
+                                        <li class="schedule-action-label" data-schedule-action="@item.Tone">@T(item.English, item.Persian)</li>
+                                    }
+                                </ul>
                             </ChildContent>
                             <SlotContent Context="slot">
                                 @foreach (var order in OrdersInSlot(slot.Start, slot.End))
                                 {
-                                    <button type="button" class="@CalendarChipClass manager-window-chip @OrderColor(order)"
+                                    var action = JobAction(order);
+                                    <button type="button" class="@CalendarChipClass manager-window-chip" data-schedule-action="@action.Tone"
                                             title="@OrderTooltip(order)" draggable="@(CanPlaceOrder(order) ? "true" : "false")"
                                             @ondragstart="() => StartDrag(order)" @ondragend="EndDrag"
                                             @onclick:stopPropagation="true" @onclick="() => SelectOrder(order.Id, showApprovedDate: false)">
                                         @HamiChap_MES_ERP.Models.Sales.JobReferences.ProductionTitle(order)
+                                        <span class="schedule-action-label">@action.Label</span>
                                     </button>
                                 }
                                 @foreach (var schedule in SchedulesInSlot(slot.Start, slot.End))
                                 {
-                                    <button type="button" class="@CalendarChipClass manager-stage-chip @ScheduleColor(schedule)"
+                                    var action = OperationAction(schedule.ProductionOperation);
+                                    <button type="button" class="@CalendarChipClass manager-stage-chip" data-schedule-action="@action.Tone"
                                             title="@OperationTooltip(schedule)"
                                             draggable="@(CanUnscheduleOperation(schedule.ProductionOperation) ? "true" : "false")"
                                             @ondragstart="() => StartDragOperation(schedule.ProductionOperationId)" @ondragend="EndDrag"
                                             @onclick:stopPropagation="true" @onclick="() => SelectOperation(schedule.ProductionOperationId)">
                                         @QueueJobTitle(schedule.ProductionOperation.ProductionOrder) · #@schedule.ProductionOperation.Sequence
                                         <small>@schedule.Machine.Name · @schedule.ProductionOperation.Name · @DurationLabel(OperationMinutes(schedule.ProductionOperation))</small>
+                                        <span class="schedule-action-label">@action.Label</span>
                                     </button>
                                 }
                                 @foreach (var external in ExternalOperationsInSlot(slot.Start, slot.End))
                                 {
-                                    <button type="button" class="@CalendarChipClass manager-stage-chip order-@ShiftClass(external.OutsourcedPlannedStart!.Value.Hour)"
+                                    var action = OperationAction(external);
+                                    <button type="button" class="@CalendarChipClass manager-stage-chip" data-schedule-action="@action.Tone"
                                             draggable="@(CanUnscheduleOperation(external) ? "true" : "false")"
                                             @ondragstart="() => StartDragOperation(external.Id)" @ondragend="EndDrag"
                                             @onclick:stopPropagation="true" @onclick="() => SelectOperation(external.Id)">
                                         @QueueJobTitle(external.ProductionOrder) · #@external.Sequence
                                         <small>@L["OutsourcedOperation"] · @external.Name</small>
+                                        <span class="schedule-action-label">@action.Label</span>
                                     </button>
                                 }
                             </SlotContent>
@@ -386,7 +406,8 @@
                                                 <td class="@(hasConflict ? "machine-workload-conflict" : bookings.Count > 0 ? "machine-workload-busy" : "machine-workload-free")">
                                                     @foreach (var booking in bookings)
                                                     {
-                                                        <button type="button" class="machine-workload-chip"
+                                                        var action = OperationAction(booking.ProductionOperation);
+                                                        <button type="button" class="machine-workload-chip" data-schedule-action="@action.Tone"
                                                                 title="@OperationTooltip(booking)"
                                                                 @onclick="() => SelectOperation(booking.ProductionOperationId)">
                                                             <strong>@QueueJobTitle(booking.ProductionOperation.ProductionOrder)</strong>
@@ -395,6 +416,7 @@
                                                             {
                                                                 <small>@booking.PlannedStart.ToString("HH:mm")–@booking.PlannedEnd.ToString("HH:mm")</small>
                                                             }
+                                                            <span class="schedule-action-label">@action.Label</span>
                                                         </button>
                                                     }
                                                     @if (hasConflict)
@@ -796,12 +818,14 @@
             .Include(x => x.ProductionOperation).ThenInclude(x => x.ProductionOrder)
             .Where(x => x.Status != ScheduleStatus.Cancelled)
             .OrderBy(x => x.PlannedStart).ToListAsync(cancellationToken);
+        var (paused, waitingForIssue) = await LoadActionInputsAsync(db, cancellationToken);
 
         if (cancellationToken.CanBeCanceled && (queueBusy || draggedOrderId.HasValue || draggedOperationId.HasValue || HasPendingStageEdits)) return;
         orders = loadedOrders;
         machines = loadedMachines;
         operations = loadedOperations;
         schedules = loadedSchedules;
+        UpdateActions(paused, waitingForIssue, DateTime.Now);
         if (!selectedOrderId.HasValue || orders.All(x => x.Id != selectedOrderId.Value))
             selectedOrderId = orders.FirstOrDefault()?.Id;
         checkedOrders.IntersectWith(orders.Where(CanChooseForScheduling).Select(x => x.Id));
@@ -835,11 +859,6 @@
         String.Format(CultureInfo.InvariantCulture, "{0:0.##} h ({1} min)", minutes / 60m, minutes);
     private string FormatDateTime(DateTime? value) =>
         value.HasValue ? FormatDate(value.Value) + " " + value.Value.ToString("HH:mm", CultureInfo.InvariantCulture) : "—";
-
-    private string OrderColor(ProductionOrder order) =>
-        "order-" + ShiftClass(order.PlannedStartDate?.Hour ?? 8);
-    private string ScheduleColor(ProductionSchedule schedule) =>
-        "order-" + ShiftClass(schedule.PlannedStart.Hour);
 
     private string QueueJobTitle(ProductionOrder order) =>
         HamiChap_MES_ERP.Models.Sales.JobReferences.ProductionTitle(orders.FirstOrDefault(x => x.Id == order.Id) ?? order);
