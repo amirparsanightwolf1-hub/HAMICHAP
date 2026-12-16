@@ -46,9 +46,6 @@ function prepareProof() {
 function finishProof() {
     if (!prepared) return;
     const page = document.querySelector(".proof-page");
-    // Return to fast screen previews after the browser closes the print dialog.
-    pdfModule().then(module => module.restorePdfAfterPrint(page))
-        .catch(error => console.warn("Could not restore PDF previews:", error));
     page?.style.removeProperty("--proof-print-scale");
     document.documentElement.classList.remove("proof-print-layout");
     prepared = false;
@@ -61,29 +58,22 @@ export function registerProofPrint() {
     registered = true;
 }
 
-async function loadPdfLib() {
-    if (window.PDFLib?.PDFDocument) return window.PDFLib;
-
-    await new Promise((resolve, reject) => {
-        const existing = document.querySelector("script[data-proof-pdf-lib]");
-        if (existing) {
-            existing.addEventListener("load", resolve, { once: true });
-            existing.addEventListener("error", reject, { once: true });
-            if (window.PDFLib?.PDFDocument) resolve();
-            return;
-        }
-
+let pdfLibPromise;
+function loadPdfLib() {
+    if (window.PDFLib?.PDFDocument) return Promise.resolve(window.PDFLib);
+    pdfLibPromise ??= new Promise((resolve, reject) => {
         const script = document.createElement("script");
-        script.src = new URL("../lib/pdf-lib/pdf-lib.min.js", import.meta.url).toString();
-        script.dataset.proofPdfLib = "true";
-        script.onload = resolve;
-        script.onerror = () => reject(new Error("Could not load the PDF composer."));
+        const fail = () => {
+            script.remove();
+            pdfLibPromise = undefined;
+            reject(new Error("Could not load the PDF composer."));
+        };
+        script.src = new URL("../lib/pdf-lib/pdf-lib.min.js", import.meta.url).href;
+        script.onload = () => window.PDFLib?.PDFDocument ? resolve(window.PDFLib) : fail();
+        script.onerror = fail;
         document.head.appendChild(script);
     });
-
-    if (!window.PDFLib?.PDFDocument)
-        throw new Error("The PDF composer did not initialize.");
-    return window.PDFLib;
+    return pdfLibPromise;
 }
 
 function copyComputedStyles(source, clone) {
@@ -100,176 +90,282 @@ function copyComputedStyles(source, clone) {
         copyComputedStyles(sourceChildren[index], cloneChildren[index]);
 }
 
-function inlineStylesheets() {
-    const rules = [];
-    for (const sheet of document.styleSheets) {
-        try {
-            for (const rule of sheet.cssRules) {
-                let css = rule.cssText;
-                if (sheet.href) {
-                    css = css.replace(/url\((['"]?)(?!data:|blob:|https?:|\/)([^)'"]+)\1\)/g,
-                        (_match, _quote, url) => `url("${new URL(url, sheet.href).href}")`);
-                }
-                rules.push(css);
-            }
-        } catch {
-            // Cross-origin stylesheets are already reflected in copied computed styles.
-        }
-    }
-    return rules.join("\n");
+async function fetchLocalAsset(url, artwork = false) {
+    const source = new URL(url, document.baseURI);
+    if (source.origin !== window.location.origin || (artwork && !source.pathname.startsWith("/uploads/")))
+        throw new Error("Proof assets must come from this application.");
+
+    const response = await fetch(source.href, { credentials: "same-origin" });
+    if (!response.ok) throw new Error(`Could not load a proof asset (HTTP ${response.status}).`);
+    return response;
 }
 
-async function renderElementToPng(element, pixelScale = 2) {
-    await document.fonts?.ready;
-    const rect = element.getBoundingClientRect();
-    const width = Math.max(1, rect.width);
-    const height = Math.max(1, rect.height);
-    const clone = element.cloneNode(true);
-    copyComputedStyles(element, clone);
+function assetDataUrl(url, cache) {
+    if (url.startsWith("data:")) return Promise.resolve(url);
+    if (!cache.has(url)) {
+        const data = (async () => {
+            const blob = await (await fetchLocalAsset(url)).blob();
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(reader.error);
+                reader.readAsDataURL(blob);
+            });
+        })();
+        cache.set(url, data);
+    }
+    return cache.get(url);
+}
+
+async function inlineFonts(cache) {
+    const rules = [];
+    const visited = new Set();
+    function collect(sheet) {
+        if (visited.has(sheet)) return;
+        visited.add(sheet);
+        try {
+            for (const rule of sheet.cssRules) {
+                if (rule.type === CSSRule.IMPORT_RULE && rule.styleSheet) collect(rule.styleSheet);
+                if (rule.type === CSSRule.FONT_FACE_RULE) rules.push({ css: rule.cssText, href: sheet.href });
+            }
+        } catch { /* Cross-origin stylesheets are already reflected in computed styles. */ }
+    }
+    [...document.styleSheets].forEach(collect);
+
+    const embedded = await Promise.all(rules.map(async ({ css, href }) => {
+        try {
+            const urls = [...css.matchAll(/url\(\s*["']?([^)"']+)["']?\s*\)/g)];
+            for (const match of urls) {
+                const data = await assetDataUrl(new URL(match[1], href || document.baseURI).href, cache);
+                css = css.replace(match[0], `url("${data}")`);
+            }
+            return css;
+        } catch {
+            // A missing font should let the browser use the computed fallback fonts.
+            return "";
+        }
+    }));
+    return embedded.join("\n");
+}
+
+async function snapshotProof(sheet, overlayElements) {
+    const rect = sheet.getBoundingClientRect();
+    const clone = sheet.cloneNode(true);
+    copyComputedStyles(sheet, clone);
     clone.style.margin = "0";
     clone.style.position = "relative";
 
+    const assets = new Map();
+    const originals = [...sheet.querySelectorAll("img")];
+    const copies = [...clone.querySelectorAll("img")];
+    await Promise.all(copies.map(async (copy, index) => {
+        const original = originals[index];
+        copy.removeAttribute("srcset");
+        copy.removeAttribute("sizes");
+        if (overlayElements.has(original)) {
+            // Preserve layout space. The exporter places the source artwork over it.
+            copy.removeAttribute("src");
+            copy.style.visibility = "hidden";
+            return;
+        }
+        const source = original.currentSrc || original.src;
+        if (source) copy.src = await assetDataUrl(source, assets);
+    }));
     clone.querySelectorAll(".no-print").forEach(node => node.remove());
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width * pixelScale}" height="${height * pixelScale}" viewBox="0 0 ${width} ${height}"><foreignObject width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml"><style>${inlineStylesheets()}</style>${clone.outerHTML}</div></foreignObject></svg>`;
+
+    const svgNs = "http://www.w3.org/2000/svg";
+    const htmlNs = "http://www.w3.org/1999/xhtml";
+    const svg = document.createElementNS(svgNs, "svg");
+    const width = Math.ceil(rect.width * 2);
+    const height = Math.ceil(rect.height * 2);
+    svg.setAttribute("width", width);
+    svg.setAttribute("height", height);
+    svg.setAttribute("viewBox", `0 0 ${rect.width} ${rect.height}`);
+    const foreignObject = document.createElementNS(svgNs, "foreignObject");
+    foreignObject.setAttribute("width", rect.width);
+    foreignObject.setAttribute("height", rect.height);
+    const content = document.createElementNS(htmlNs, "div");
+    const style = document.createElementNS(htmlNs, "style");
+    style.textContent = await inlineFonts(assets);
+    content.append(style, clone);
+    foreignObject.append(content);
+    svg.append(foreignObject);
+
+    // SVG images require XML syntax. Serializing the DOM also escapes proof text
+    // and closes HTML elements such as images and line breaks correctly.
+    const xml = new XMLSerializer().serializeToString(svg);
+    // Chromium marks a blob SVG containing a foreignObject as origin-unclean.
+    // A data URL with inlined assets can be read back from the canvas.
     const image = new Image();
-    image.decoding = "async";
-    image.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
-    try {
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Could not create the proof image.");
+    context.drawImage(image, 0, 0);
+    const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+    if (!png) throw new Error("Could not encode the proof image.");
+    return await png.arrayBuffer();
+}
+
+function describePage(source, index) {
+    const box = source.getCropBox();
+    const rotation = (source.getRotation().angle % 360 + 360) % 360;
+    const sideways = rotation === 90 || rotation === 270;
+    return {
+        source, box, rotation, pageNumber: index + 1,
+        width: sideways ? box.height : box.width,
+        height: sideways ? box.width : box.height
+    };
+}
+
+async function prepareOriginalPages(sheet, PDFDocument, layoutPdfPages, restore) {
+    const cache = new Map();
+    const overlays = new Map();
+    for (const container of sheet.querySelectorAll(".proof-pdf-pages[data-source-pdf-url]")) {
+        const url = container.dataset.sourcePdfUrl;
+        if (!cache.has(url)) {
+            const original = await fetchLocalAsset(url, true);
+            cache.set(url, await PDFDocument.load(await original.arrayBuffer()));
+        }
+        const document = cache.get(url);
+        const pages = document.getPages().map(describePage);
+        const previousChildren = [...container.childNodes];
+        const previousStyle = container.getAttribute("style");
+        container.setAttribute("data-exporting-pdf", "");
+        restore.push(() => {
+            container.removeAttribute("data-exporting-pdf");
+            if (previousStyle === null) container.removeAttribute("style");
+            else container.setAttribute("style", previousStyle);
+            container.replaceChildren(...previousChildren);
+            container.__proofPdfState?.refresh?.();
+        });
+        const positions = layoutPdfPages(container, pages);
+        if (!positions.length) throw new Error("The original PDF pages do not fit in the proof.");
+        positions.forEach((element, index) => overlays.set(element, { document, page: pages[index] }));
+    }
+
+    for (const image of sheet.querySelectorAll("img[data-original-art-url][data-original-art-type='jpeg']")) {
         await image.decode();
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.ceil(width * pixelScale);
-        canvas.height = Math.ceil(height * pixelScale);
-        const context = canvas.getContext("2d");
-        if (!context) throw new Error("Could not create the proof image.");
-        context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        return { dataUrl: canvas.toDataURL("image/png"), width, height };
-    } finally {
-        URL.revokeObjectURL(image.src);
+        overlays.set(image, { jpeg: image.dataset.originalArtUrl });
     }
+    return overlays;
 }
 
-async function fetchArtwork(url) {
-    const source = new URL(url, window.location.href);
-    if (source.origin !== window.location.origin ||
-        !source.pathname.startsWith("/uploads/")) {
-        throw new Error("Proof artwork must come from this application's uploads.");
-    }
-    const response = await fetch(source.href, { credentials: "same-origin" });
-    if (!response.ok) throw new Error(`Could not load original artwork (HTTP ${response.status}).`);
-    return new Uint8Array(await response.arrayBuffer());
+function artworkRect(element, jpeg) {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    if (!jpeg || getComputedStyle(element).objectFit !== "contain") return { left, top, width, height };
+
+    const scale = Math.min(width / element.naturalWidth, height / element.naturalHeight);
+    const artworkWidth = element.naturalWidth * scale;
+    const artworkHeight = element.naturalHeight * scale;
+    return {
+        left: left + (width - artworkWidth) / 2,
+        top: top + (height - artworkHeight) / 2,
+        width: artworkWidth,
+        height: artworkHeight
+    };
 }
 
-function imageDataFromDataUrl(dataUrl) {
-    const encoded = dataUrl.slice(dataUrl.indexOf(",") + 1);
-    const binary = atob(encoded);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    return bytes;
+async function drawOriginalPdfPage(pdf, proofPage, page, position, degrees) {
+    const { source, box, rotation } = page;
+    if (!source.node.Contents()) return; // A valid blank PDF page may have no content stream.
+    const embedded = await pdf.embedPage(source, {
+        left: box.x, bottom: box.y, right: box.x + box.width, top: box.y + box.height
+    });
+    const { x, y, width, height } = position;
+    switch (rotation) {
+        case 90:
+            proofPage.drawPage(embedded, { x, y: y + height, width: height, height: width, rotate: degrees(-90) });
+            break;
+        case 180:
+            proofPage.drawPage(embedded, { x: x + width, y: y + height, width, height, rotate: degrees(180) });
+            break;
+        case 270:
+            proofPage.drawPage(embedded, { x: x + width, y, width: height, height: width, rotate: degrees(90) });
+            break;
+        default:
+            proofPage.drawPage(embedded, position);
+    }
 }
 
 export async function printProof() {
     if (prepared) return;
+    const restore = [];
     try {
         prepareProof();
-        const previewModule = await pdfModule();
-        await previewModule.preparePdfForPrint(document.querySelector(".proof-page"));
-
-        const { PDFDocument, PDFName, PDFObjectCopier } = await loadPdfLib();
         const sheet = document.querySelector(".proof-sheet");
         if (!sheet) throw new Error("The proof sheet is not available.");
 
-        const snapshot = await renderElementToPng(sheet);
+        const [{ PDFDocument, PDFName, PDFObjectCopier, degrees }, { layoutPdfPages }] =
+            await Promise.all([loadPdfLib(), pdfModule()]);
+        await document.fonts?.ready;
+        prepareProof();
+        const overlays = await prepareOriginalPages(sheet, PDFDocument, layoutPdfPages, restore);
+        const sheetRect = sheet.getBoundingClientRect();
+        const artwork = [...overlays].map(([element, original]) => ({
+            ...original, rect: artworkRect(element, original.jpeg)
+        }));
+        const proofBytes = await snapshotProof(sheet, overlays);
+
         const pdf = await PDFDocument.create();
         const pageWidth = 297 / 25.4 * 72;
         const pageHeight = 210 / 25.4 * 72;
         const margin = 5 / 25.4 * 72;
-        const printableWidth = pageWidth - margin * 2;
-        const printableHeight = pageHeight - margin * 2;
-        const scale = Math.min(printableWidth / snapshot.width, printableHeight / snapshot.height);
-        const drawWidth = snapshot.width * scale;
-        const drawHeight = snapshot.height * scale;
+        const scale = Math.min((pageWidth - margin * 2) / sheetRect.width,
+            (pageHeight - margin * 2) / sheetRect.height);
+        const drawWidth = sheetRect.width * scale;
+        const drawHeight = sheetRect.height * scale;
         const offsetX = (pageWidth - drawWidth) / 2;
         const offsetTop = (pageHeight - drawHeight) / 2;
         const proofPage = pdf.addPage([pageWidth, pageHeight]);
-        const proofImage = await pdf.embedPng(imageDataFromDataUrl(snapshot.dataUrl));
-        proofPage.drawImage(proofImage, {
-            x: offsetX,
-            y: pageHeight - offsetTop - drawHeight,
-            width: drawWidth,
-            height: drawHeight
+        proofPage.drawImage(await pdf.embedPng(proofBytes), {
+            x: offsetX, y: offsetTop, width: drawWidth, height: drawHeight
         });
 
-        const sheetRect = sheet.getBoundingClientRect();
-        const overlays = [
-            ...sheet.querySelectorAll("img.proof-pdf-image[data-source-pdf-url][data-source-pdf-page]"),
-            ...sheet.querySelectorAll("img[data-original-art-url][data-original-art-type='jpeg']")
-        ];
+        const jpegCache = new Map();
+        const intentKey = PDFName.of("OutputIntents");
+        for (const original of artwork) {
+            const rect = original.rect;
+            if (rect.width <= 0 || rect.height <= 0) continue;
+            const position = {
+                x: offsetX + (rect.left - sheetRect.left) * scale,
+                y: pageHeight - offsetTop - (rect.top + rect.height - sheetRect.top) * scale,
+                width: rect.width * scale,
+                height: rect.height * scale
+            };
 
-        const sourcePdfCache = new Map();
-        const parsedSourcePdfCache = new Map();
-        const imageCache = new Map();
-        let outputIntentCopied = false;
-        for (const image of overlays) {
-            const rect = image.getBoundingClientRect();
-            const x = offsetX + (rect.left - sheetRect.left) * scale;
-            const y = pageHeight - offsetTop - (rect.bottom - sheetRect.top) * scale;
-            const width = rect.width * scale;
-            const height = rect.height * scale;
-            if (width <= 0 || height <= 0) continue;
-
-            if (image.dataset.sourcePdfUrl) {
-                const url = image.dataset.sourcePdfUrl;
-                let sourceBytes = sourcePdfCache.get(url);
-                if (!sourceBytes) {
-                    sourceBytes = await fetchArtwork(url);
-                    sourcePdfCache.set(url, sourceBytes);
-                }
-                let sourceDocument = parsedSourcePdfCache.get(url);
-                if (!sourceDocument) {
-                    sourceDocument = await PDFDocument.load(sourceBytes);
-                    parsedSourcePdfCache.set(url, sourceDocument);
-                }
-
-                // Preserve the artwork's print condition/profile so Acrobat can
-                // color-manage DeviceCMYK using the source document's intent.
-                if (!outputIntentCopied) {
-                    const sourceOutputIntents = sourceDocument.catalog.get(PDFName.of("OutputIntents"));
-                    if (sourceOutputIntents) {
-                        const copier = PDFObjectCopier.for(sourceDocument.context, pdf.context);
-                        pdf.catalog.set(PDFName.of("OutputIntents"), copier.copy(sourceOutputIntents));
-                        outputIntentCopied = true;
-                    }
-                }
-
-                const sourcePage = Number(image.dataset.sourcePdfPage);
-                const [embeddedPage] = await pdf.embedPdf(sourceDocument, [sourcePage]);
-                proofPage.drawPage(embeddedPage, { x, y, width, height });
+            if (original.page) {
+                const source = original.document;
+                const intent = source.catalog.get(intentKey);
+                if (intent && !pdf.catalog.has(intentKey))
+                    pdf.catalog.set(intentKey, PDFObjectCopier.for(source.context, pdf.context).copy(intent));
+                await drawOriginalPdfPage(pdf, proofPage, original.page, position, degrees);
             } else {
-                const url = image.dataset.originalArtUrl;
-                let embeddedImage = imageCache.get(url);
-                if (!embeddedImage) {
-                    embeddedImage = await pdf.embedJpg(await fetchArtwork(url));
-                    imageCache.set(url, embeddedImage);
+                if (!jpegCache.has(original.jpeg)) {
+                    const response = await fetchLocalAsset(original.jpeg, true);
+                    jpegCache.set(original.jpeg, await pdf.embedJpg(await response.arrayBuffer()));
                 }
-                proofPage.drawImage(embeddedImage, { x, y, width, height });
+                proofPage.drawImage(jpegCache.get(original.jpeg), position);
             }
         }
 
         const bytes = await pdf.save();
-        const blob = new Blob([bytes], { type: "application/pdf" });
+        const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
         const link = document.createElement("a");
-        link.href = URL.createObjectURL(blob);
-        const requestNumber = document.querySelector(".proof-sheet")?.dataset.requestNumber || "sales-request";
+        link.href = url;
+        const requestNumber = sheet.dataset.requestNumber || "sales-request";
         link.download = `proof-${requestNumber.replace(/[^a-zA-Z0-9_-]/g, "_")}-cmyk.pdf`;
         document.body.appendChild(link);
         link.click();
         link.remove();
-        setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-    } catch (error) {
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } finally {
         finishProof();
-        throw error;
+        restore.reverse().forEach(restoreContainer => restoreContainer());
     }
-    finishProof();
 }
 
 export function unregisterProofPrint() {

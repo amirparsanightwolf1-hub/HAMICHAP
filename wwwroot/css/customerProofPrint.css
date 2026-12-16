@@ -213,8 +213,7 @@ html.proof-print-layout .proof-roll-legacy img {
     width: 9mm !important;
     height: 9mm !important;
 }
-/* Print the original server-rendered high-resolution image, not a small canvas.
-   The browser is free to scale its CSS size without throwing source pixels away. */
+/* Keep the screen preview fitted when using the browser's own print command. */
 html.proof-print-layout .proof-artwork-card .proof-pdf-page img.proof-pdf-image {
     position: static !important;
     inset: auto !important;

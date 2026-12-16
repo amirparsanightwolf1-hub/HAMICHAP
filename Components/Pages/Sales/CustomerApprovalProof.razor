@@ -19,6 +19,7 @@
 @inject LocalizationService LocalizationService
 @inject QuotationService QuotationService
 @inject IJSRuntime JS
+@inject ILogger<CustomerApprovalProof> Logger
 
 
 <HeadContent>
@@ -162,7 +163,7 @@
                                                 }
                                                 else if (IsPdf(art.RelativePath))
                                                 {
-                                                    <PdfPagePreview Url="@art.RelativePath" />
+                                                    <PdfPagePreview @key="art.RelativePath" Url="@art.RelativePath" />
                                                 }
                                                 else
                                                 {
@@ -956,7 +957,7 @@
         }
         catch (JSException)
         {
-            // The Print button retains the normal browser print fallback.
+            // The Print button can retry loading the PDF composer.
         }
     }
 
@@ -967,16 +968,14 @@
         printError = null;
         try
         {
-            // The Print button must not silently fall back to low-resolution art.
-            if (_proofPrintModule is null)
-            {
-                printError = LocalizationService["ProofPrintQualityFailed"];
-                return;
-            }
+            _proofPrintModule ??= await JS.InvokeAsync<IJSObjectReference>(
+                "import", Navigation.ToAbsoluteUri("js/customerProofPrint.js").ToString());
+            await _proofPrintModule.InvokeVoidAsync("registerProofPrint");
             await _proofPrintModule.InvokeVoidAsync("printProof");
         }
-        catch (JSException)
+        catch (JSException exception)
         {
+            Logger.LogWarning(exception, "Could not export customer approval proof {RequestId}", RequestId);
             printError = LocalizationService["ProofPrintQualityFailed"];
         }
         finally
