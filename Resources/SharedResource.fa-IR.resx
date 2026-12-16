@@ -2031,6 +2031,9 @@
   <data name="UnsupportedArtworkFormat" xml:space="preserve">
     <value>فرمت فایل طرح پشتیبانی نمی‌شود: {0}.</value>
   </data>
+  <data name="ArtworkInvalidPdf" xml:space="preserve">
+    <value>فایل «{0}» به‌عنوان PDF شناسایی نشد. از طرح خروجی PDF بگیرید و همان فایل را بارگذاری کنید.</value>
+  </data>
   <data name="ServiceGroupLamination" xml:space="preserve">
     <value>سلفون و لمینیت</value>
   </data>
@@ -2432,6 +2435,9 @@
   </data>
   <data name="ArtworkFileLimits" xml:space="preserve">
     <value>حداکثر ۲۵ مگابایت برای هر فایل · حداکثر ۲۰ فایل</value>
+  </data>
+  <data name="CorelDrawArtworkUploadHint" xml:space="preserve">
+    <value>فایل کورل‌دراو (‎.cdr) را به‌عنوان فایل قابل ویرایش پیوست کنید. برای نمونه تأیید مشتری، خروجی PDF کورل‌دراو را بارگذاری کنید.</value>
   </data>
   <data name="BackPantoneColors" xml:space="preserve">
     <value>رنگ پنتون پشت</value>
@@ -4795,7 +4801,16 @@
     <value>آماده‌سازی نمونه چاپ با کیفیت بالا...</value>
   </data>
   <data name="ProofPrintQualityFailed" xml:space="preserve">
-    <value>آماده‌سازی فایل PDF با کیفیت مناسب چاپ انجام نشد. دوباره تلاش کنید یا فایل PDF اصلی را از پیوند آن باز کنید.</value>
+    <value>خروجی نمونه تأیید آماده نشد. فایل‌های اصلی طرح را باز کنید و پس از بررسی دوباره تلاش کنید.</value>
+  </data>
+  <data name="ProofCorelDrawSources" xml:space="preserve">
+    <value>فایل‌های اصلی کورل‌دراو</value>
+  </data>
+  <data name="ProofCorelDrawPdfRequired" xml:space="preserve">
+    <value>پیش از چاپ نمونه تأیید، در کورل‌دراو از طرح خروجی PDF بگیرید و آن را در کنار فایل ‎.cdr بارگذاری کنید.</value>
+  </data>
+  <data name="ProofCorelDrawPdfMissing" xml:space="preserve">
+    <value>برای نمایش این طرح، خروجی PDF کورل‌دراو را اضافه کنید.</value>
   </data>
   <data name="ProofOrientationMark" xml:space="preserve">
     <value>انتخاب</value>
