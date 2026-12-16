@@ -17,11 +17,6 @@
 
 <div class="page-container">
 
-    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
-    {
-        <div class="alert alert-danger">@ErrorMessage</div>
-    }
-
     @if (isLoading)
     {
         <div class="text-center py-5">
@@ -32,7 +27,7 @@
     }
     else if (salesOrder == null)
     {
-        <div class="alert alert-danger">@LocalizationService["SalesOrderNotFound"]</div>
+        <div class="alert alert-danger" role="alert">@(errorMessage ?? LocalizationService["SalesOrderNotFound"])</div>
     }
     else
     {
@@ -188,9 +183,8 @@
     private SalesOrder? salesOrder;
     private bool isLoading = true;
     private string? errorMessage;
-    private string? ErrorMessage;
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
 
     private async Task OpenProductionPlanningAsync()
     {
@@ -213,6 +207,7 @@
     {
         isLoading = true;
         errorMessage = null;
+        salesOrder = null;
         try
         {
             salesOrder = await Db.SalesOrders
@@ -222,7 +217,7 @@
                 .Include(x => x.Lines).ThenInclude(x => x.Item)
                 .Include(x => x.Lines).ThenInclude(x => x.Unit)
                 .Include(x => x.Lines).ThenInclude(x => x.QuotationLine)
-                    .ThenInclude(x => x.SourceRequest)
+                    .ThenInclude(x => x!.SourceRequest)
                 .FirstOrDefaultAsync(x => x.Id == Id);
 
             if (salesOrder == null)

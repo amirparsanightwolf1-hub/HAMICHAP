@@ -11,13 +11,13 @@
         <div>
             <label class="form-label" for="@(IdPrefix + "-code")">@LocalizationService["RollPantoneReference"]</label>
             <input id="@(IdPrefix + "-code")" type="text" class="form-control" maxlength="64"
-                   @bind="code" @bind:event="oninput"
+                   @bind="Input.Code" @bind:event="oninput" @bind:after="NotifyChanged"
                    placeholder="@T("Optional Pantone reference", "کد پنتون اختیاری")" />
         </div>
         <div>
             <label class="form-label" for="@(IdPrefix + "-color")">CMYK</label>
             <input id="@(IdPrefix + "-color")" type="color" class="form-control form-control-color roll-pantone-picker"
-                   @bind="hex" />
+                   @bind="Input.Hex" @bind:after="NotifyChanged" />
         </div>
         <button type="button" class="btn btn-outline-primary roll-pantone-add" data-job-enter-target="true" @onclick="AddAsync">
             <i class="bi bi-plus-circle" aria-hidden="true"></i> @LocalizationService["RollPantoneAdd"]
@@ -54,34 +54,36 @@
     [Parameter, EditorRequired] public string IdPrefix { get; set; } = "";
     [Parameter] public EventCallback Changed { get; set; }
 
-    private string code = "";
-    private string hex = "#DB2635";
+    [Parameter] public JobPantoneInput Input { get; set; } = new();
+
     private string? error;
-    private RollPantoneColor? editing;
+    private Task NotifyChanged() => Changed.InvokeAsync();
     private string T(string en, string fa) => LocalizationService.IsPersian ? fa : en;
     private static string InkLabel(RollPantoneColor c) => $"C{c.Cyan} M{c.Magenta} Y{c.Yellow} K{c.Black}";
     private static string AutomaticName(RollPantoneColor c) => "CMYK " + InkLabel(c);
 
-    private void Edit(RollPantoneColor color)
+    private async Task Edit(RollPantoneColor color)
     {
-        editing = color;
-        code = color.Code == AutomaticName(color) ? "" : color.Code;
-        hex = color.SafeHex;
+        Input.EditingCode = color.Code;
+        Input.Code = color.Code == AutomaticName(color) ? "" : color.Code;
+        Input.Hex = color.SafeHex;
         error = null;
+        await NotifyChanged();
     }
 
     private async Task AddAsync()
     {
         error = null;
-        if (!RollPantoneColor.IsValidHex(hex)) return;
-        var sampled = new RollPantoneColor { Hex = hex };
-        if (editing is not null && string.Equals(hex, editing.SafeHex, StringComparison.OrdinalIgnoreCase))
+        if (!RollPantoneColor.IsValidHex(Input.Hex)) return;
+        var editing = Colors.FirstOrDefault(color => color.Code == Input.EditingCode);
+        var sampled = new RollPantoneColor { Hex = Input.Hex };
+        if (editing is not null && string.Equals(Input.Hex, editing.SafeHex, StringComparison.OrdinalIgnoreCase))
         {
             sampled.Cyan = editing.Cyan; sampled.Magenta = editing.Magenta;
             sampled.Yellow = editing.Yellow; sampled.Black = editing.Black;
         }
         sampled.EnsureCmyk();
-        var reference = string.IsNullOrWhiteSpace(code) ? AutomaticName(sampled) : code.Trim();
+        var reference = string.IsNullOrWhiteSpace(Input.Code) ? AutomaticName(sampled) : Input.Code.Trim();
         if (reference.Length < 2 || reference.Length > 64)
         {
             error = LocalizationService["RollPantoneInvalidReference"];
@@ -104,15 +106,15 @@
         color.Cyan = sampled.Cyan; color.Magenta = sampled.Magenta;
         color.Yellow = sampled.Yellow; color.Black = sampled.Black;
         color.Hex = color.SafeHex;
-        editing = null;
-        code = "";
+        Input.EditingCode = null;
+        Input.Code = "";
         await Changed.InvokeAsync();
     }
 
     private async Task RemoveAsync(RollPantoneColor color)
     {
         Colors.Remove(color);
-        if (editing == color) { editing = null; code = ""; }
+        if (Input.EditingCode == color.Code) { Input.EditingCode = null; Input.Code = ""; }
         error = null;
         await Changed.InvokeAsync();
     }

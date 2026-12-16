@@ -37,22 +37,22 @@
             {
             <div class="profile-field">
                 <label for="@(IdPrefix + "-national-id")"><i class="bi bi-person-badge app-field-icon" aria-hidden="true"></i> @T("National ID number", "کد ملی")</label>
-                <InputText id="@(IdPrefix + "-national-id")" class="form-control" dir="ltr" inputmode="numeric" @bind-Value="Profile.NationalId" />
+                <input id="@(IdPrefix + "-national-id")" class="form-control" dir="ltr" inputmode="numeric" @bind="Profile.NationalId" @bind:event="oninput" @bind:after="NotifyChanged" />
             </div>
             }
             else if (Profile.CustomerType == CustomerType.Legal)
             {
             <div class="profile-field">
                 <label for="@(IdPrefix + "-national-code")"><i class="bi bi-building app-field-icon" aria-hidden="true"></i> @T("National code", "شناسه ملی")</label>
-                <InputText id="@(IdPrefix + "-national-code")" class="form-control" dir="ltr" inputmode="numeric" @bind-Value="Profile.NationalCode" />
+                <input id="@(IdPrefix + "-national-code")" class="form-control" dir="ltr" inputmode="numeric" @bind="Profile.NationalCode" @bind:event="oninput" @bind:after="NotifyChanged" />
             </div>
             <div class="profile-field">
                 <label for="@(IdPrefix + "-economic-code")"><i class="bi bi-receipt app-field-icon" aria-hidden="true"></i> @T("Economic code", "کد اقتصادی")</label>
-                <InputText id="@(IdPrefix + "-economic-code")" class="form-control" dir="ltr" @bind-Value="Profile.EconomicCode" />
+                <input id="@(IdPrefix + "-economic-code")" class="form-control" dir="ltr" @bind="Profile.EconomicCode" @bind:event="oninput" @bind:after="NotifyChanged" />
             </div>
             <div class="profile-field">
                 <label for="@(IdPrefix + "-registration")"><i class="bi bi-file-earmark-text app-field-icon" aria-hidden="true"></i> @T("Registration number", "شماره ثبت")</label>
-                <InputText id="@(IdPrefix + "-registration")" class="form-control" dir="ltr" @bind-Value="Profile.RegistrationNumber" />
+                <input id="@(IdPrefix + "-registration")" class="form-control" dir="ltr" @bind="Profile.RegistrationNumber" @bind:event="oninput" @bind:after="NotifyChanged" />
             </div>
             }
         </div>
@@ -64,20 +64,20 @@
             {
             <div class="profile-field profile-field-wide">
                 <label for="@(IdPrefix + "-contact")"><i class="bi bi-person-lines-fill app-field-icon" aria-hidden="true"></i> @T("Contact person", "نام رابط شرکت")</label>
-                <InputText id="@(IdPrefix + "-contact")" class="form-control" @bind-Value="Profile.ContactPerson" />
+                <input id="@(IdPrefix + "-contact")" class="form-control" @bind="Profile.ContactPerson" @bind:event="oninput" @bind:after="NotifyChanged" />
             </div>
             }
             <div class="profile-field">
                 <label for="@(IdPrefix + "-mobile")"><i class="bi bi-phone app-field-icon" aria-hidden="true"></i> @T("Mobile number", "تلفن همراه")</label>
-                <InputText id="@(IdPrefix + "-mobile")" class="form-control" type="tel" dir="ltr" autocomplete="tel-national" @bind-Value="Profile.Mobile" />
+                <input id="@(IdPrefix + "-mobile")" class="form-control" type="tel" dir="ltr" autocomplete="tel-national" @bind="Profile.Mobile" @bind:event="oninput" @bind:after="NotifyChanged" />
             </div>
             <div class="profile-field">
                 <label for="@(IdPrefix + "-phone")"><i class="bi bi-telephone app-field-icon" aria-hidden="true"></i> @T("Landline phone", "تلفن ثابت")</label>
-                <InputText id="@(IdPrefix + "-phone")" class="form-control" type="tel" dir="ltr" @bind-Value="Profile.Phone" />
+                <input id="@(IdPrefix + "-phone")" class="form-control" type="tel" dir="ltr" @bind="Profile.Phone" @bind:event="oninput" @bind:after="NotifyChanged" />
             </div>
             <div class="profile-field">
                 <label for="@(IdPrefix + "-email")"><i class="bi bi-envelope app-field-icon" aria-hidden="true"></i> @T("Email address", "ایمیل")</label>
-                <InputText id="@(IdPrefix + "-email")" class="form-control" type="email" dir="ltr" autocomplete="email" @bind-Value="Profile.Email" />
+                <input id="@(IdPrefix + "-email")" class="form-control" type="email" dir="ltr" autocomplete="email" @bind="Profile.Email" @bind:event="oninput" @bind:after="NotifyChanged" />
             </div>
         </div>
     </section>
@@ -86,19 +86,19 @@
         <div class="profile-grid">
             <div class="profile-field">
                 <label for="@(IdPrefix + "-province")"><i class="bi bi-map app-field-icon" aria-hidden="true"></i> @T("Province / state", "استان")</label>
-                <InputText id="@(IdPrefix + "-province")" class="form-control" autocomplete="address-level1" @bind-Value="Profile.Province" />
+                <input id="@(IdPrefix + "-province")" class="form-control" autocomplete="address-level1" @bind="Profile.Province" @bind:event="oninput" @bind:after="NotifyChanged" />
             </div>
             <div class="profile-field">
                 <label for="@(IdPrefix + "-city")"><i class="bi bi-geo-alt app-field-icon" aria-hidden="true"></i> @T("City", "شهر")</label>
-                <InputText id="@(IdPrefix + "-city")" class="form-control" autocomplete="address-level2" @bind-Value="Profile.City" />
+                <input id="@(IdPrefix + "-city")" class="form-control" autocomplete="address-level2" @bind="Profile.City" @bind:event="oninput" @bind:after="NotifyChanged" />
             </div>
             <div class="profile-field">
                 <label for="@(IdPrefix + "-postal")"><i class="bi bi-mailbox app-field-icon" aria-hidden="true"></i> @T("Postal code", "کد پستی")</label>
-                <InputText id="@(IdPrefix + "-postal")" class="form-control" dir="ltr" autocomplete="postal-code" @bind-Value="Profile.PostalCode" />
+                <input id="@(IdPrefix + "-postal")" class="form-control" dir="ltr" autocomplete="postal-code" @bind="Profile.PostalCode" @bind:event="oninput" @bind:after="NotifyChanged" />
             </div>
             <div class="profile-field profile-field-wide">
                 <label for="@(IdPrefix + "-address")"><i class="bi bi-pin-map app-field-icon" aria-hidden="true"></i> @T("Full address", "نشانی کامل")</label>
-                <InputText id="@(IdPrefix + "-address")" class="form-control" autocomplete="street-address" @bind-Value="Profile.Address" />
+                <input id="@(IdPrefix + "-address")" class="form-control" autocomplete="street-address" @bind="Profile.Address" @bind:event="oninput" @bind:after="NotifyChanged" />
             </div>
         </div>
     </section>

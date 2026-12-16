@@ -5,7 +5,9 @@
 @using HamiChap_MES_ERP.Models.Inventory
 @using HamiChap_MES_ERP.Services
 
-@inject ApplicationDbContext Db
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject AuthenticationStateProvider Auth
+@inject PermissionService Permissions
 @inject LocalizationService LocalizationService
 
 <PageTitle>
@@ -21,57 +23,67 @@
 
 @if (!string.IsNullOrWhiteSpace(errorMessage))
 {
-    <div class="alert alert-danger mb-3">
+    <div class="alert alert-danger mb-3" role="alert">
         @errorMessage
     </div>
 }
 
-<!-- =========================================
-     Create Item
-     ========================================= -->
+@if (successMessage is not null)
+{
+    <div class="alert alert-success mb-3" role="status">@successMessage</div>
+}
 
 <div class="card mb-4">
-    <div class="card-header inventory-form-header"><strong>@LocalizationService["Add"]</strong></div>
+    <div class="card-header inventory-form-header">
+        <h4 class="h6 mb-0" id="inventory-item-form-title">
+            @(editOriginal is null ? LocalizationService["AddItem"] : T($"Edit item {editOriginal.Code}", $"ویرایش کالای {editOriginal.Code}"))
+        </h4>
+    </div>
 
-    <fieldset class="card-body" disabled="@busy">
+    <EditForm Model="@FormItem" OnValidSubmit="Save" FormName="inventory-item">
+    <fieldset class="card-body" disabled="@busy" aria-labelledby="inventory-item-form-title">
 
         <div class="row g-3">
 
             <div class="col-md-3">
 
-                <label class="form-label">
+                <label class="form-label" for="inventory-item-code">
                     @LocalizationService["Code"]
                 </label>
 
-                <input class="form-control"
-                       @bind="newItem.Code" />
+                <input id="inventory-item-code" class="form-control" @ref="codeInput"
+                       @bind="FormItem.Code" />
 
             </div>
 
             <div class="col-md-4">
 
-                <label class="form-label">
+                <label class="form-label" for="inventory-item-name">
                     @LocalizationService["Name"]
                 </label>
 
-                <input class="form-control"
-                       @bind="newItem.Name" />
+                <input id="inventory-item-name" class="form-control"
+                       @bind="FormItem.Name" />
 
             </div>
 
             <div class="col-md-2">
 
-                <label class="form-label">
+                <label class="form-label" for="inventory-item-category">
                     @LocalizationService["Category"]
                 </label>
 
-                <select class="form-select"
-                        @bind="newItem.CategoryId">
+                <select id="inventory-item-category" class="form-select"
+                        @bind="FormItem.CategoryId">
 
                     <option value="0">
                         -- @LocalizationService["Select"] --
                     </option>
 
+                    @if (editOriginal?.Category is { } currentCategory && categories.All(category => category.Id != currentCategory.Id))
+                    {
+                        <option value="@currentCategory.Id">@currentCategory.Name (@LocalizationService["Inactive"])</option>
+                    }
                     @foreach (var category in categories)
                     {
                         <option value="@category.Id">
@@ -85,17 +97,21 @@
 
             <div class="col-md-2">
 
-                <label class="form-label">
+                <label class="form-label" for="inventory-item-unit">
                     @LocalizationService["Unit"]
                 </label>
 
-                <select class="form-select"
-                        @bind="newItem.UnitId">
+                <select id="inventory-item-unit" class="form-select"
+                        @bind="FormItem.UnitId">
 
                     <option value="0">
                         -- @LocalizationService["Select"] --
                     </option>
 
+                    @if (editOriginal?.Unit is { } currentUnit && units.All(unit => unit.Id != currentUnit.Id))
+                    {
+                        <option value="@currentUnit.Id">@currentUnit.Symbol (@LocalizationService["Inactive"])</option>
+                    }
                     @foreach (var unit in units)
                     {
                         <option value="@unit.Id">
@@ -120,10 +136,10 @@
                 <div class="form-check">
 
                     <input class="form-check-input"
-                           type="checkbox"
-                           @bind="newItem.IsRawMaterial" />
+                           type="checkbox" id="inventory-item-raw"
+                           @bind="FormItem.IsRawMaterial" />
 
-                    <label class="form-check-label">
+                    <label class="form-check-label" for="inventory-item-raw">
                         @LocalizationService["RawMaterial"]
                     </label>
 
@@ -138,7 +154,7 @@
                     <input class="form-check-input"
                            type="checkbox"
                            id="item-is-finished-product"
-                           @bind="newItem.IsFinishedProduct" />
+                           @bind="FormItem.IsFinishedProduct" />
 
                     <label class="form-check-label" for="item-is-finished-product">
                         @LocalizationService["FinishedProduct"]
@@ -153,16 +169,26 @@
                 <div class="form-check">
 
                     <input class="form-check-input"
-                           type="checkbox"
-                           @bind="newItem.RequiresLotTracking" />
+                           type="checkbox" id="inventory-item-lot-tracking"
+                           @bind="FormItem.RequiresLotTracking" />
 
-                    <label class="form-check-label">
+                    <label class="form-check-label" for="inventory-item-lot-tracking">
                         @LocalizationService["RequiresLotTracking"]
                     </label>
 
                 </div>
 
             </div>
+
+            @if (editOriginal is not null)
+            {
+                <div class="col-md-3">
+                    <div class="form-check">
+                        <input id="inventory-item-active" class="form-check-input" type="checkbox" @bind="FormItem.IsActive" />
+                        <label class="form-check-label" for="inventory-item-active">@LocalizationService["Active"]</label>
+                    </div>
+                </div>
+            }
 
         </div>
 
@@ -189,7 +215,7 @@
                             <input class="form-check-input"
                                    type="checkbox"
                                    id="enableLowStockAlert"
-                                   @bind="newItem.EnableLowStockAlert" />
+                                   @bind="FormItem.EnableLowStockAlert" />
 
                             <label class="form-check-label"
                                    for="enableLowStockAlert">
@@ -202,17 +228,19 @@
 
                     </div>
 
-                    @if (newItem.EnableLowStockAlert)
+                    @if (FormItem.EnableLowStockAlert)
                     {
                         <div class="col-md-4">
 
-                            <label class="form-label">
+                            <label class="form-label" for="inventory-item-threshold">
                                 @LocalizationService["LowStockThreshold"]
                             </label>
 
-                            <InputNumber @bind-Value="newItem.LowStockThreshold"
+                            <InputNumber id="inventory-item-threshold" @bind-Value="FormItem.LowStockThreshold"
                                          class="form-control"
-                                         min="0" />
+                                         min="0.001" step="0.001"
+                                         ParsingErrorMessage="@T("Enter a valid stock threshold.", "حد آستانه معتبر وارد کنید.")" />
+                            <ValidationMessage For="() => FormItem.LowStockThreshold" />
 
                             <div class="form-text">
                                 @LocalizationService["LowStockThresholdDescription"]
@@ -231,19 +259,20 @@
              Save
              ========================================= -->
 
-        <div class="mt-4">
-
-            <button class="btn btn-primary"
-                    disabled="@busy"
-                    @onclick="Save">
-
-                @LocalizationService["AddItem"]
-
+        <div class="mt-4 d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary">
+                @(editOriginal is null ? LocalizationService["AddItem"] : LocalizationService["SaveChanges"])
             </button>
-
+            @if (editOriginal is not null)
+            {
+                <button type="button" class="btn btn-outline-secondary" @onclick="CancelEdit">
+                    @LocalizationService["Cancel"]
+                </button>
+            }
         </div>
 
     </fieldset>
+    </EditForm>
 
 </div>
 
@@ -298,6 +327,10 @@
             <th>
                 @LocalizationService["Status"]
             </th>
+            @if (canEdit)
+            {
+                <th scope="col">@LocalizationService["Actions"]</th>
+            }
 
         </tr>
 
@@ -309,7 +342,7 @@
         {
             <tr>
 
-                <td colspan="7"
+                <td colspan="@(canEdit ? 8 : 7)"
                     class="text-center">
 
                     @LocalizationService["NoItemsFound"]
@@ -322,7 +355,7 @@
         {
             @foreach (var item in items)
             {
-                <tr>
+                <tr @key="item.Id" class="@(editOriginal?.Id == item.Id ? "table-primary" : null)">
 
                     <td>
                         @item.Code
@@ -398,6 +431,15 @@
 
                     </td>
 
+                    @if (canEdit)
+                    {
+                        <td>
+                            <button type="button" class="btn btn-sm btn-outline-primary"
+                                    disabled="@(busy || editOriginal is not null)" @onclick="() => BeginEdit(item)">
+                                @T("Edit", "ویرایش")
+                            </button>
+                        </td>
+                    }
                 </tr>
             }
         }
@@ -415,9 +457,9 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 gap-2">
 
         <div class="text-muted small">
-            @((currentPage - 1) * pageSize + 1)
+            @((currentPage - 1) * PageSize + 1)
             -
-            @(Math.Min(currentPage * pageSize, totalCount))
+            @(Math.Min(currentPage * PageSize, totalCount))
             /
             @totalCount
         </div>
@@ -454,46 +496,40 @@
 </div>
 
 @code {
+    private const int PageSize = 20;
+    private const string EditPermission = "Inventory.Items.Edit";
 
     private List<Item> items = new();
-
     private List<Unit> units = new();
-
     private List<ItemCategory> categories = new();
-
     private Item newItem = new();
-
+    private Item? editOriginal;
+    private Item? editedItem;
+    private Item FormItem => editedItem ?? newItem;
+    private ElementReference codeInput;
+    private bool focusEditor;
+    private bool canEdit;
     private string? errorMessage;
+    private string? successMessage;
     private bool showFinishedProducts;
     private bool busy = true;
-
-    // =========================================
-    // Pagination
-    // =========================================
-
-    private const int pageSize = 20;
-
     private int currentPage = 1;
-
     private int totalCount;
+    private int totalPages => PageCount(totalCount);
 
-    private int totalPages =>
-        PageCount(totalCount);
+    private string T(string english, string persian) => LocalizationService.IsPersian ? persian : english;
+
+    private async Task<bool> CanEditItemsAsync() =>
+        await Permissions.HasPermissionAsync((await Auth.GetAuthenticationStateAsync()).User, EditPermission);
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            units = await Db.Units
-                .Where(x => x.IsActive)
-                .OrderBy(x => x.Name)
-                .ToListAsync();
-
-            categories = await Db.ItemCategories
-                .Where(x => x.IsActive)
-                .OrderBy(x => x.Name)
-                .ToListAsync();
-
+            canEdit = await CanEditItemsAsync();
+            await using var db = await DbFactory.CreateDbContextAsync();
+            units = await db.Units.AsNoTracking().Where(unit => unit.IsActive).OrderBy(unit => unit.Name).ToListAsync();
+            categories = await db.ItemCategories.AsNoTracking().Where(category => category.IsActive).OrderBy(category => category.Name).ToListAsync();
             await LoadItemsAsync(1, showFinishedProducts);
         }
         finally
@@ -502,23 +538,73 @@
         }
     }
 
-    private static int PageCount(int count) => (int)Math.Ceiling(count / (double)pageSize);
-
-    private async Task LoadItemsAsync(int page, bool finishedProducts)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        var query = Db.Items.AsNoTracking().Where(item => item.IsFinishedProduct == finishedProducts);
-        var count = await query.CountAsync();
-        page = Math.Clamp(page, 1, Math.Max(1, PageCount(count)));
-        var pageItems = await query
-            .Include(x => x.Category)
-            .Include(x => x.Unit)
-            .OrderBy(x => x.Code)
-            .ThenBy(x => x.Id)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync();
+        if (!focusEditor) return;
+        focusEditor = false;
+        try
+        {
+            await codeInput.FocusAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The navigation or circuit ended before the editor could receive focus.
+        }
+    }
 
-        items = pageItems;
+    private void BeginEdit(Item item)
+    {
+        if (!canEdit || busy || editOriginal is not null) return;
+
+        editOriginal = item;
+        editedItem = new Item();
+        CopyFields(item, editedItem);
+        errorMessage = null;
+        successMessage = null;
+        focusEditor = true;
+    }
+
+    private void CancelEdit()
+    {
+        editOriginal = null;
+        editedItem = null;
+        errorMessage = null;
+    }
+
+    private static void CopyFields(Item source, Item target)
+    {
+        target.Code = source.Code;
+        target.Name = source.Name;
+        target.CategoryId = source.CategoryId;
+        target.UnitId = source.UnitId;
+        target.IsRawMaterial = source.IsRawMaterial;
+        target.IsFinishedProduct = source.IsFinishedProduct;
+        target.RequiresLotTracking = source.RequiresLotTracking;
+        target.IsActive = source.IsActive;
+        target.EnableLowStockAlert = source.EnableLowStockAlert;
+        target.LowStockThreshold = source.EnableLowStockAlert ? source.LowStockThreshold : 0;
+    }
+
+    private static int PageCount(int count) => (int)Math.Ceiling(count / (double)PageSize);
+
+    private async Task LoadItemsAsync(int page, bool finishedProducts, Item? edited = null)
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var query = db.Items.AsNoTracking().Where(item => item.IsFinishedProduct == finishedProducts);
+        var count = await query.CountAsync();
+        if (edited is not null)
+        {
+            var code = edited.Code;
+            var id = edited.Id;
+            var rowsBefore = await query.CountAsync(item => string.Compare(item.Code, code) < 0 ||
+                (item.Code == code && item.Id < id));
+            page = rowsBefore / PageSize + 1;
+        }
+
+        page = Math.Clamp(page, 1, Math.Max(1, PageCount(count)));
+        items = await query.Include(item => item.Category).Include(item => item.Unit)
+            .OrderBy(item => item.Code).ThenBy(item => item.Id)
+            .Skip((page - 1) * PageSize).Take(PageSize).ToListAsync();
         totalCount = count;
         currentPage = page;
         showFinishedProducts = finishedProducts;
@@ -539,93 +625,150 @@
         }
     }
 
+    private string? ValidateFields(Item draft)
+    {
+        if (draft.Code.Length == 0) return T("Item code is required.", "کد کالا الزامی است.");
+        if (draft.Name.Length == 0) return T("Item name is required.", "نام کالا الزامی است.");
+        if (draft.CategoryId == 0) return T("Category is required.", "گروه کالا الزامی است.");
+        if (draft.UnitId == 0) return T("Unit is required.", "واحد کالا الزامی است.");
+        if (draft.EnableLowStockAlert &&
+            (draft.LowStockThreshold <= 0 || draft.LowStockThreshold > 999_999_999_999_999.999m ||
+             decimal.Round(draft.LowStockThreshold, 3) != draft.LowStockThreshold))
+        {
+            return T("Enter a positive stock threshold with up to 15 digits before the decimal point and 3 after it.",
+                "حد آستانه موجودی باید مثبت باشد و حداکثر ۱۵ رقم صحیح و ۳ رقم اعشار داشته باشد.");
+        }
+
+        return null;
+    }
+
+    private async Task<string?> ValidateStockSettingsAsync(ApplicationDbContext db, Item original, Item draft)
+    {
+        var itemId = original.Id;
+        var stock = db.InventoryBalances.Where(balance => balance.ItemId == itemId &&
+            (balance.OnHandQuantity != 0 || balance.ReservedQuantity != 0));
+        if (draft.UnitId != original.UnitId &&
+            (await stock.AnyAsync() ||
+             await db.InventoryLots.AnyAsync(lot => lot.ItemId == itemId) ||
+             await db.InventoryTransactions.AnyAsync(transaction => transaction.ItemId == itemId) ||
+             await db.InventoryDocumentLines.AnyAsync(line => line.ItemId == itemId) ||
+             await db.ProductionMaterialRequestLines.AnyAsync(line => line.ItemId == itemId)))
+        {
+            return T("The unit cannot be changed because this item has stock or inventory records.",
+                "به دلیل وجود موجودی یا سوابق انبار، تغییر واحد این کالا امکان‌پذیر نیست.");
+        }
+
+        if (draft.RequiresLotTracking != original.RequiresLotTracking &&
+            await stock.AnyAsync(balance => balance.InventoryLotId.HasValue != draft.RequiresLotTracking))
+        {
+            return T("The lot tracking setting conflicts with how current stock is recorded.",
+                "تنظیم ردیابی بچ با نحوه ثبت موجودی فعلی سازگار نیست.");
+        }
+
+        return null;
+    }
+
     private async Task Save()
     {
         if (busy) return;
-        errorMessage = null;
 
-        newItem.Code = newItem.Code.Trim();
-        newItem.Name = newItem.Name.Trim();
-
-        if (string.IsNullOrWhiteSpace(newItem.Code))
-        {
-            errorMessage = "Item code is required.";
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(newItem.Name))
-        {
-            errorMessage = "Item name is required.";
-            return;
-        }
-
-        if (newItem.CategoryId == 0)
-        {
-            errorMessage = "Category is required.";
-            return;
-        }
-
-        if (newItem.UnitId == 0)
-        {
-            errorMessage = "Unit is required.";
-            return;
-        }
-
-        // =========================================
-        // Low Stock Alert Validation
-        // =========================================
-
-        if (newItem.EnableLowStockAlert &&
-            newItem.LowStockThreshold <= 0)
-        {
-            errorMessage =
-                "Low stock threshold must be greater than zero.";
-
-            return;
-        }
-
-        if (!newItem.EnableLowStockAlert)
-        {
-            newItem.LowStockThreshold = 0;
-        }
-
-        // =========================================
-        // Duplicate Code Check
-        // =========================================
-
-        var normalizedCode =
-            newItem.Code.ToUpperInvariant();
+        successMessage = null;
+        var original = editOriginal;
+        var draft = FormItem;
+        draft.Code = draft.Code.Trim();
+        draft.Name = draft.Name.Trim();
+        errorMessage = ValidateFields(draft);
+        if (errorMessage is not null) return;
 
         busy = true;
         try
         {
-            if (await Db.Items.AnyAsync(x => x.Code.ToUpper() == normalizedCode))
+            if (original is not null && !await CanEditItemsAsync())
             {
-                errorMessage = $"Item code '{newItem.Code}' already exists.";
+                canEdit = false;
+                CancelEdit();
+                errorMessage = LocalizationService["AccessDenied"];
                 return;
             }
 
-            newItem.IsActive = true;
-            var finishedProduct = newItem.IsFinishedProduct;
-            Db.Items.Add(newItem);
+            var saved = await SaveItemAsync(draft, original);
+            if (saved is null) return;
 
-            await Db.SaveChangesAsync();
+            if (original is null)
+                newItem = new Item();
+            else
+                CancelEdit();
 
-            newItem = new Item();
-
-            await LoadItemsAsync(1, finishedProduct);
+            await LoadItemsAsync(1, saved.IsFinishedProduct, original is null ? null : saved);
+            successMessage = original is null
+                ? T("Item added.", "کالا اضافه شد.")
+                : T("Item updated.", "کالا به‌روزرسانی شد.");
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await LoadItemsAsync(currentPage, showFinishedProducts);
+            errorMessage = T("This item changed while you were editing. Cancel and reopen it to see the latest values.",
+                "این کالا هنگام ویرایش تغییر کرده است. ویرایش را لغو کنید و کالا را دوباره باز کنید.");
         }
         catch (DbUpdateException)
         {
-            errorMessage =
-                $"Item code '{normalizedCode}' already exists or could not be saved.";
-
-            Db.Entry(newItem).State =
-                EntityState.Detached;
+            errorMessage = T("The item could not be saved. Check that the code is unique and the category and unit are available.",
+                "کالا ذخیره نشد. یکتا بودن کد و در دسترس بودن گروه و واحد را بررسی کنید.");
         }
         finally
         {
             busy = false;
         }
+    }
+
+    private async Task<Item?> SaveItemAsync(Item draft, Item? original)
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        var item = new Item();
+        if (original is not null)
+        {
+            var current = await db.Items.FindAsync(original.Id);
+            if (current is null)
+            {
+                errorMessage = T("This item no longer exists.", "این کالا دیگر وجود ندارد.");
+                return null;
+            }
+
+            if (!current.RowVersion.AsSpan().SequenceEqual(original.RowVersion))
+                throw new DbUpdateConcurrencyException();
+
+            errorMessage = await ValidateStockSettingsAsync(db, current, draft);
+            if (errorMessage is not null) return null;
+            item = current;
+        }
+
+        if (draft.CategoryId != original?.CategoryId &&
+            !await db.ItemCategories.AnyAsync(category => category.Id == draft.CategoryId && category.IsActive))
+        {
+            errorMessage = T("Select an active category.", "یک گروه کالای فعال انتخاب کنید.");
+            return null;
+        }
+
+        if (draft.UnitId != original?.UnitId &&
+            !await db.Units.AnyAsync(unit => unit.Id == draft.UnitId && unit.IsActive))
+        {
+            errorMessage = T("Select an active unit.", "یک واحد فعال انتخاب کنید.");
+            return null;
+        }
+
+        var normalizedCode = draft.Code.ToUpperInvariant();
+        if (draft.Code != item.Code &&
+            await db.Items.AnyAsync(other => other.Id != item.Id && other.Code.ToUpper() == normalizedCode))
+        {
+            errorMessage = T($"Item code '{draft.Code}' already exists.", $"کد کالای «{draft.Code}» از قبل وجود دارد.");
+            return null;
+        }
+
+        CopyFields(draft, item);
+        if (original is null) db.Items.Add(item);
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return item;
     }
 }

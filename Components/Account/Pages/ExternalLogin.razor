@@ -20,7 +20,7 @@
 
 <PageTitle>@L["Register"]</PageTitle>
 
-<StatusMessage Message="@message" />
+<StatusMessage />
 <h1>@L["Register"]</h1>
 <h2>@String.Format(L["Associate your {0} account."], ProviderDisplayName)</h2>
 <hr />
@@ -48,7 +48,6 @@
 @code {
     public const string LoginCallbackAction = "LoginCallback";
 
-    private string? message;
     private ExternalLoginInfo? externalLoginInfo;
 
     [CascadingParameter]

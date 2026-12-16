@@ -457,7 +457,6 @@
         machines = await db.Machines.AsNoTracking()
             .Where(x => x.IsActive && x.Id == assignedMachineId).ToListAsync();
         machineId = machines.FirstOrDefault()?.Id ?? 0;
-        items = await db.Items.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Name).ToListAsync();
         await ReloadAsync();
         _ = RefreshLoopAsync();
     }
@@ -508,6 +507,8 @@
                 predecessors = new();
                 return;
             }
+        items = await RequestableItems(db).OrderBy(item => item.Name).ToListAsync();
+        var requestableItemIds = items.Select(item => item.Id).ToHashSet();
         var machineBookings = await db.ProductionSchedules.AsNoTracking()
             .Where(x => x.Status != ScheduleStatus.Cancelled)
             .ToListAsync();
@@ -561,7 +562,8 @@
         }
         foreach (var step in operations)
         {
-            requestItemIds.TryAdd(step.Id, 0);
+            if (!requestableItemIds.Contains(requestItemIds.GetValueOrDefault(step.Id)))
+                requestItemIds[step.Id] = 0;
             requestQuantities.TryAdd(step.Id, 1m);
             pauseReasons.TryAdd(step.Id, "");
             requestNotes.TryAdd(step.Id, "");
@@ -835,6 +837,9 @@
         finally { busy = false; }
     }
 
+    private static IQueryable<Item> RequestableItems(ApplicationDbContext db) =>
+        db.Items.AsNoTracking().Where(item => item.IsActive && !item.IsFinishedProduct);
+
     private async Task RequestItemAsync(long operationId)
     {
         if (!canOperate || !executionSchemaReady || busy) return;
@@ -860,11 +865,11 @@
             if (step.Status is ProductionOperationStatus.Completed or ProductionOperationStatus.Cancelled ||
                 step.ProductionOrder.Status is ProductionOrderStatus.Completed or ProductionOrderStatus.Cancelled)
                 throw new InvalidOperationException(L["OperatorErrOperationClosed"]);
-            var item = await db.Items.AsNoTracking().FirstOrDefaultAsync(x => x.Id == itemId && x.IsActive);
+            await using var inboxTransaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            var item = await RequestableItems(db).FirstOrDefaultAsync(x => x.Id == itemId);
             if (item == null) throw new InvalidOperationException(L["OperatorErrItemUnavailable"]);
             var notes = requestNotes.GetValueOrDefault(operationId, "").Trim();
             if (notes.Length > 1000) throw new InvalidOperationException(L["OperatorErrNotesTooLong"]);
-            await using var inboxTransaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             var materialRequest = new ProductionMaterialRequest
             {
                 ProductionOrderId = step.ProductionOrderId,

@@ -40,16 +40,14 @@
 
     public async ValueTask DisposeAsync()
     {
-                try
-        {
-            await _module.InvokeVoidAsync("disposePdf", _container);
-        }
-        catch { }
+        if (_module is not { } module) return;
 
-        if (_module is not null)
+        try { await module.InvokeVoidAsync("disposePdf", _container); }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException) { }
+        finally
         {
-            try { await _module.DisposeAsync(); }
-            catch { }
+            try { await module.DisposeAsync(); }
+            catch (JSDisconnectedException) { }
         }
     }
 }

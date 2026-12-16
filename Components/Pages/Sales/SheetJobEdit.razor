@@ -15,7 +15,7 @@
 @using HamiChap_MES_ERP.Services
 @using HamiChap_MES_ERP.Models.Shared.Services
 
-@inject ApplicationDbContext Db
+@inherits SalesJobDraftEditor
 @inject NavigationManager Navigation
 @inject IWebHostEnvironment HostEnvironment
 @inject LocalizationService LocalizationService
@@ -67,7 +67,7 @@
             <span>@LocalizationService["LoadingJob"]</span>
         </div>
     }
-    else if (request is not null)
+    else if (request?.JobType == SalesJobType.Sheet)
     {
         <div class="job-edit-context" aria-label="@LocalizationService["JobEditorOverview"]">
             <div class="job-edit-context-field">
@@ -103,6 +103,12 @@
             </button>
         </nav>
 
+        @if (canEditSpecifications)
+        {
+            <p class="small mb-2 @(DraftState == DraftSaveState.Failed ? "text-danger" : "text-muted")" role="status" data-job-draft="@DraftState">
+                @DraftStatusText
+            </p>
+        }
         <fieldset class="border-0 p-0 m-0 w-100" disabled="@(!canEditSpecifications || isSaving)">
         <div class="card job-section mb-4" id="job-edit-information">
             <div class="card-header">
@@ -115,7 +121,7 @@
                     <div>
                         @if (!isCreatingCustomer)
                         {
-                            <select class="form-select" @bind="selectedCustomerId" disabled="@(TargetQuotationId.HasValue || request.Status != SalesRequestStatus.Draft)">
+                            <select class="form-select" @bind="selectedCustomerId" @bind:after="DraftChanged" disabled="@(TargetQuotationId.HasValue || request.Status != SalesRequestStatus.Draft)">
                                 <option value="0">-- @LocalizationService["SelectExistingCustomer"] --</option>
                                 @foreach (var customer in customers)
                                 {
@@ -142,11 +148,11 @@
 
                     @if (isCreatingCustomer)
                     {
-                        <div style="grid-column:1 / -1"><CustomerProfileFields Profile="newCustomerProfile" IdPrefix="sheet-new-customer" Changed="StateHasChanged" /></div>
+                        <div style="grid-column:1 / -1"><CustomerProfileFields Profile="newCustomerProfile" IdPrefix="sheet-new-customer" Changed="DraftChanged" /></div>
                     }
 
                     <label class="form-label"><i class="bi bi-tag app-field-icon" aria-hidden="true"></i> @LocalizationService["JobTitle"]</label>
-                    <InputText class="form-control" @bind-Value="spec.JobTitle" />
+                    <input class="form-control" @bind="spec.JobTitle" @bind:event="oninput" @bind:after="DraftChanged" />
                     @if (canEditSpecifications)
                     {
                         <div style="grid-column: 1 / -1;">
@@ -159,7 +165,7 @@
                     }
 
                     <label class="form-label"><i class="bi bi-person-check app-field-icon" aria-hidden="true"></i> @LocalizationService["Referrer"]</label>
-                    <InputText class="form-control" @bind-Value="spec.Referrer" />
+                    <input class="form-control" @bind="spec.Referrer" @bind:event="oninput" @bind:after="DraftChanged" />
 
                 </div>
             </div>
@@ -174,7 +180,7 @@
                 <div class="order-info-grid">
                     <label class="form-label"><i class="bi bi-layers app-field-icon" aria-hidden="true"></i> @LocalizationService["PaperType"]</label>
                     <div>
-                        <input class="form-control" list="sheet-paper-types" @bind="spec.PaperType" placeholder="@LocalizationService["SelectOrType"]" />
+                        <input class="form-control" list="sheet-paper-types" @bind="spec.PaperType" @bind:event="oninput" @bind:after="DraftChanged" placeholder="@LocalizationService["SelectOrType"]" />
                         <datalist id="sheet-paper-types">
                             <option value="گلاسه"></option>
                             <option value="تحریر"></option>
@@ -190,7 +196,7 @@
 
                     <label class="form-label" for="sheet-plate-count"><i class="bi bi-grid-3x3 app-field-icon" aria-hidden="true"></i> @ToolingText("Printing plate count", "تعداد زینک")</label>
                      <div class="input-group">
-                         <InputNumber id="sheet-plate-count" class="form-control" min="0" step="1" @bind-Value="EditablePlateCount" />
+                         <input type="number" id="sheet-plate-count" class="form-control" min="0" step="1" @bind="EditablePlateCount" @bind:event="oninput" @bind:after="DraftChanged" />
                          <button type="button" class="btn btn-outline-secondary" @onclick="ResetPlateCount"
                                  title="@ToolingText("Reset to calculated plate count", "بازگشت به تعداد محاسبه‌شده")"
                                  aria-label="@ToolingText("Reset to calculated plate count", "بازگشت به تعداد محاسبه‌شده")">
@@ -200,15 +206,15 @@
 
                     <label class="form-label" for="sheet-before-cut-length"><i class="bi bi-rulers app-field-icon" aria-hidden="true"></i> @ToolingText("Size before cut (cm)", "ابعاد قبل از برش (سانتی‌متر)")</label>
                     <div class="input-group" dir="ltr" role="group" aria-label="@ToolingText("Size before cut (cm)", "ابعاد قبل از برش (سانتی‌متر)")">
-                        <InputNumber id="sheet-before-cut-length" class="form-control" style="min-width:0" min="0" step="any"
-                                     placeholder="@ToolingText("Length", "طول")" aria-label="@LocalizationService["BeforeCutLengthCm"]" @bind-Value="spec.BeforeCutLengthCm" />
+                        <input type="number" id="sheet-before-cut-length" class="form-control" style="min-width:0" min="0" step="any"
+                                     placeholder="@ToolingText("Length", "طول")" aria-label="@LocalizationService["BeforeCutLengthCm"]" @bind="spec.BeforeCutLengthCm" @bind:event="oninput" @bind:after="DraftChanged" />
                         <span class="input-group-text" aria-hidden="true">*</span>
-                        <InputNumber id="sheet-before-cut-width" class="form-control" style="min-width:0" min="0" step="any"
-                                     placeholder="@ToolingText("Width", "عرض")" aria-label="@LocalizationService["BeforeCutWidthCm"]" @bind-Value="spec.BeforeCutWidthCm" />
+                        <input type="number" id="sheet-before-cut-width" class="form-control" style="min-width:0" min="0" step="any"
+                                     placeholder="@ToolingText("Width", "عرض")" aria-label="@LocalizationService["BeforeCutWidthCm"]" @bind="spec.BeforeCutWidthCm" @bind:event="oninput" @bind:after="DraftChanged" />
                     </div>
 
                     <label class="form-label" for="sheet-cut-status">@ToolingText("Are the sheets cut?", "آیا شیت‌ها برش می‌خورند؟")</label>
-                    <InputSelect id="sheet-cut-status" class="form-select" @bind-Value="SheetsAreCut">
+                    <InputSelect id="sheet-cut-status" class="form-select" @bind-Value="SheetsAreCut" @bind-Value:after="DraftChanged">
                         <option value="false">@LocalizationService["No"]</option>
                         <option value="true">@LocalizationService["Yes"]</option>
                     </InputSelect>
@@ -217,33 +223,33 @@
                         <i class="bi bi-files app-field-icon" aria-hidden="true"></i>
                         @(SheetsAreCut ? ToolingText("Sheet count before cut", "تعداد شیت قبل از برش") : ToolingText("Sheet count", "تعداد شیت"))
                     </label>
-                    <InputNumber id="sheet-print-run" class="form-control job-edit-quantity-input" min="1" @bind-Value="spec.PrintRunSheets" />
+                    <input type="number" step="any" id="sheet-print-run" class="form-control job-edit-quantity-input" min="1" @bind="spec.PrintRunSheets" @bind:event="oninput" @bind:after="DraftChanged" />
 
                     @if (SheetsAreCut)
                     {
                         <label class="form-label" for="sheet-after-cut-length"><i class="bi bi-rulers app-field-icon" aria-hidden="true"></i> @ToolingText("Size after cut (cm)", "ابعاد بعد از برش (سانتی‌متر)")</label>
                         <div class="input-group" dir="ltr" role="group" aria-label="@ToolingText("Size after cut (cm)", "ابعاد بعد از برش (سانتی‌متر)")">
-                            <InputNumber id="sheet-after-cut-length" class="form-control" style="min-width:0" min="0" step="any"
-                                         placeholder="@ToolingText("Length", "طول")" aria-label="@LocalizationService["CutLengthCm"]" @bind-Value="spec.CutLengthCm" />
+                            <input type="number" id="sheet-after-cut-length" class="form-control" style="min-width:0" min="0" step="any"
+                                         placeholder="@ToolingText("Length", "طول")" aria-label="@LocalizationService["CutLengthCm"]" @bind="spec.CutLengthCm" @bind:event="oninput" @bind:after="DraftChanged" />
                             <span class="input-group-text" aria-hidden="true">*</span>
-                            <InputNumber id="sheet-after-cut-width" class="form-control" style="min-width:0" min="0" step="any"
-                                         placeholder="@ToolingText("Width", "عرض")" aria-label="@LocalizationService["CutWidthCm"]" @bind-Value="spec.CutWidthCm" />
+                            <input type="number" id="sheet-after-cut-width" class="form-control" style="min-width:0" min="0" step="any"
+                                         placeholder="@ToolingText("Width", "عرض")" aria-label="@LocalizationService["CutWidthCm"]" @bind="spec.CutWidthCm" @bind:event="oninput" @bind:after="DraftChanged" />
                         </div>
 
                         <label class="form-label job-edit-quantity-label" for="sheet-after-cut-count"><i class="bi bi-123 app-field-icon" aria-hidden="true"></i> @ToolingText("Sheet count after cut", "تعداد شیت بعد از برش")</label>
-                        <InputNumber id="sheet-after-cut-count" class="form-control job-edit-quantity-input" min="1" @bind-Value="spec.SheetCount" />
+                        <input type="number" step="any" id="sheet-after-cut-count" class="form-control job-edit-quantity-input" min="1" @bind="spec.SheetCount" @bind:event="oninput" @bind:after="DraftChanged" />
                     }
 
                     <label class="form-label"><i class="bi bi-speedometer2 app-field-icon" aria-hidden="true"></i> @LocalizationService["Grammage"]</label>
-                    <InputNumber class="form-control" @bind-Value="spec.Grammage" />
+                    <input type="number" step="any" class="form-control" @bind="spec.Grammage" @bind:event="oninput" @bind:after="DraftChanged" />
 
                     <label class="form-label" for="sheet-die"><i class="bi bi-scissors app-field-icon" aria-hidden="true"></i> @LocalizationService["Die"]</label>
-                    <InputText id="sheet-die" class="form-control" @bind-Value="spec.Die"
+                    <input id="sheet-die" class="form-control" @bind="spec.Die" @bind:event="oninput" @bind:after="DraftChanged"
                                placeholder="@ToolingText("Die description or identifier", "توضیحات یا شناسه دایکات")" />
 
                     <label class="form-label"><i class="bi bi-geo-alt app-field-icon" aria-hidden="true"></i> @LocalizationService["ProductionLocation"]</label>
                     <div>
-                        <input class="form-control" list="sheet-production-locations" @bind="spec.ProductionLocation" placeholder="@LocalizationService["SelectOrEnterLocation"]" />
+                        <input class="form-control" list="sheet-production-locations" @bind="spec.ProductionLocation" @bind:event="oninput" @bind:after="DraftChanged" placeholder="@LocalizationService["SelectOrEnterLocation"]" />
                         <datalist id="sheet-production-locations">
                             <option value="داخل کارخانه"></option>
                             <option value="برون‌سپاری"></option>
@@ -253,7 +259,7 @@
 
                     <label class="form-label"><i class="bi bi-credit-card app-field-icon" aria-hidden="true"></i> @LocalizationService["PaymentMethod"]</label>
                     <div>
-                        <input class="form-control" list="sheet-payment-methods" @bind="spec.PaymentMethod" placeholder="@LocalizationService["SelectOrEnterPaymentMethod"]" />
+                        <input class="form-control" list="sheet-payment-methods" @bind="spec.PaymentMethod" @bind:event="oninput" @bind:after="DraftChanged" placeholder="@LocalizationService["SelectOrEnterPaymentMethod"]" />
                         <datalist id="sheet-payment-methods">
                             <option value="نقدی"></option>
                             <option value="اعتباری"></option>
@@ -263,7 +269,7 @@
                     </div>
 
                     <label class="form-label"><i class="bi bi-chat-left-text app-field-icon" aria-hidden="true"></i> @LocalizationService["PrintingAndColorNotes"]</label>
-                    <InputText class="form-control" @bind-Value="spec.PrintingNotes" placeholder="@LocalizationService["PrintingNotesPlaceholder"]" />
+                    <input class="form-control" @bind="spec.PrintingNotes" @bind:event="oninput" @bind:after="DraftChanged" placeholder="@LocalizationService["PrintingNotesPlaceholder"]" />
 
                 </div>
 
@@ -318,19 +324,19 @@
 
                 <div class="order-info-grid mt-3">
                     <label class="form-label" for="front-pantone-colors"><i class="bi bi-palette app-field-icon" aria-hidden="true"></i> @LocalizationService["FrontPantoneColors"]</label>
-                    <JobPantonePicker Colors="frontPantoneColors" IdPrefix="front-pantone" Changed="RefreshPlateCount" />
+                    <JobPantonePicker Colors="frontPantoneColors" IdPrefix="front-pantone" Input="frontPantoneInput" Changed="DraftChanged" />
 
                     <label class="form-label" for="back-pantone-colors"><i class="bi bi-palette app-field-icon" aria-hidden="true"></i> @LocalizationService["BackPantoneColors"]</label>
-                    <JobPantonePicker Colors="backPantoneColors" IdPrefix="back-pantone" Changed="RefreshPlateCount" />
+                    <JobPantonePicker Colors="backPantoneColors" IdPrefix="back-pantone" Input="backPantoneInput" Changed="DraftChanged" />
 
                     <label class="form-label" for="mixed-front-colors"><i class="bi bi-droplet-half app-field-icon" aria-hidden="true"></i> @LocalizationService["MixedFrontColors"]</label>
-                    <InputText id="mixed-front-colors" class="form-control" @bind-Value="mixedFrontColors" placeholder="@LocalizationService["EnterMixedFrontColors"]" />
+                    <input id="mixed-front-colors" class="form-control" @bind="mixedFrontColors" @bind:event="oninput" @bind:after="DraftChanged" placeholder="@LocalizationService["EnterMixedFrontColors"]" />
 
                     <label class="form-label" for="mixed-back-colors"><i class="bi bi-droplet-half app-field-icon" aria-hidden="true"></i> @LocalizationService["MixedBackColors"]</label>
-                    <InputText id="mixed-back-colors" class="form-control" @bind-Value="mixedBackColors" placeholder="@LocalizationService["EnterMixedBackColors"]" />
+                    <input id="mixed-back-colors" class="form-control" @bind="mixedBackColors" @bind:event="oninput" @bind:after="DraftChanged" placeholder="@LocalizationService["EnterMixedBackColors"]" />
 
                     <label class="form-label" for="finish-type"><i class="bi bi-stars app-field-icon" aria-hidden="true"></i> @LocalizationService["FinishType"]</label>
-                    <InputSelect id="finish-type" class="form-select" @bind-Value="finishType">
+                    <InputSelect id="finish-type" class="form-select" @bind-Value="finishType" @bind-Value:after="DraftChanged">
                         <option value="">@LocalizationService["SelectFinishType"]</option>
                         <option value="Hybrid">@LocalizationService["FinishHybrid"]</option>
                         <option value="Opaque varnish">@LocalizationService["FinishOpaqueVarnish"]</option>
@@ -338,7 +344,7 @@
                     </InputSelect>
 
                     <label class="form-label" for="plate-provider"><i class="bi bi-person-check app-field-icon" aria-hidden="true"></i> @LocalizationService["PlateProvider"]</label>
-                    <InputSelect id="plate-provider" class="form-select" @bind-Value="plateProvider">
+                    <InputSelect id="plate-provider" class="form-select" @bind-Value="plateProvider" @bind-Value:after="DraftChanged">
                         <option value="">@LocalizationService["SelectPlateProvider"]</option>
                         <option value="Press">@LocalizationService["PlateProviderPress"]</option>
                         <option value="Customer">@LocalizationService["PlateProviderCustomer"]</option>
@@ -360,13 +366,13 @@
                     </div>
                     <div class="col-sm-6">
                         <label class="form-check job-edit-toggle-chip">
-                            <InputCheckbox class="form-check-input" @bind-Value="spec.HasInspector" />
+                            <InputCheckbox class="form-check-input" @bind-Value="spec.HasInspector" @bind-Value:after="DraftChanged" />
                             <span class="form-check-label">@ToolingText("Inspector assigned", "بازرس تعیین شده")</span>
                         </label>
                     </div>
                     <div class="col-sm-6">
                         <label class="form-check job-edit-toggle-chip">
-                            <InputCheckbox class="form-check-input" @bind-Value="spec.HasSample" />
+                            <InputCheckbox class="form-check-input" @bind-Value="spec.HasSample" @bind-Value:after="DraftChanged" />
                             <span class="form-check-label">@ToolingText("Sample required", "نمونه لازم است")</span>
                         </label>
                     </div>
@@ -418,7 +424,7 @@
                                             }
                                         @if (spec.SelectedServices.Contains(service))
                                         {
-                                            <JobFinishingDetails Group="@group.Key" Service="@service" IdPrefix="@("sheet-finish-" + service)" Details="spec.FinishingDetails" />
+                                            <JobFinishingDetails Group="@group.Key" Service="@service" IdPrefix="@("sheet-finish-" + service)" Details="spec.FinishingDetails" Changed="DraftChanged" />
                                         }
                                     </div>
                                 }
@@ -452,7 +458,9 @@
                                 SaveCurrentAsync="@SaveCurrentForOrderAsync" />
         </div>
 
-        <SalesRequestWorkflowPanel Request="request" />
+        <SalesRequestWorkflowPanel Request="request" CanEdit="@(canEditSpecifications && !isSaving)"
+                                   @bind-RequestedDeliveryDate="jobDeliveryDate" @bind-RequestedDeliveryDate:after="DraftChanged"
+                                   @bind-Notes="jobNotes" @bind-Notes:after="DraftChanged" />
 
 
         <div class="job-edit-save-bar" id="job-edit-save">
@@ -495,7 +503,12 @@
 
     private HamiChap_MES_ERP.Models.Sales.SalesRequest? request;
     private List<Customer> customers = new();
+    private (long Request, long? Quote)? loadedEditor;
+    private JobPantoneInput frontPantoneInput = new();
+    private JobPantoneInput backPantoneInput = new();
     private int selectedCustomerId;
+    private DateTime? jobDeliveryDate;
+    private string jobNotes = "";
     private bool isCreatingCustomer;
     private Customer newCustomerProfile = new() { CustomerType = CustomerType.Natural };
     private SheetJobSpecification spec = new();
@@ -509,7 +522,10 @@
     private string? errorMessage;
     private string? successMessage;
     private JobArtworkEditor? artworkEditor;
-    private void OnArtworkReceivingChanged() => StateHasChanged();
+    private Task OnArtworkReceivingChanged() =>
+        artworkEditor is { IsReceiving: false, HasPendingUploads: true }
+            ? SaveArtworkOnlyAsync(uploadsOnly: true)
+            : Task.CompletedTask;
     private bool ArtworkReceiving => artworkEditor?.IsReceiving == true;
     private string ArtworkBusyMessage => LocalizationService.IsPersian
         ? "پیش از ذخیره منتظر پایان بارگذاری فایل طرح بمانید."
@@ -534,7 +550,7 @@
     private void ResetPlateCount()
     {
         spec.PrintingPlateCountOverride = null;
-        RefreshPlateCount();
+        DraftChanged();
     }
     private void RefreshPlateCount() => spec.Zinc = (spec.PrintingPlateCountOverride ?? PlateCount).ToString(System.Globalization.CultureInfo.InvariantCulture);
     private string mixedFrontColors = string.Empty;
@@ -550,10 +566,11 @@
         ("K", "Black", "cmyk-k")
     };
 
-    private static void ToggleCmykColor(HashSet<string> selection, string color)
+    private void ToggleCmykColor(HashSet<string> selection, string color)
     {
         if (!selection.Add(color))
             selection.Remove(color);
+        DraftChanged();
     }
 
     private static HashSet<string> ReadColorSelection(JsonNode? node)
@@ -583,87 +600,144 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        var editor = (RequestId, TargetQuotationId);
+        if (loadedEditor == editor) return;
+        loadedEditor = editor;
         isLoading = true;
+        await FlushDraftAsync();
         errorMessage = null;
         successMessage = null;
-
-        var principal = (await Auth.GetAuthenticationStateAsync()).User;
-        var canEdit = await Permissions.HasPermissionAsync(principal, "Sales.Requests.Edit");
-        canCreateCustomer = canEdit && await Permissions.HasPermissionAsync(principal, "Customers.Create");
         canEditSpecifications = false;
         canEditArtwork = false;
+        isCreatingCustomer = false;
+        newCustomerProfile = new() { CustomerType = CustomerType.Natural };
+        frontPantoneInput = new();
+        backPantoneInput = new();
+        LoadSpecification(new());
 
-        customers = await Db.Customers
-            .Where(x => x.IsActive)
-            .OrderBy(x => x.Name)
-            .ToListAsync();
-
-        request = await Db.SalesRequests
-            .Include(x => x.Customer)
-            .Include(x => x.CreatedByUser)
-            .Include(x => x.AssignedToUser)
-            .Include(x => x.Lines).ThenInclude(x => x.Item)
-            .Include(x => x.Lines).ThenInclude(x => x.Unit)
-            .FirstOrDefaultAsync(x => x.Id == RequestId);
-
-        if (request is not null)
+        try
         {
+            var principal = (await Auth.GetAuthenticationStateAsync()).User;
+            var canEdit = await Permissions.HasPermissionAsync(principal, "Sales.Requests.Edit");
+            canCreateCustomer = canEdit && await Permissions.HasPermissionAsync(principal, "Customers.Create");
+
+            await using var db = await DbFactory.CreateDbContextAsync();
+            request = await EditorRequests(db).AsNoTracking().FirstOrDefaultAsync(job => job.Id == editor.RequestId);
+            if (request is null)
+            {
+                errorMessage = LocalizationService["SalesRequestNotFound"];
+                return;
+            }
+            if (request.JobType != SalesJobType.Sheet)
+            {
+                errorMessage = LocalizationService["RequestIsNotSheetJob"];
+                return;
+            }
+
+            customers = await db.Customers.AsNoTracking().Where(customer => customer.IsActive).OrderBy(customer => customer.Name).ToListAsync();
             selectedCustomerId = request.CustomerId;
-            var linkedQuoteStatus = await Db.Quotations.AsNoTracking()
-                .Where(q => q.SalesRequestId == RequestId ||
-                            q.Lines.Any(line => line.SourceRequestId == RequestId))
-                .Select(q => (QuotationStatus?)q.Status)
-                .FirstOrDefaultAsync();
-            var quoteIsEditable = linkedQuoteStatus is
-                QuotationStatus.Draft or QuotationStatus.RevisionRequired;
-            canEditSpecifications = canEdit && (request.Status == SalesRequestStatus.Draft ||
-                (request.Status == SalesRequestStatus.QuotationCreated && quoteIsEditable));
-            canEditArtwork = canEdit && request.Status != SalesRequestStatus.Cancelled &&
-                (!linkedQuoteStatus.HasValue || quoteIsEditable);
-        }
+            jobDeliveryDate = request.RequestedDeliveryDate;
+            jobNotes = request.Notes;
+            var linkedStates = await LinkedQuotations(db, editor.RequestId).Select(quote => quote.Status).ToListAsync();
+            var hasLockedQuote = linkedStates.Exists(status => !CanEditQuotation(status));
+            canEditSpecifications = canEdit && !hasLockedQuote &&
+                (request.Status == SalesRequestStatus.Draft ||
+                 (request.Status == SalesRequestStatus.QuotationCreated && linkedStates.Count > 0));
+            canEditArtwork = canEdit && !hasLockedQuote && request.Status != SalesRequestStatus.Cancelled;
 
-        if (request is null)
-        {
-            errorMessage = LocalizationService["SalesRequestNotFound"];
-        }
-        else if (request.JobType != SalesJobType.Sheet)
-        {
-            errorMessage = LocalizationService["RequestIsNotSheetJob"];
-        }
-        else if (!string.IsNullOrWhiteSpace(request.JobSpecificationJson))
-        {
+            JsonObject savedJson = new();
             try
             {
-                spec = JsonSerializer.Deserialize<SheetJobSpecification>(
-                    request.JobSpecificationJson) ?? new();
-                spec.SelectedServices ??= new();
-                spec.ToolingProviders ??= new();
-                spec.FinishingDetails ??= new();
-                spec.MaterialPlan ??= new();
-
-                var savedJson = JsonNode.Parse(request.JobSpecificationJson) as JsonObject;
-                frontCmykColors = ReadColorSelection(savedJson?["FrontCmykColors"]);
-                backCmykColors = ReadColorSelection(savedJson?["BackCmykColors"]);
-                frontPantoneColors = savedJson?["FrontPantoneSwatches"]?.Deserialize<List<RollPantoneColor>>()
-                    ?? RollPantoneColor.FromLegacyReferences(savedJson?["FrontPantoneColors"]?.GetValue<string>() ?? "");
-                backPantoneColors = savedJson?["BackPantoneSwatches"]?.Deserialize<List<RollPantoneColor>>()
-                    ?? RollPantoneColor.FromLegacyReferences(savedJson?["BackPantoneColors"]?.GetValue<string>() ?? "");
-                foreach (var color in frontPantoneColors.Concat(backPantoneColors)) color.EnsureCmyk();
-                RefreshPlateCount();
-                mixedFrontColors = savedJson?["MixedFrontColors"]?.GetValue<string>() ?? string.Empty;
-                mixedBackColors = savedJson?["MixedBackColors"]?.GetValue<string>() ?? string.Empty;
-                finishType = savedJson?["FinishType"]?.GetValue<string>() ?? string.Empty;
-                plateProvider = savedJson?["PlateProvider"]?.GetValue<string>() ?? string.Empty;
+                if (!string.IsNullOrWhiteSpace(request.JobSpecificationJson))
+                    savedJson = JsonNode.Parse(request.JobSpecificationJson) as JsonObject ?? new();
+                LoadSpecification(savedJson);
             }
-            catch (JsonException)
+            catch (Exception exception) when (exception is JsonException or InvalidOperationException or FormatException)
             {
-                spec = new();
+                LoadSpecification(new());
+                savedJson = new();
                 errorMessage = LocalizationService["SavedSpecificationsUnreadable"];
             }
-        }
 
-        isLoading = false;
+            var draft = await ReadDraftAsync(principal, canEditSpecifications ? request : null, editor.TargetQuotationId);
+            if (draft is not null)
+            {
+                try
+                {
+                    foreach (var key in new[] { "ArtworkFiles", "ArtworkRelativePath", "ArtworkOriginalFileName", "FinishedProductItemId" })
+                    {
+                        if (savedJson.TryGetPropertyValue(key, out var savedValue))
+                            draft.Specification[key] = savedValue?.DeepClone();
+                        else
+                            draft.Specification.Remove(key);
+                    }
+                    LoadSpecification(draft.Specification);
+                    if (request.Status == SalesRequestStatus.Draft)
+                    {
+                        jobDeliveryDate = draft.DeliveryDate;
+                        jobNotes = draft.Notes;
+                    }
+                    if (request.Status == SalesRequestStatus.Draft && !editor.TargetQuotationId.HasValue)
+                    {
+                        selectedCustomerId = draft.CustomerId;
+                        isCreatingCustomer = canCreateCustomer && draft.NewCustomer is not null;
+                        if (isCreatingCustomer) newCustomerProfile = draft.NewCustomer!;
+                    }
+                    frontPantoneInput = draft.PantoneInputs.ElementAtOrDefault(0) ?? new();
+                    backPantoneInput = draft.PantoneInputs.ElementAtOrDefault(1) ?? new();
+                }
+                catch (Exception exception) when (exception is JsonException or InvalidOperationException or FormatException)
+                {
+                    LoadSpecification(savedJson);
+                    ReportDraftFailure(exception);
+                }
+            }
+        }
+        finally
+        {
+            isLoading = false;
+        }
     }
+
+    private void LoadSpecification(JsonObject savedJson)
+    {
+        spec = savedJson.Deserialize<SheetJobSpecification>() ?? new();
+        spec.SelectedServices ??= new();
+        spec.ToolingProviders ??= new();
+        spec.FinishingDetails ??= new();
+        spec.MaterialPlan ??= new();
+
+        frontCmykColors = ReadColorSelection(savedJson["FrontCmykColors"]);
+        backCmykColors = ReadColorSelection(savedJson["BackCmykColors"]);
+        frontPantoneColors = savedJson["FrontPantoneSwatches"]?.Deserialize<List<RollPantoneColor>>()
+            ?? RollPantoneColor.FromLegacyReferences(savedJson["FrontPantoneColors"]?.GetValue<string>() ?? "");
+        backPantoneColors = savedJson["BackPantoneSwatches"]?.Deserialize<List<RollPantoneColor>>()
+            ?? RollPantoneColor.FromLegacyReferences(savedJson["BackPantoneColors"]?.GetValue<string>() ?? "");
+        foreach (var color in frontPantoneColors.Concat(backPantoneColors)) color.EnsureCmyk();
+        RefreshPlateCount();
+        mixedFrontColors = savedJson["MixedFrontColors"]?.GetValue<string>() ?? string.Empty;
+        mixedBackColors = savedJson["MixedBackColors"]?.GetValue<string>() ?? string.Empty;
+        finishType = savedJson["FinishType"]?.GetValue<string>() ?? string.Empty;
+        plateProvider = savedJson["PlateProvider"]?.GetValue<string>() ?? string.Empty;
+    }
+
+    private string DraftStatusText => DraftState switch
+    {
+        DraftSaveState.Saving => ToolingText("Saving draft…", "در حال ذخیره پیش‌نویس…"),
+        DraftSaveState.Saved => ToolingText("Draft saved. Use Save and preview to apply it to the job.", "پیش‌نویس ذخیره شد. برای ثبت روی کار، ذخیره و پیش‌نمایش را بزنید."),
+        DraftSaveState.Failed => ToolingText("Draft could not be saved or restored. Save the job before leaving.", "ذخیره یا بازیابی پیش‌نویس انجام نشد. پیش از خروج کار را ذخیره کنید."),
+        _ => ToolingText("Changes are saved automatically as a draft.", "تغییرات به‌صورت خودکار در پیش‌نویس ذخیره می‌شوند.")
+    };
+
+    private void DraftChanged()
+    {
+        if (!canEditSpecifications || isLoading || isSaving) return;
+        RefreshPlateCount();
+        QueueDraft();
+    }
+
+    protected override DraftFields CaptureDraft() =>
+        new(BuildSpecificationJson(), selectedCustomerId, isCreatingCustomer ? newCustomerProfile : null, [frontPantoneInput, backPantoneInput], jobDeliveryDate, jobNotes);
 
     private void StartNewCustomer()
     {
@@ -671,12 +745,14 @@
         isCreatingCustomer = true;
         newCustomerProfile = new Customer { CustomerType = CustomerType.Natural };
         errorMessage = null;
+        DraftChanged();
     }
 
     private void SelectExistingCustomer()
     {
         isCreatingCustomer = false;
         errorMessage = null;
+        DraftChanged();
     }
 
     private static bool RequiresTooling(string service) => service is "برجسته" or "قالب";
@@ -698,6 +774,7 @@
             spec.ToolingProviders[service] = provider;
         else
             spec.ToolingProviders.Remove(service);
+        DraftChanged();
     }
 
     private bool HasMissingToolingProvider() => spec.SelectedServices.Any(service =>
@@ -724,30 +801,56 @@
             spec.ToolingProviders.Remove(service);
             spec.FinishingDetails.Remove(service);
         }
+        DraftChanged();
     }
 
-    private async Task SaveArtworkFileAsync()
+    private JsonObject BuildSpecificationJson(bool forSave = false)
     {
-        if (request is null || artworkEditor is null) return;
+        var savedSpec = JsonSerializer.SerializeToNode(spec)!.AsObject();
+        var sheetsAreCut = SheetsAreCut;
+        savedSpec[nameof(SheetJobSpecification.SheetsAreCut)] = sheetsAreCut;
+        if (forSave && !sheetsAreCut)
+        {
+            savedSpec[nameof(SheetJobSpecification.CutLengthCm)] = null;
+            savedSpec[nameof(SheetJobSpecification.CutWidthCm)] = null;
+            savedSpec[nameof(SheetJobSpecification.SheetCount)] = null;
+        }
+        savedSpec["FrontCmykColors"] = new JsonArray(
+            frontCmykColors.OrderBy(c => c).Select(c => (JsonNode?)JsonValue.Create(c)).ToArray());
+        savedSpec["BackCmykColors"] = new JsonArray(
+            backCmykColors.OrderBy(c => c).Select(c => (JsonNode?)JsonValue.Create(c)).ToArray());
+        savedSpec["FrontPantoneColors"] = string.Join(", ", frontPantoneColors.Select(c => c.Code));
+        savedSpec["BackPantoneColors"] = string.Join(", ", backPantoneColors.Select(c => c.Code));
+        savedSpec["FrontPantoneSwatches"] = JsonSerializer.SerializeToNode(frontPantoneColors);
+        savedSpec["BackPantoneSwatches"] = JsonSerializer.SerializeToNode(backPantoneColors);
+        savedSpec["MixedFrontColors"] = mixedFrontColors;
+        savedSpec["MixedBackColors"] = mixedBackColors;
+        savedSpec["FinishType"] = finishType;
+        savedSpec["PlateProvider"] = plateProvider;
+        return savedSpec;
+    }
+
+    private async Task SaveArtworkFileAsync(bool includeRemovals = true)
+    {
+        if (request is null || artworkEditor?.HasPendingChanges != true) return;
 
         spec.ArtworkFiles = await artworkEditor.StageForSaveAsync(
-            request.Id, HostEnvironment.WebRootPath);
+            request.Id, HostEnvironment.WebRootPath, includeRemovals);
         var first = spec.ArtworkFiles.FirstOrDefault();
         spec.ArtworkRelativePath = first?.RelativePath ?? string.Empty;
         spec.ArtworkOriginalFileName = first?.OriginalFileName ?? string.Empty;
     }
 
-    private async Task SaveArtworkOnlyAsync()
+    private async Task SaveArtworkOnlyAsync(bool uploadsOnly = false)
     {
         if (isSaving || ArtworkReceiving) { errorMessage = ArtworkBusyMessage; return; }
-        if (request is null || artworkEditor is null ||
-            !artworkEditor.HasPendingChanges || !canEditArtwork)
+        if (request is not { } opened || artworkEditor is null || !canEditArtwork ||
+            !(uploadsOnly ? artworkEditor.HasPendingUploads : artworkEditor.HasPendingChanges))
             return;
 
         var originalFiles = spec.ArtworkFiles?.ToList() ?? new();
         var originalPath = spec.ArtworkRelativePath;
         var originalName = spec.ArtworkOriginalFileName;
-        var originalJson = request.JobSpecificationJson;
 
         try
         {
@@ -758,26 +861,24 @@
             if (!await Permissions.HasPermissionAsync(principal, "Sales.Requests.Edit"))
                 throw new UnauthorizedAccessException(LocalizationService["AccessDenied"]);
 
-            // Recheck approval state immediately before writing: a quotation
-            // could have become approved since the job editor was opened.
-            var locked = await Db.Quotations.AsNoTracking().AnyAsync(q =>
-                (q.SalesRequestId == RequestId ||
-                 q.Lines.Any(line => line.SourceRequestId == RequestId)) &&
-                q.Status != QuotationStatus.Draft &&
-                q.Status != QuotationStatus.RevisionRequired);
-            if (locked)
+            await using var db = await DbFactory.CreateDbContextAsync();
+            await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            var current = await ReadForWriteAsync(db, opened);
+            if (current.Status == SalesRequestStatus.Cancelled ||
+                await LinkedQuotations(db, opened.Id).AnyAsync(quote =>
+                    quote.Status != QuotationStatus.Draft && quote.Status != QuotationStatus.RevisionRequired))
                 throw new InvalidOperationException(LocalizationService["ArtworkLockedAfterApproval"]);
 
-            await using var transaction = await Db.Database.BeginTransactionAsync();
-            await SaveArtworkFileAsync();
-            var json = JsonNode.Parse(originalJson) as JsonObject ?? new();
+            await SaveArtworkFileAsync(includeRemovals: !uploadsOnly);
+            var json = JsonNode.Parse(current.JobSpecificationJson) as JsonObject ?? new();
             json["ArtworkFiles"] = JsonSerializer.SerializeToNode(spec.ArtworkFiles);
             json["ArtworkRelativePath"] = spec.ArtworkRelativePath;
             json["ArtworkOriginalFileName"] = spec.ArtworkOriginalFileName;
-            request.JobSpecificationJson = json.ToJsonString();
-            await Db.SaveChangesAsync();
+            current.JobSpecificationJson = json.ToJsonString();
+            await db.SaveChangesAsync();
             await transaction.CommitAsync();
-            artworkEditor.CompleteSave();
+            request = current;
+            artworkEditor.CompleteSave(includeRemovals: !uploadsOnly);
         }
         catch (Exception ex)
         {
@@ -785,8 +886,7 @@
             spec.ArtworkFiles = originalFiles;
             spec.ArtworkRelativePath = originalPath;
             spec.ArtworkOriginalFileName = originalName;
-            request.JobSpecificationJson = originalJson;
-            errorMessage = ex.Message;
+            errorMessage = SaveError(ex);
         }
         finally
         {
@@ -855,7 +955,7 @@
     private async Task SaveAsync()
     {
         if (isSaving || ArtworkReceiving) { errorMessage = ArtworkBusyMessage; return; }
-        if (request is null || !canEditSpecifications) return;
+        if (request is not { } opened || !canEditSpecifications) return;
 
         if (HasMissingToolingProvider())
         {
@@ -869,32 +969,6 @@
             return;
         }
 
-        if (request.Status == SalesRequestStatus.QuotationCreated &&
-            (isCreatingCustomer || selectedCustomerId != request.CustomerId))
-        {
-            errorMessage = LocalizationService["QuotationCustomerMustMatch"];
-            return;
-        }
-
-        if (TargetQuotationId.HasValue)
-        {
-            var target = await Db.Quotations.AsNoTracking()
-                .Where(q => q.Id == TargetQuotationId.Value)
-                .Select(q => new { q.CustomerId, q.Status })
-                .FirstOrDefaultAsync();
-            if (target is null ||
-                target.Status is not (QuotationStatus.Draft or QuotationStatus.RevisionRequired))
-            {
-                errorMessage = LocalizationService["QuotationNotEditable"];
-                return;
-            }
-            if (isCreatingCustomer || selectedCustomerId != target.CustomerId)
-            {
-                errorMessage = LocalizationService["QuotationCustomerMustMatch"];
-                return;
-            }
-        }
-
         if (string.IsNullOrWhiteSpace(spec.JobTitle))
         {
             errorMessage = LocalizationService["JobTitleRequired"];
@@ -904,7 +978,7 @@
         var orderedQuantity = sheetsAreCut && spec.SheetCount is > 0
             ? spec.SheetCount
             : spec.PrintRunSheets;
-        if (orderedQuantity.GetValueOrDefault() <= 0)
+        if (orderedQuantity is not int quantity || quantity <= 0)
         {
             errorMessage = LocalizationService["QuantityMustBeGreaterThanZero"];
             return;
@@ -915,8 +989,7 @@
         // reuses specifications, not historical order quantities.
 
         Customer? customerCreatedThisAttempt = null;
-        var originalCustomerId = request.CustomerId;
-        var originalCustomer = request.Customer;
+        var originalFinishedItem = spec.FinishedProductItemId;
         var originalFiles = spec.ArtworkFiles?.ToList() ?? new();
         var originalArtworkPath = spec.ArtworkRelativePath;
         var originalArtworkName = spec.ArtworkOriginalFileName;
@@ -931,8 +1004,27 @@
                 (isCreatingCustomer && !await Permissions.HasPermissionAsync(principal, "Customers.Create")))
                 throw new UnauthorizedAccessException(LocalizationService["AccessDenied"]);
 
-            // Keep customer creation/selection, item creation/reuse, and specifications in one transaction.
-            await using var transaction = await Db.Database.BeginTransactionAsync();
+            await FlushDraftAsync();
+            await using var db = await DbFactory.CreateDbContextAsync();
+            await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            var current = await ReadForWriteAsync(db, opened);
+            if (current.Status is not (SalesRequestStatus.Draft or SalesRequestStatus.QuotationCreated) ||
+                await LinkedQuotations(db, opened.Id).AnyAsync(quote =>
+                    quote.Status != QuotationStatus.Draft && quote.Status != QuotationStatus.RevisionRequired))
+                throw new InvalidOperationException(LocalizationService["QuotationNotEditable"]);
+            if (current.Status == SalesRequestStatus.QuotationCreated &&
+                (isCreatingCustomer || selectedCustomerId != current.CustomerId))
+                throw new InvalidOperationException(LocalizationService["QuotationCustomerMustMatch"]);
+
+            if (TargetQuotationId is long targetId)
+            {
+                var target = await db.Quotations.AsNoTracking().Where(quote => quote.Id == targetId)
+                    .Select(quote => new { quote.CustomerId, quote.Status }).SingleOrDefaultAsync();
+                if (target is null || !CanEditQuotation(target.Status))
+                    throw new InvalidOperationException(LocalizationService["QuotationNotEditable"]);
+                if (isCreatingCustomer || selectedCustomerId != target.CustomerId)
+                    throw new InvalidOperationException(LocalizationService["QuotationCustomerMustMatch"]);
+            }
 
             if (isCreatingCustomer)
             {
@@ -941,68 +1033,56 @@
                 if (string.IsNullOrWhiteSpace(newCustomerProfile.Name))
                     throw new InvalidOperationException(LocalizationService["CustomerNameIsRequired"]);
 
-                var code = await CustomerCodeGenerator.GenerateAsync(Db);
+                var code = await CustomerCodeGenerator.GenerateAsync(db);
 
                 var newCustomer = new Customer { Code = code, IsActive = true };
                 newCustomerProfile.CopyProfileTo(newCustomer);
 
-                Db.Customers.Add(newCustomer);
-                await Db.SaveChangesAsync();
+                db.Customers.Add(newCustomer);
+                await db.SaveChangesAsync();
 
                 customerCreatedThisAttempt = newCustomer;
-                request.CustomerId = newCustomer.Id;
-                request.Customer = newCustomer;
+                current.CustomerId = newCustomer.Id;
+                current.Customer = newCustomer;
             }
             else
             {
-                var selectedCustomer = customers.FirstOrDefault(x => x.Id == selectedCustomerId);
+                var selectedCustomer = await db.Customers.FirstOrDefaultAsync(customer => customer.Id == selectedCustomerId && customer.IsActive);
                 if (selectedCustomer is null)
                     throw new InvalidOperationException(LocalizationService["SelectOrCreateCustomer"]);
 
-                request.CustomerId = selectedCustomer.Id;
-                request.Customer = selectedCustomer;
+                current.CustomerId = selectedCustomer.Id;
+                current.Customer = selectedCustomer;
+            }
+
+            if (current.Status == SalesRequestStatus.Draft)
+            {
+                current.RequestedDeliveryDate = jobDeliveryDate;
+                current.Notes = jobNotes;
             }
 
             await SaveArtworkFileAsync();
 
             var item = await JobProductItemHelper.GetOrCreateAsync(
-                Db, request, spec.JobTitle, "products-sheet");
+                db, current, spec.JobTitle, "products-sheet");
 
             var previousFinishedProductItemId = spec.FinishedProductItemId;
             spec.FinishedProductItemId = item.Id;
             SalesRequestFinishedLineSync.Apply(
-                Db, request, item, orderedQuantity, previousFinishedProductItemId);
+                db, current, item, quantity, previousFinishedProductItemId);
 
             // Update only this job's quotation line, preserving per-item proofs.
             await SalesJobQuotationLineSync.SyncAsync(
-                Db, request, item, orderedQuantity.Value);
+                db, current, item, quantity);
 
             RefreshPlateCount();
             spec.MaterialPlan.Calculate(spec);
-            var savedSpec = JsonNode.Parse(JsonSerializer.Serialize(spec)) as JsonObject ?? new JsonObject();
-            savedSpec[nameof(SheetJobSpecification.SheetsAreCut)] = sheetsAreCut;
-            if (!sheetsAreCut)
-            {
-                savedSpec[nameof(SheetJobSpecification.CutLengthCm)] = null;
-                savedSpec[nameof(SheetJobSpecification.CutWidthCm)] = null;
-                savedSpec[nameof(SheetJobSpecification.SheetCount)] = null;
-            }
-            savedSpec["FrontCmykColors"] = new JsonArray(
-                frontCmykColors.OrderBy(c => c).Select(c => (JsonNode?)JsonValue.Create(c)).ToArray());
-            savedSpec["BackCmykColors"] = new JsonArray(
-                backCmykColors.OrderBy(c => c).Select(c => (JsonNode?)JsonValue.Create(c)).ToArray());
-            savedSpec["FrontPantoneColors"] = string.Join(", ", frontPantoneColors.Select(c => c.Code));
-            savedSpec["BackPantoneColors"] = string.Join(", ", backPantoneColors.Select(c => c.Code));
-            savedSpec["FrontPantoneSwatches"] = JsonSerializer.SerializeToNode(frontPantoneColors);
-            savedSpec["BackPantoneSwatches"] = JsonSerializer.SerializeToNode(backPantoneColors);
-            savedSpec["MixedFrontColors"] = mixedFrontColors;
-            savedSpec["MixedBackColors"] = mixedBackColors;
-            savedSpec["FinishType"] = finishType;
-            savedSpec["PlateProvider"] = plateProvider;
-
-            request.JobSpecificationJson = savedSpec.ToJsonString();
-            await Db.SaveChangesAsync();
+            current.JobSpecificationJson = BuildSpecificationJson(forSave: true).ToJsonString();
+            await DeleteDraftAsync(db);
+            await db.SaveChangesAsync();
             await transaction.CommitAsync();
+            request = current;
+            DraftCommitted(current);
             artworkEditor?.CompleteSave();
 
             if (customerCreatedThisAttempt is not null)
@@ -1020,21 +1100,19 @@
             spec.ArtworkFiles = originalFiles;
             spec.ArtworkRelativePath = originalArtworkPath;
             spec.ArtworkOriginalFileName = originalArtworkName;
-            if (customerCreatedThisAttempt is not null)
-            {
-                Db.Entry(customerCreatedThisAttempt).State = Microsoft.EntityFrameworkCore.EntityState.Detached;
-                request.CustomerId = originalCustomerId;
-                request.Customer = originalCustomer;
-                selectedCustomerId = originalCustomerId;
-            }
-
-            errorMessage = ex.Message;
+            spec.FinishedProductItemId = originalFinishedItem;
+            errorMessage = SaveError(ex);
         }
         finally
         {
             isSaving = false;
         }
     }
+
+    private string SaveError(Exception exception) => exception is DbUpdateConcurrencyException
+        ? ToolingText("This job changed in another session. Refresh to see the latest saved version.",
+            "این کار در نشست دیگری تغییر کرده است. برای دیدن آخرین نسخه ذخیره‌شده صفحه را تازه‌سازی کنید.")
+        : exception.Message;
 
     // Fragment-only hrefs resolve against the app's <base href="/"> and
     // accidentally navigate to /#job-edit-*. Use the complete current URL

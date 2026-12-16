@@ -725,8 +725,6 @@
     private bool isLoading = true;
     private bool isSaving;
     private bool isSubmitting;
-    private bool isApproving;
-    private bool isRejecting;
     private bool isDeciding;
     private bool IsWriting => isSaving || isSubmitting || isDeciding || isSavingSeller;
     private bool canManageQuotation;
@@ -1120,71 +1118,6 @@
         finally
         {
             isSubmitting = false;
-        }
-    }
-
-
-    private async Task ApproveAsync()
-    {
-        if (quotation == null)
-            return;
-
-        errorMessage = null;
-        successMessage = null;
-
-        try
-        {
-            isApproving = true;
-
-            var user =
-                await GetCurrentUserAsync();
-
-            await QuotationService.ApproveAsync(
-                quotation.Id,
-                user.Id);
-
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            errorMessage = ex.Message;
-        }
-        finally
-        {
-            isApproving = false;
-        }
-    }
-
-
-    private async Task RejectAsync()
-    {
-        if (quotation == null)
-            return;
-
-        errorMessage = null;
-        successMessage = null;
-
-        try
-        {
-            isRejecting = true;
-
-            var user =
-                await GetCurrentUserAsync();
-
-            await QuotationService.RejectAsync(
-                quotation.Id,
-                user.Id,
-                "");
-
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            errorMessage = ex.Message;
-        }
-        finally
-        {
-            isRejecting = false;
         }
     }
 

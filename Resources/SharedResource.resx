@@ -2649,7 +2649,6 @@
   <data name="Old password" xml:space="preserve"><value>Old password</value></data>
   <data name="New password" xml:space="preserve"><value>New password</value></data>
   <data name="Confirm password" xml:space="preserve"><value>Confirm password</value></data>
-  <data name="Confirm Password" xml:space="preserve"><value>Confirm Password</value></data>
   <data name="Update password" xml:space="preserve"><value>Update password</value></data>
   <data name="Enter the old password" xml:space="preserve"><value>Enter the old password</value></data>
   <data name="Enter the new password" xml:space="preserve"><value>Enter the new password</value></data>
@@ -2738,7 +2737,6 @@
   <data name="Change your account settings" xml:space="preserve"><value>Change your account settings</value></data>
   <data name="External logins" xml:space="preserve"><value>External logins</value></data>
   <data name="Passkeys" xml:space="preserve"><value>Passkeys</value></data>
-  <data name="Personal data" xml:space="preserve"><value>Personal data</value></data>
   <data name="Recovery codes" xml:space="preserve"><value>Recovery codes</value></data>
   <data name="Manage employees and user accounts." xml:space="preserve"><value>Manage employees and user accounts.</value></data>
   <data name="Manage Users" xml:space="preserve"><value>Manage Users</value></data>
@@ -2820,7 +2818,6 @@
   <data name="Sorry, the content you are looking for does not exist." xml:space="preserve"><value>Sorry, the content you are looking for does not exist.</value></data>
   <data name="Not Found" xml:space="preserve"><value>Not Found</value></data>
   <data name="Loading PDF pages..." xml:space="preserve"><value>Loading PDF pages...</value></data>
-  <data name="Production Orders" xml:space="preserve"><value>Production Orders</value></data>
   <data name="Order Number" xml:space="preserve"><value>Order Number</value></data>
   <data name="Sales Order" xml:space="preserve"><value>Sales Order</value></data>
   <data name="Planned Start" xml:space="preserve"><value>Planned Start</value></data>
