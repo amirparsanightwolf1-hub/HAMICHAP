@@ -159,6 +159,11 @@ app.Use(async (context, next) =>
         }
         context.Response.Headers["Cache-Control"] = "private, no-store";
         context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+
+        // The development static asset fallback would otherwise prevent the
+        // static file middleware from serving uploads created at runtime.
+        if (context.GetEndpoint() is RouteEndpoint { Order: int.MaxValue, RoutePattern.RawText: "{**path:file}" })
+            context.SetEndpoint(null);
     }
     await next();
 });
