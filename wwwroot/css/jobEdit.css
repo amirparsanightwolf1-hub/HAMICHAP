@@ -1346,3 +1346,53 @@
     .job-edit-page .job-workflow-summary { grid-template-columns:1fr; gap:6px; }
     .job-edit-page .job-workflow-fields { grid-template-columns:1fr; }
 }
+
+.job-edit-page .job-edit-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-bottom: 10px;
+}
+.job-edit-page .job-edit-layout-toggle .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding-inline: 10px;
+    border-color: var(--je-line);
+    background: #fff;
+    color: var(--je-ink);
+    font-weight: 650;
+}
+.job-edit-page .job-edit-layout-toggle .btn:hover {
+    border-color: var(--je-accent-border);
+    background: var(--je-accent-soft);
+    color: var(--je-accent-strong);
+}
+.job-edit-page .job-edit-layout-toggle .btn[aria-pressed="true"] {
+    z-index: 1;
+    border-color: var(--je-accent-strong);
+    background: var(--je-accent-strong);
+    color: #fff;
+}
+
+.job-edit-page.job-edit-column { max-width: 54rem; }
+.job-edit-page.job-edit-column :is(.order-info-grid, .label-specifications-grid, .workflow-fields-grid,
+    .job-workflow-fields, .job-edit-service-grid, .roll-colors-layout, .roll-pantone-inputs, .profile-grid) {
+    grid-template-columns: minmax(0, 1fr);
+}
+.job-edit-page.job-edit-column .order-info-grid { gap: 6px; }
+.job-edit-page.job-edit-column .order-info-grid > .form-label:not(:first-child) { margin-top: 8px; }
+.job-edit-page.job-edit-column.job-edit-roll .label-specifications-grid > .col-md-4 { grid-column: auto; }
+.job-edit-page.job-edit-column :is(.job-section, .job-edit-anchor) .row > [class*="col-"] { width: 100%; }
+.job-edit-page.job-edit-column .job-edit-service-choices {
+    flex-direction: column;
+    align-items: stretch;
+}
+.job-edit-page.job-edit-column .roll-pantone-picker { max-width: 6rem; }
+.job-edit-page.job-edit-column .roll-pantone-add { justify-self: start; }
+
+@media print {
+    .job-edit-page .job-edit-layout-toggle { display: none; }
+}

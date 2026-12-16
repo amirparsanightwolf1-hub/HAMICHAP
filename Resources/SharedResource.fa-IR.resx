@@ -4104,6 +4104,15 @@
   <data name="JobEditorSections" xml:space="preserve">
     <value>رفتن به بخش</value>
   </data>
+  <data name="JobEditorLayout" xml:space="preserve">
+    <value>چیدمان ویرایش سفارش</value>
+  </data>
+  <data name="JobEditorTableView" xml:space="preserve">
+    <value>نمای جدولی</value>
+  </data>
+  <data name="JobEditorColumnView" xml:space="preserve">
+    <value>نمای ستونی</value>
+  </data>
   <data name="JobEditorArtworkHint" xml:space="preserve">
     <value>بارگذاری، جایگزینی یا حذف فایل طرح این قلم</value>
   </data>
