@@ -79,6 +79,27 @@
     }
     else if (request is not null)
     {
+        var proofArtwork = artworkFiles.Where(art => !JobArtworkFile.IsCorelDraw(art.RelativePath)).ToArray();
+        @if (CorelDrawSources.Any())
+        {
+            <section class="alert @(CorelDrawProofArtworkMissing ? "alert-warning" : "alert-secondary") no-print mb-3"
+                     aria-labelledby="proof-coreldraw-sources">
+                <h2 class="h6" id="proof-coreldraw-sources">@LocalizationService["ProofCorelDrawSources"]</h2>
+                @if (CorelDrawProofArtworkMissing)
+                {
+                    <p class="mb-2">@LocalizationService["ProofCorelDrawPdfRequired"]</p>
+                }
+                <ul class="mb-0">
+                    @foreach (var source in CorelDrawSources)
+                    {
+                        var name = string.IsNullOrWhiteSpace(source.OriginalFileName)
+                            ? System.IO.Path.GetFileName(source.RelativePath)
+                            : source.OriginalFileName;
+                        <li><a href="@source.RelativePath" download="@name">@name</a></li>
+                    }
+                </ul>
+            </section>
+        }
         <section class="card mb-3 no-print">
             <div class="card-header d-flex flex-wrap justify-content-between gap-2">
                 <strong>@T("Customer proof decision", "تصمیم مشتری درباره طرح")</strong>
@@ -150,11 +171,11 @@
                     <div class="proof-panel proof-artwork-panel">
                         <div class="proof-panel-title">@LocalizationService["ArtworkPreview"]</div>
                         <div class="proof-panel-body">
-                            @if (artworkFiles.Count > 0)
+                            @if (proofArtwork.Length > 0)
                             {
                                 <div class="proof-artwork-frame">
-                                    <div class="proof-artwork-grid count-@(Math.Min(artworkFiles.Count, 4))">
-                                        @foreach (var art in artworkFiles)
+                                    <div class="proof-artwork-grid count-@(Math.Min(proofArtwork.Length, 4))">
+                                        @foreach (var art in proofArtwork)
                                         {
                                             <div class="proof-artwork-card @(IsPdf(art.RelativePath) ? "proof-pdf-card" : "")">
                                                 @if (IsImage(art.RelativePath))
@@ -182,7 +203,7 @@
                                 <div class="proof-artwork-frame">
                                     <div class="proof-artwork-empty">
                                         <i class="bi bi-image erp-icon-2rem" ></i>
-                                        <strong>@LocalizationService["ArtworkNotUploaded"]</strong>
+                                        <strong>@LocalizationService[CorelDrawProofArtworkMissing ? "ProofCorelDrawPdfMissing" : "ArtworkNotUploaded"]</strong>
                                     </div>
                                 </div>
                             }
@@ -542,6 +563,9 @@
     private string finishType = "";
     private string plateProvider = "";
     private List<JobArtworkFile> artworkFiles = new();
+    private IEnumerable<JobArtworkFile> CorelDrawSources => artworkFiles.Where(art => JobArtworkFile.IsCorelDraw(art.RelativePath));
+    private bool CorelDrawProofArtworkMissing => CorelDrawSources.Any() &&
+        !artworkFiles.Any(art => IsPdf(art.RelativePath) || IsImage(art.RelativePath));
     private static readonly (string Key, string Value, string ValueName)[] CmykColors =
     {
         ("C", "#00A9E8", "CmykCyan"),
@@ -964,6 +988,11 @@
     private async Task PrintProof()
     {
         if (isPreparingPrint) return;
+        if (CorelDrawProofArtworkMissing)
+        {
+            printError = LocalizationService["ProofCorelDrawPdfRequired"];
+            return;
+        }
         isPreparingPrint = true;
         printError = null;
         try

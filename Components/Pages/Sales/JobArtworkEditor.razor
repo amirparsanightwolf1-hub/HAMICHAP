@@ -15,6 +15,7 @@
             <i class="bi bi-cloud-arrow-up fs-3"></i>
             <strong>@(replacingPath is null ? LocalizationService["UploadArtworkFiles"] : LocalizationService["SelectReplacementArtwork"])</strong>
             <div class="small text-muted">@LocalizationService["ArtworkFileLimits"]</div>
+            <div class="small text-muted">@LocalizationService["CorelDrawArtworkUploadHint"]</div>
             @if (replacingPath is not null)
             {
                 <div class="small text-primary">@LocalizationService["ReplacingArtwork"]: @GetName(replacingPath)</div>
@@ -22,7 +23,7 @@
                         disabled="@Busy" @onclick="() => replacingPath = null">@LocalizationService["Cancel"]</button>
             }
             <InputFile @key="inputVersion" OnChange="ArtworkSelectedAsync" multiple="@(replacingPath is null)"
-                       accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.webp"
+                       accept="@string.Join(",", AllowedExtensions)"
                        disabled="@Busy" class="form-control mt-2" />
             @if (IsReceiving)
             {
@@ -51,6 +52,7 @@
                     <div class="text-truncate">
                         <i class="bi bi-paperclip me-2"></i>
                         <a href="@file.RelativePath" target="_blank" rel="noopener"
+                           download="@(JobArtworkFile.IsCorelDraw(file.RelativePath) ? file.OriginalFileName : null)"
                            class="@(removed ? "text-decoration-line-through text-muted" : "")">
                             @file.OriginalFileName
                         </a>
@@ -136,7 +138,7 @@
     private const long MaxBytes = 25L * 1024 * 1024;
     private const int MaxPendingFiles = 20;
     private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
-        { ".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp" };
+        { ".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", JobArtworkFile.CorelDrawExtension };
     private sealed record PendingArtwork(string Name, long Size, string TempPath, string? ReplacesPath);
 
     // Temporary content is outside the web root. Never retain browser file IDs
@@ -246,6 +248,16 @@
                 batch.Add(pending);
                 await using var source = file.OpenReadStream(MaxBytes, lifetime.Token);
                 await using var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, useAsync: true);
+                if (Path.GetExtension(file.Name).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+                {
+                    // PDF readers tolerate a leading prefix before the PDF signature.
+                    var header = new byte[1024];
+                    var length = await source.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false,
+                        cancellationToken: lifetime.Token);
+                    if (header.AsSpan(0, length).IndexOf("%PDF-"u8) < 0)
+                        throw new InvalidOperationException(string.Format(LocalizationService["ArtworkInvalidPdf"], file.Name));
+                    await target.WriteAsync(header.AsMemory(0, length), lifetime.Token);
+                }
                 await source.CopyToAsync(target, lifetime.Token);
                 if (target.Length != file.Size)
                     throw new IOException("Incomplete artwork upload.");

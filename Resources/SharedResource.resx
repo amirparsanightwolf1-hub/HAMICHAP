@@ -1973,6 +1973,9 @@
 	<data name="UnsupportedArtworkFormat" xml:space="preserve">
     <value>Unsupported artwork format: {0}.</value>
   </data>
+  <data name="ArtworkInvalidPdf" xml:space="preserve">
+    <value>“{0}” could not be recognized as a PDF. Export the artwork as PDF and upload that file.</value>
+  </data>
 	<data name="ServiceGroupLamination" xml:space="preserve">
     <value>Lamination</value>
   </data>
@@ -2341,6 +2344,9 @@
   </data>
 	<data name="ArtworkFileLimits" xml:space="preserve">
     <value>Maximum 25 MB per file · Up to 20 files</value>
+  </data>
+  <data name="CorelDrawArtworkUploadHint" xml:space="preserve">
+    <value>Attach CorelDRAW (.cdr) files as editable sources. Upload a PDF exported from CorelDRAW for the customer proof.</value>
   </data>
 	<data name="BackPantoneColors" xml:space="preserve">
     <value>Back Pantone colors</value>
@@ -3690,7 +3696,16 @@
     <value>Preparing high-quality proof...</value>
   </data>
   <data name="ProofPrintQualityFailed" xml:space="preserve">
-    <value>Could not prepare the original PDF artwork at print quality. Please retry, or open the original PDF using its link.</value>
+    <value>The proof could not be exported. Check that the original artwork files open, then try again.</value>
+  </data>
+  <data name="ProofCorelDrawSources" xml:space="preserve">
+    <value>CorelDRAW source files</value>
+  </data>
+  <data name="ProofCorelDrawPdfRequired" xml:space="preserve">
+    <value>Export the artwork as PDF in CorelDRAW and upload it alongside the .cdr source before printing the proof.</value>
+  </data>
+  <data name="ProofCorelDrawPdfMissing" xml:space="preserve">
+    <value>Add a PDF exported from CorelDRAW to show this artwork.</value>
   </data>
   <data name="ProofOrientationMark" xml:space="preserve">
     <value>Select</value>

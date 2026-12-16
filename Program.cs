@@ -2,6 +2,7 @@
 using HamiChap_MES_ERP.Components.Account;
 using HamiChap_MES_ERP.Data;
 using HamiChap_MES_ERP.Data.Seed;
+using HamiChap_MES_ERP.Models.Sales;
 using HamiChap_MES_ERP.Models.Shared;
 using HamiChap_MES_ERP.Models.Shared.Services;
 using HamiChap_MES_ERP.Services;
@@ -11,6 +12,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 
@@ -171,11 +173,19 @@ var uploadsPath = Path.Combine(
     "uploads");
 
 Directory.CreateDirectory(uploadsPath);
+var uploadContentTypes = new FileExtensionContentTypeProvider();
+uploadContentTypes.Mappings[JobArtworkFile.CorelDrawExtension] = "application/octet-stream";
 
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(uploadsPath),
-    RequestPath = "/uploads"
+    RequestPath = "/uploads",
+    ContentTypeProvider = uploadContentTypes,
+    OnPrepareResponse = context =>
+    {
+        if (JobArtworkFile.IsCorelDraw(context.File.Name))
+            context.Context.Response.Headers.ContentDisposition = "attachment";
+    }
 });
 
 // Serve application assets and their compressed variants.
