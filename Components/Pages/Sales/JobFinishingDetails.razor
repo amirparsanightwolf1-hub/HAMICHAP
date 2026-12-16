@@ -20,7 +20,7 @@
                     <input class="form-control form-control-sm mt-2" type="text" value="@Get("FoilColourCustom")"
                            placeholder="@T("Specify the foil colour", "رنگ فویل را مشخص کنید")"
                            aria-label="@T("Specify the foil colour", "رنگ فویل را مشخص کنید")"
-                           @onchange="SetCustomFoilColour" />
+                           @oninput="SetCustomFoilColour" />
                 }
             </div>
         }
@@ -33,6 +33,7 @@
     [Parameter] public string IdPrefix { get; set; } = "";
     [Parameter] public Dictionary<string, Dictionary<string, string>> Details { get; set; } = new();
     [Parameter] public bool IsRoll { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
 
     private sealed record Option(string Value, string En, string Fa);
     private sealed record Field(string Key, string En, string Fa, Option[] Options);
@@ -76,17 +77,18 @@
         field.Key == "FoilMeltType" || (Service == "رنگ فویل" && field.Key == "FoilColour");
     private bool IsCustomFoilColour(Field field) => IsRequired(field) && Get(field.Key) == "Other";
 
-    private void SetCustomFoilColour(ChangeEventArgs args)
+    private async Task SetCustomFoilColour(ChangeEventArgs args)
     {
         if (!Details.TryGetValue(Service, out var data))
             Details[Service] = data = new();
-        var value = args.Value?.ToString()?.Trim();
-        if (string.IsNullOrWhiteSpace(value)) data.Remove("FoilColourCustom");
+        var value = args.Value?.ToString();
+        if (string.IsNullOrEmpty(value)) data.Remove("FoilColourCustom");
         else data["FoilColourCustom"] = value;
         if (data.Count == 0) Details.Remove(Service);
+        await Changed.InvokeAsync();
     }
 
-    private void Set(string key, ChangeEventArgs args)
+    private async Task Set(string key, ChangeEventArgs args)
     {
         var value = args.Value?.ToString();
         if (!Details.TryGetValue(Service, out var data))
@@ -95,5 +97,6 @@
         else if (Fields.Any(f => f.Key == key && f.Options.Any(o => o.Value == value))) data[key] = value;
         if (key == "FoilColour" && value != "Other") data.Remove("FoilColourCustom");
         if (data.Count == 0) Details.Remove(Service);
+        await Changed.InvokeAsync();
     }
 }

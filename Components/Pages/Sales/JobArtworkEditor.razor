@@ -179,6 +179,7 @@
     }
 
     public bool HasPendingChanges => pendingArtworks.Count > 0 || removedPaths.Count > 0;
+    public bool HasPendingUploads => pendingArtworks.Count > 0;
 
     public bool HasArtworkAfterChanges =>
         ExistingFiles.Count(x => !removedPaths.Contains(x.RelativePath) &&
@@ -309,7 +310,7 @@
     /// returned references. Old files are DETACHED, not deleted, to preserve
     /// previously issued approval proofs and historical document links.
     /// </summary>
-    public async Task<List<JobArtworkFile>> StageForSaveAsync(long requestId, string webRoot)
+    public async Task<List<JobArtworkFile>> StageForSaveAsync(long requestId, string webRoot, bool includeRemovals = true)
     {
         if (!CanEdit)
             throw new InvalidOperationException("Artwork is locked for this job.");
@@ -318,7 +319,7 @@
             throw new InvalidOperationException(Text("Wait until artwork uploads finish before saving.", "پیش از ذخیره منتظر پایان بارگذاری فایل طرح بمانید."));
 
         var updated = ExistingFiles
-            .Where(x => !removedPaths.Contains(x.RelativePath) &&
+            .Where(x => (!includeRemovals || !removedPaths.Contains(x.RelativePath)) &&
                 pendingArtworks.All(p => p.ReplacesPath != x.RelativePath))
             .ToList();
 
@@ -354,13 +355,13 @@
         }
     }
 
-    public void CompleteSave()
+    public void CompleteSave(bool includeRemovals = true)
     {
         freshlyWrittenPaths.Clear();
         foreach (var pending in pendingArtworks) DeleteTempFile(pending.TempPath);
         pendingArtworks.Clear();
         DeleteTempDirectory();
-        removedPaths.Clear();
+        if (includeRemovals) removedPaths.Clear();
         replacingPath = null;
         localError = null;
     }
