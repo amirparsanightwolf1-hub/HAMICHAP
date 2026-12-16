@@ -31,7 +31,7 @@
     <link rel="stylesheet" href="css/jobEdit.css" />
 </HeadContent>
 
-<div class="page-container job-edit-page job-edit-roll">
+<div class="page-container job-edit-page job-edit-roll @(columnLayout ? "job-edit-column" : null)">
     <header class="job-edit-hero">
         <div class="job-edit-hero-intro">
             <div class="job-edit-hero-icon" aria-hidden="true">
@@ -104,12 +104,15 @@
             </button>
         </nav>
 
-        @if (canEditSpecifications)
-        {
-            <p class="small mb-2 @(DraftState == DraftSaveState.Failed ? "text-danger" : "text-muted")" role="status" data-job-draft="@DraftState">
-                @DraftStatusText
-            </p>
-        }
+        <div class="job-edit-toolbar">
+            <JobEditorLayoutToggle @bind-ColumnLayout="columnLayout" />
+            @if (canEditSpecifications)
+            {
+                <p class="small mb-0 @(DraftState == DraftSaveState.Failed ? "text-danger" : "text-muted")" role="status" data-job-draft="@DraftState">
+                    @DraftStatusText
+                </p>
+            }
+        </div>
         <fieldset class="border-0 p-0 m-0 w-100" disabled="@(!canEditSpecifications)">
         <div class="card job-section mb-4" id="job-edit-information">
             <div class="card-header">
@@ -515,6 +518,7 @@
 </div>
 
 @code {
+    private bool columnLayout;
     [Parameter] public long RequestId { get; set; }
 
     [SupplyParameterFromQuery(Name = "quotationId")]

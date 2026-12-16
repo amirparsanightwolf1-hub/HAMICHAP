@@ -3053,6 +3053,9 @@
   <data name="JobEditorEyebrow" xml:space="preserve"><value>Job workspace</value></data>
   <data name="JobEditorOverview" xml:space="preserve"><value>Current job overview</value></data>
   <data name="JobEditorSections" xml:space="preserve"><value>Jump to a section</value></data>
+  <data name="JobEditorLayout" xml:space="preserve"><value>Job editor layout</value></data>
+  <data name="JobEditorTableView" xml:space="preserve"><value>Table view</value></data>
+  <data name="JobEditorColumnView" xml:space="preserve"><value>Column view</value></data>
   <data name="JobEditorArtworkHint" xml:space="preserve"><value>Upload, replace or remove artwork for this item</value></data>
   <data name="JobEditorSaveHeading" xml:space="preserve"><value>Ready to review this item?</value></data>
   <data name="JobEditorSaveHint" xml:space="preserve"><value>Save your changes and open this item's approval proof.</value></data>
