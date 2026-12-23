@@ -285,7 +285,7 @@
                     </div>
 
                     <div class="proof-panel proof-dimensions-panel">
-                        <div class="proof-panel-title">@LocalizationService[request.JobType == SalesJobType.Sheet ? "SheetDimensionsAndCirculation" : "ProofDimensionsAndSizes"]</div>
+                        <div class="proof-panel-title">@LocalizationService[request.JobType == SalesJobType.Sheet ? "ProofPaperDimensionsAndSizes" : "ProofDimensionsAndSizes"]</div>
                         <div class="proof-panel-body">
                             @if (request.JobType == SalesJobType.Roll)
                             {
@@ -302,12 +302,12 @@
                             else
                             {
                                 <div class="proof-kv">
-                                    <span class="proof-kv-label">@LocalizationService["SheetDimensionsCm"]</span>
-                                    <strong class="proof-kv-value" dir="ltr">@sheetDimensions</strong>
+                                    <span class="proof-kv-label">@LocalizationService["BeforeCutDimensions"]</span>
+                                    <strong class="proof-kv-value">@DimensionsBeforeCutSummary</strong>
                                 </div>
                                 <div class="proof-kv">
-                                    <span class="proof-kv-label">@LocalizationService["CirculationCount"]</span>
-                                    <strong class="proof-kv-value">@circulationCount</strong>
+                                    <span class="proof-kv-label">@LocalizationService["AfterCutDimensions"]</span>
+                                    <strong class="proof-kv-value">@DimensionsAfterCutSummary</strong>
                                 </div>
                             }
                         </div>
@@ -576,8 +576,8 @@
     private string JobTitle = "";
     private string PrintingNotes = "";
     private List<KeyValuePair<string, string>> rollDimensions = new();
-    private string sheetDimensions = "";
-    private string circulationCount = "";
+    private string DimensionsBeforeCutSummary = "";
+    private string DimensionsAfterCutSummary = "";
     private List<KeyValuePair<string, string>> technicalDetails = new();
     private List<string> selectedServices = new();
     private Dictionary<string, Dictionary<string, string>> rollFinishingDetails = new();
@@ -746,8 +746,8 @@
                 artworkFiles = spec.ArtworkFiles ?? new();
                 if (artworkFiles.Count == 0 && !string.IsNullOrWhiteSpace(artworkPath))
                     artworkFiles.Add(new JobArtworkFile { RelativePath = artworkPath, OriginalFileName = artworkFileName });
-                sheetDimensions = $"{Fmt(spec.LengthCm)} × {Fmt(spec.WidthCm)}";
-                circulationCount = spec.CirculationCount?.ToString("N0") ?? "—";
+                DimensionsBeforeCutSummary = $"{LocalizationService["DimensionWidth"]} {Fmt(spec.BeforeCutWidthCm)} × {LocalizationService["DimensionLength"]} {Fmt(spec.BeforeCutLengthCm)} cm";
+                DimensionsAfterCutSummary = $"{LocalizationService["DimensionWidth"]} {Fmt(spec.CutWidthCm)} × {LocalizationService["DimensionLength"]} {Fmt(spec.CutLengthCm)} cm";
                 LoadCmykSelections(request.JobSpecificationJson);
                 frontPantoneColors = ReadJsonStringProperty(request.JobSpecificationJson, "FrontPantoneColors");
                 backPantoneColors = ReadJsonStringProperty(request.JobSpecificationJson, "BackPantoneColors");
@@ -758,6 +758,8 @@
                 technicalDetails = new() {
                     new(LocalizationService["Paper"], Empty(spec.PaperType)),
                     new(LocalizationService["Grammage"], spec.Grammage.HasValue ? spec.Grammage + " gsm" : "—"),
+                    new(LocalizationService["PrintRun"], spec.PrintRunSheets?.ToString("N0") ?? "—"),
+                    new(LocalizationService["SheetCount"], spec.SheetCount?.ToString("N0") ?? "—"),
                     new(LocalizationService["ZincPlate"], Empty(spec.Zinc)),
                     new(LocalizationService["Die"], string.IsNullOrWhiteSpace(spec.Die)
                         ? spec.SelectedServices.Contains("قالب") ? LocalizationService["Yes"] : "—"

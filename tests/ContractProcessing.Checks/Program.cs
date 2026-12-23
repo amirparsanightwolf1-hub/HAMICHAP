@@ -1,4 +1,3 @@
-using System.Text.Json;
 using HamiChap_MES_ERP.Data;
 using HamiChap_MES_ERP.Models.Production;
 using HamiChap_MES_ERP.Models.Sales;
@@ -24,23 +23,6 @@ void Reject(Action action, string label)
     catch (InvalidOperationException) { Check(true, label); return; }
     throw new Exception("FAILED (accepted invalid input): " + label);
 }
-var sheet = new SheetJobSpecification
-{
-    BeforeCutLengthCm = 90, BeforeCutWidthCm = 60, PrintRunSheets = 500,
-    CutLengthCm = 45, CutWidthCm = 30, SheetCount = 2000
-};
-Check(sheet is { LengthCm: 45, WidthCm: 30, CirculationCount: 2000 }, "Legacy sheet keeps the finished size and ordered count");
-sheet.SheetsAreCut = false;
-Check(sheet is { LengthCm: 90, WidthCm: 60, CirculationCount: 500 }, "Uncut sheet ignores obsolete cut values");
-sheet.SheetsAreCut = true;
-sheet.LengthCm = 42.5m;
-sheet.CirculationCount = 1250;
-var restored = JsonSerializer.Deserialize<SheetJobSpecification>(JsonSerializer.Serialize(sheet))!;
-Check(restored is { LengthCm: 42.5m, WidthCm: 30, CirculationCount: 1250, SheetCount: null },
-    "Sheet edits survive draft and proof serialization without a second quantity");
-restored.MaterialPlan.Calculate(restored);
-Check(restored.MaterialPlan.NetQuantity == 1250, "Material plan uses the edited circulation count");
-
 var lines = new MaterialLine[]
 {
     new(1, 1, 1, "Paper", "sheet", 10400, 1000, 10500, "", null),

@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace HamiChap_MES_ERP.Models.Sales;
 
 public sealed class SheetJobSpecification
@@ -31,53 +29,19 @@ public sealed class SheetJobSpecification
 
     public int? PrintRunSheets { get; set; }
 
-    // Keep the existing JSON keys for material planning and historical jobs.
+    // Dimensions before cutting.
     public decimal? BeforeCutLengthCm { get; set; }
     public decimal? BeforeCutWidthCm { get; set; }
+
+    // Older specifications derive this choice from their saved cut details.
     public bool? SheetsAreCut { get; set; }
+
+    // Finished dimensions after cutting (existing fields retained for compatibility).
     public decimal? CutLengthCm { get; set; }
     public decimal? CutWidthCm { get; set; }
     public string SheetOrientation { get; set; } = "";
     public int? Grammage { get; set; }
     public int? SheetCount { get; set; }
-
-    // Prefer a complete finished size on older jobs. Never mix two different sizes.
-    private bool UseFinishedSize => SheetsAreCut != false &&
-        ((CutLengthCm is > 0 && CutWidthCm is > 0) ||
-         (BeforeCutLengthCm is null && BeforeCutWidthCm is null));
-
-    [JsonIgnore]
-    public decimal? LengthCm
-    {
-        get => UseFinishedSize ? CutLengthCm : BeforeCutLengthCm;
-        set => SetDimensions(value, WidthCm);
-    }
-
-    [JsonIgnore]
-    public decimal? WidthCm
-    {
-        get => UseFinishedSize ? CutWidthCm : BeforeCutWidthCm;
-        set => SetDimensions(LengthCm, value);
-    }
-
-    private void SetDimensions(decimal? length, decimal? width)
-    {
-        BeforeCutLengthCm = length;
-        BeforeCutWidthCm = width;
-        CutLengthCm = CutWidthCm = null;
-    }
-
-    // Preserve the quantity used for existing order lines until the user edits it.
-    [JsonIgnore]
-    public int? CirculationCount
-    {
-        get => SheetsAreCut != false && SheetCount is > 0 ? SheetCount : PrintRunSheets;
-        set
-        {
-            PrintRunSheets = value;
-            SheetCount = null;
-        }
-    }
 
     // Services, finishings, and print-color choices; pricing workflow remains shared.
     public List<string> SelectedServices { get; set; } = new();
