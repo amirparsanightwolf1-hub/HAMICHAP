@@ -4098,6 +4098,19 @@
   <data name="JobEditorEyebrow" xml:space="preserve">
     <value>محیط مدیریت سفارش</value>
   </data>
+  <data name="JobEditorSummary" xml:space="preserve"><value>خلاصه سفارش</value></data>
+  <data name="JobEditorCustomer" xml:space="preserve"><value>مشتری و مشخصات کار</value></data>
+  <data name="JobEditorProduct" xml:space="preserve"><value>محصول</value></data>
+  <data name="JobEditorProductDetails" xml:space="preserve"><value>تیراژ، ابعاد و جنس</value></data>
+  <data name="JobEditorRollSetup" xml:space="preserve"><value>مشخصات رول</value></data>
+  <data name="JobEditorPrinting" xml:space="preserve"><value>چاپ</value></data>
+  <data name="JobEditorPrintDetails" xml:space="preserve"><value>رنگ‌ها و دستور چاپ</value></data>
+  <data name="JobEditorFinishing" xml:space="preserve"><value>خدمات پس از چاپ</value></data>
+  <data name="JobEditorChecks" xml:space="preserve"><value>کنترل کیفیت</value></data>
+  <data name="JobEditorDelivery" xml:space="preserve"><value>تحویل</value></data>
+  <data name="JobEditorDeliveryDetails" xml:space="preserve"><value>تحویل، پرداخت و توضیحات</value></data>
+  <data name="JobEditorProduction" xml:space="preserve"><value>تولید</value></data>
+  <data name="JobEditorLabelSize" xml:space="preserve"><value>ابعاد لیبل (میلی‌متر)</value></data>
   <data name="JobEditorOverview" xml:space="preserve">
     <value>نمای کلی سفارش جاری</value>
   </data>

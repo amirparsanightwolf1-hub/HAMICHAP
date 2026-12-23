@@ -3051,6 +3051,19 @@
   </data>
   <data name="RepeatThisItem" xml:space="preserve"><value>Repeat this item</value></data>
   <data name="JobEditorEyebrow" xml:space="preserve"><value>Job workspace</value></data>
+  <data name="JobEditorSummary" xml:space="preserve"><value>Order summary</value></data>
+  <data name="JobEditorCustomer" xml:space="preserve"><value>Customer and job</value></data>
+  <data name="JobEditorProduct" xml:space="preserve"><value>Product</value></data>
+  <data name="JobEditorProductDetails" xml:space="preserve"><value>Quantity, size and material</value></data>
+  <data name="JobEditorRollSetup" xml:space="preserve"><value>Roll setup</value></data>
+  <data name="JobEditorPrinting" xml:space="preserve"><value>Printing</value></data>
+  <data name="JobEditorPrintDetails" xml:space="preserve"><value>Colors and printing instructions</value></data>
+  <data name="JobEditorFinishing" xml:space="preserve"><value>Finishing</value></data>
+  <data name="JobEditorChecks" xml:space="preserve"><value>Inspection</value></data>
+  <data name="JobEditorDelivery" xml:space="preserve"><value>Delivery</value></data>
+  <data name="JobEditorDeliveryDetails" xml:space="preserve"><value>Delivery, payment and notes</value></data>
+  <data name="JobEditorProduction" xml:space="preserve"><value>Production</value></data>
+  <data name="JobEditorLabelSize" xml:space="preserve"><value>Label size (mm)</value></data>
   <data name="JobEditorOverview" xml:space="preserve"><value>Current job overview</value></data>
   <data name="JobEditorSections" xml:space="preserve"><value>Jump to a section</value></data>
   <data name="JobEditorLayout" xml:space="preserve"><value>Job editor layout</value></data>

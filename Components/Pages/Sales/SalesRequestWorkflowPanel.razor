@@ -9,7 +9,7 @@
 <div class="card shadow-sm mb-4" id="sales-workflow">
     <div class="card-header">
         <span class="job-edit-section-icon"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span>
-        <strong>@LocalizationService["OrderInformation"]</strong>
+        <strong>@LocalizationService["JobEditorDeliveryDetails"]</strong>
     </div>
     <div class="card-body">
         <dl class="job-workflow-summary">
@@ -50,6 +50,9 @@
                 }
             </div>
             <div class="job-workflow-field">
+                @ChildContent
+            </div>
+            <div class="job-workflow-field job-workflow-notes">
                 <label class="form-label" for="job-workflow-notes"><i class="bi bi-chat-left-text app-field-icon" aria-hidden="true"></i> @LocalizationService["Notes"]</label>
                 @if (IsDraft)
                 {
@@ -68,6 +71,7 @@
     [Parameter, EditorRequired]
     public SalesRequest Request { get; set; } = default!;
 
+    [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public bool CanEdit { get; set; }
     [Parameter] public DateTime? RequestedDeliveryDate { get; set; }
     [Parameter] public EventCallback<DateTime?> RequestedDeliveryDateChanged { get; set; }

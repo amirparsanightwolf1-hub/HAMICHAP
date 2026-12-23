@@ -1,0 +1,37 @@
+@using HamiChap_MES_ERP.Services
+@inject LocalizationService L
+@inject NavigationManager Navigation
+
+<nav class="job-edit-jump-nav" aria-label="@L["JobEditorSections"]">
+    <div class="job-edit-links">
+        <a href="@Href("job-edit-information")">@L["Customer"]</a>
+        <a href="@Href("job-edit-specifications")">@L["JobEditorProduct"]</a>
+        @if (IsRoll)
+        {
+            <a href="@Href("job-edit-roll-setup")">@L["JobEditorRollSetup"]</a>
+        }
+        <a href="@Href("job-edit-printing")">@L["JobEditorPrinting"]</a>
+        <a href="@Href("job-edit-services")">@L["JobEditorFinishing"]</a>
+        <a href="@Href("job-edit-artwork")">@L["ArtworkFiles"]</a>
+        <a href="@Href("job-edit-checks")">@L["JobEditorChecks"]</a>
+        <a href="@Href("sales-workflow")">@L["JobEditorDelivery"]</a>
+        <a href="@Href("job-edit-production")">@L["JobEditorProduction"]</a>
+        <a href="@Href("job-edit-items")">@L["ItemsInThisOrder"]</a>
+    </div>
+    <button type="button" class="job-edit-nav-save" disabled="@Busy" @onclick="Save" aria-label="@SaveLabel" title="@SaveLabel">
+        <i class="bi bi-file-earmark-check" aria-hidden="true"></i>
+        <span>@SaveLabel</span>
+    </button>
+</nav>
+
+@code {
+    [Parameter] public bool IsRoll { get; set; }
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback Save { get; set; }
+
+    private string SaveLabel => L[CanEdit ? "JobEditorQuickSave" : "CustomerApprovalProof"];
+
+    // Preserve the request path and optional quotation ID under the app's base URL.
+    private string Href(string id) => $"{Navigation.Uri.Split('#')[0]}#{id}";
+}

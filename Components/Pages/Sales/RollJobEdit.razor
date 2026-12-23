@@ -68,40 +68,8 @@
     }
     else if (request?.JobType == SalesJobType.Roll)
     {
-        <div class="job-edit-context" aria-label="@LocalizationService["JobEditorOverview"]">
-            <div class="job-edit-context-field">
-                <span>@(LocalizationService.IsPersian ? "شماره کار" : "Job number")</span>
-                <strong><a class="job-reference-link" href="@($"/jobs/{request.Id}")" @onclick:stopPropagation="true">@request.RequestNumber</a> <span class="job-edit-context-date">· @request.RequestDate.ToString("yyyy-MM-dd")</span></strong>
-            </div>
-            <div class="job-edit-context-field">
-                <span>@LocalizationService["Customer"]</span>
-                <strong>@(isCreatingCustomer ? newCustomerProfile.Name : customers.FirstOrDefault(c => c.Id == selectedCustomerId)?.Name ?? request.Customer?.Name ?? "—")</strong>
-            </div>
-            <div class="job-edit-context-field">
-                <span>@LocalizationService["JobTitle"]</span>
-                <strong>@(string.IsNullOrWhiteSpace(spec.JobTitle) ? "—" : spec.JobTitle)</strong>
-            </div>
-            <div class="job-edit-context-status">
-                <span>@LocalizationService["Status"]</span>
-                <strong>@LocalizationService.TranslateEnum(request.Status)</strong>
-            </div>
-        </div>
-
-        <nav class="job-edit-jump-nav" aria-label="@LocalizationService["JobEditorSections"]">
-            <a href="@GetSectionHref("job-edit-information")"><i class="bi bi-person-vcard" aria-hidden="true"></i> @LocalizationService["OrderInformation"]</a>
-            <a href="@GetSectionHref("job-edit-specifications")"><i class="bi bi-sliders" aria-hidden="true"></i> @LocalizationService["LabelSpecifications"]</a>
-            <a href="@GetSectionHref("job-edit-services")"><i class="bi bi-list-check" aria-hidden="true"></i> @LocalizationService["AdditionalServices"]</a>
-            <a href="@GetSectionHref("job-edit-artwork")"><i class="bi bi-images" aria-hidden="true"></i> @LocalizationService["ArtworkFiles"]</a>
-            <a href="@GetSectionHref("job-edit-items")"><i class="bi bi-layers" aria-hidden="true"></i> @LocalizationService["ItemsInThisOrder"]</a>
-            <a href="@GetSectionHref("job-edit-production")"><i class="bi bi-diagram-3" aria-hidden="true"></i> @LocalizationService["RollWorkflowInfo"]</a>
-            <button type="button" class="job-edit-nav-save" disabled="@(isSaving || artworkEditor?.IsReceiving == true)"
-                    @onclick="SaveAndOpenProofAsync">
-                <i class="bi bi-file-earmark-check" aria-hidden="true"></i>
-                @((canEditSpecifications || canEditArtwork)
-                    ? LocalizationService["JobEditorQuickSave"]
-                    : LocalizationService["CustomerApprovalProof"])
-            </button>
-        </nav>
+        <JobEditorNavigation IsRoll="true" CanEdit="@(canEditSpecifications || canEditArtwork)"
+                             Busy="@(isSaving || artworkEditor?.IsReceiving == true)" Save="SaveAndOpenProofAsync" />
 
         <div class="job-edit-toolbar">
             <JobEditorLayoutToggle ColumnLayout="ColumnLayout" ColumnLayoutChanged="ChangeLayoutAsync"
@@ -113,154 +81,248 @@
                 </p>
             }
         </div>
-        <fieldset class="border-0 p-0 m-0 w-100" disabled="@(!canEditSpecifications)">
-        <div class="card job-section mb-4" id="job-edit-information">
-            <div class="card-header">
-                <span class="job-edit-section-icon"><i class="bi bi-person-lines-fill" aria-hidden="true"></i></span>
-                <strong>@LocalizationService["OrderInformation"]</strong>
-            </div>
-            <div class="card-body">
-                <div class="order-info-grid">
-                    <label class="form-label"><i class="bi bi-person app-field-icon" aria-hidden="true"></i> @LocalizationService["Customer"]</label>
-                    <div>
-                        @if (!isCreatingCustomer)
-                        {
-                            <select class="form-select" @bind="selectedCustomerId" @bind:after="DraftChanged" disabled="@(TargetQuotationId.HasValue || request.Status != SalesRequestStatus.Draft)">
-                                <option value="0">@LocalizationService["SelectExistingCustomerPrompt"]</option>
-                                @foreach (var customer in customers)
-                                {
-                                    <option value="@customer.Id">@customer.Code - @customer.Name</option>
-                                }
-                            </select>
-                            @if (canCreateCustomer)
-                            {
-                                <button type="button" class="btn btn-link px-0" disabled="@(TargetQuotationId.HasValue || request.Status != SalesRequestStatus.Draft)" @onclick="StartNewCustomer">
-                                    @LocalizationService["CreateNewCustomer"]
-                                </button>
-                            }
-                        }
-                        else
-                        {
-                            <div class="d-flex align-items-center gap-2">
-                                <span class="form-control bg-light">@LocalizationService["NewCustomer"]</span>
-                                <button type="button" class="btn btn-outline-secondary text-nowrap" @onclick="SelectExistingCustomer">
-                                    @LocalizationService["SelectExisting"]
-                                </button>
-                            </div>
-                        }
-                    </div>
 
-                    @if (isCreatingCustomer)
-                    {
-                        <div style="grid-column:1 / -1"><CustomerProfileFields Profile="newCustomerProfile" IdPrefix="roll-new-customer" Changed="DraftChanged" /></div>
-                    }
-
-                    <label class="form-label"><i class="bi bi-tag app-field-icon" aria-hidden="true"></i> @LocalizationService["JobTitle"]</label>
-                    <input class="form-control" @bind="spec.JobTitle" @bind:event="oninput" @bind:after="DraftChanged" />
-                    @if (canEditSpecifications)
-                    {
-                        <div style="grid-column: 1 / -1;">
-                            <ExistingJobTitlePrompt CurrentRequestId="@RequestId"
-                                                    CustomerId="@(isCreatingCustomer ? 0 : selectedCustomerId)"
-                                                    JobType="SalesJobType.Roll"
-                                                    JobTitle="@spec.JobTitle"
-                                                    TargetQuotationId="@TargetQuotationId" />
+        <div class="job-edit-body">
+            <JobEditorSummary @key="RequestId" Request="request" Roll="spec" DeliveryDate="jobDeliveryDate"
+                              CustomerName="@SelectedCustomerName"
+                              ColorCount="PlateCount" Services="@SelectedServiceNames" />
+            <div class="job-edit-fields">
+                <fieldset class="border-0 p-0 m-0 w-100" disabled="@(!canEditSpecifications || isSaving)">
+                    <div class="card job-section mb-4" id="job-edit-information">
+                        <div class="card-header">
+                            <span class="job-edit-section-icon"><i class="bi bi-person-lines-fill" aria-hidden="true"></i></span>
+                            <strong>@LocalizationService["JobEditorCustomer"]</strong>
                         </div>
-                    }
-
-                </div>
-            </div>
-        </div>
-
-        </fieldset>
-
-        <fieldset class="border-0 p-0 m-0 w-100" disabled="@(!canEditSpecifications)">
-
-        <div class="card job-section mb-4" id="job-edit-specifications">
-            <div class="card-header">
-                <span class="job-edit-section-icon"><i class="bi bi-sliders" aria-hidden="true"></i></span>
-                <strong>@LocalizationService["LabelSpecifications"]</strong>
-            </div>
-            <div class="card-body">
-                <div class="label-specifications-grid">
-                    <div class="label-specification-field">
-                        <label><i class="bi bi-arrow-down-up app-field-icon" aria-hidden="true"></i> @LocalizationService["LabelPull"]</label>
-                        <input type="number" step="any" class="form-control" @bind="spec.LabelPull" @bind:event="oninput" @bind:after="DraftChanged" />
-                    </div>
-                    <div class="label-specification-field">
-                        <label><i class="bi bi-arrow-left-right app-field-icon" aria-hidden="true"></i> @LocalizationService["LabelWidth"]</label>
-                        <input type="number" step="any" class="form-control" @bind="spec.LabelWidth" @bind:event="oninput" @bind:after="DraftChanged" />
-                    </div>
-                    <div class="label-specification-field">
-                        <label><i class="bi bi-distribute-vertical app-field-icon" aria-hidden="true"></i> @LocalizationService["GapBetweenLabels"]</label>
-                        <input type="number" step="any" class="form-control" @bind="spec.GapBetweenLabels" @bind:event="oninput" @bind:after="DraftChanged" />
-                    </div>
-                    <div class="label-specification-field job-edit-quantity-field">
-                        <label><i class="bi bi-123 app-field-icon" aria-hidden="true"></i> @LocalizationService["LabelQuantity"]</label>
-                        <input type="number" step="any" class="form-control" @bind="spec.LabelQuantity" @bind:event="oninput" @bind:after="DraftChanged" />
-                    </div>
-                    <div class="label-specification-field">
-                        <label><i class="bi bi-layers app-field-icon" aria-hidden="true"></i> @LocalizationService["PaperTypeMaterial"]</label>
-                        <div>
-                            <input class="form-control" list="roll-paper-types" @bind="spec.PaperType" @bind:event="oninput" @bind:after="DraftChanged" placeholder="@LocalizationService["SelectOrEnterMaterial"]" />
-                            <datalist id="roll-paper-types">
-                                <option value="گلاسه"></option>
-                                <option value="نیمه گلاسه"></option>
-                                <option value="متالایز"></option>
-                                <option value="PVC"></option>
-                                <option value="حرارتی"></option>
-                                <option value="کاغذی"></option>
-                                <option value="شفاف"></option>
-                                <option value="صدفی"></option>
-                            </datalist>
-                            <small class="text-muted">@LocalizationService["SelectStandardOrEnterMaterial"]</small>
-                        </div>
-                    </div>
-                    <div class="label-specification-field">
-                        <label><i class="bi bi-palette app-field-icon" aria-hidden="true"></i> @LocalizationService["ColorCount"]</label>
-                        <input class="form-control" value="@PlateCount" readonly />
-                    </div>
-                    <div class="label-specification-field">
-                        <label for="roll-plate-count"><i class="bi bi-grid-3x3 app-field-icon" aria-hidden="true"></i> @ToolingText("Printing plate count", "تعداد زینک")</label>
-                     <div class="input-group">
-                         <input type="number" id="roll-plate-count" class="form-control" min="0" step="1" @bind="EditablePlateCount" @bind:event="oninput" @bind:after="DraftChanged" />
-                         <button type="button" class="btn btn-outline-secondary" @onclick="ResetPlateCount"
-                                 title="@ToolingText("Reset to calculated plate count", "بازگشت به تعداد محاسبه‌شده")"
-                                 aria-label="@ToolingText("Reset to calculated plate count", "بازگشت به تعداد محاسبه‌شده")">
-                             <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
-                         </button>
-                     </div>
-                    </div>
-                    <div class="label-specification-field">
-                        <label><i class="bi bi-chat-left-text app-field-icon" aria-hidden="true"></i> @LocalizationService["PrintingNotes"]</label>
-                        <input class="form-control" @bind="spec.PrintingNotes" @bind:event="oninput" @bind:after="DraftChanged" placeholder="@LocalizationService["RollPrintingNotesHint"]" />
-                    </div>
-                    <div class="col-12">
-                        <div class="roll-colors-layout">
-                            <section class="cmyk-panel">
-                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                                    <strong>@LocalizationService["RollCmykColors"]</strong>
-                                    <span class="text-muted small">@LocalizationService["RollCmykHint"]</span>
-                                </div>
-                                <div class="cmyk-options">
-                                    @foreach (var color in CmykColors)
+                        <div class="card-body">
+                            <div class="order-info-grid">
+                                <label class="form-label" for="job-customer"><i class="bi bi-person app-field-icon" aria-hidden="true"></i> @LocalizationService["Customer"]</label>
+                                <div>
+                                    @if (!isCreatingCustomer)
                                     {
-                                        <button type="button" class="cmyk-option @(frontCmykColors.Contains(color.Key) ? "selected" : "")"
-                                                aria-pressed="@frontCmykColors.Contains(color.Key)"
-                                                @onclick="() => ToggleCmykColor(frontCmykColors, color.Key)">
-                                            <span class="cmyk-letter @color.Css">@color.Key</span>
-                                            <span>@LocalizationService[color.LocalizationKey]</span>
-                                        </button>
+                                        <select id="job-customer" class="form-select" @bind="selectedCustomerId" @bind:after="DraftChanged" disabled="@(TargetQuotationId.HasValue || request.Status != SalesRequestStatus.Draft)">
+                                            <option value="0">@LocalizationService["SelectExistingCustomerPrompt"]</option>
+                                            @foreach (var customer in customers)
+                                            {
+                                                <option value="@customer.Id">@customer.Code - @customer.Name</option>
+                                            }
+                                        </select>
+                                        @if (canCreateCustomer)
+                                        {
+                                            <button type="button" class="btn btn-link px-0" disabled="@(TargetQuotationId.HasValue || request.Status != SalesRequestStatus.Draft)" @onclick="StartNewCustomer">
+                                                @LocalizationService["CreateNewCustomer"]
+                                            </button>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="form-control bg-light">@LocalizationService["NewCustomer"]</span>
+                                            <button type="button" class="btn btn-outline-secondary text-nowrap" @onclick="SelectExistingCustomer">
+                                                @LocalizationService["SelectExisting"]
+                                            </button>
+                                        </div>
                                     }
                                 </div>
-                                <div class="small text-muted mt-2">@LocalizationService["Selected"]:
-                                    @(frontCmykColors.Count == 0 ? LocalizationService["None"] : string.Join(" · ", CmykColors.Where(c => frontCmykColors.Contains(c.Key)).Select(c => c.Key)))
+
+                                @if (isCreatingCustomer)
+                                {
+                                    <div style="grid-column:1 / -1"><CustomerProfileFields Profile="newCustomerProfile" IdPrefix="roll-new-customer" Changed="DraftChanged" /></div>
+                                }
+
+                                <label class="form-label" for="job-title"><i class="bi bi-tag app-field-icon" aria-hidden="true"></i> @LocalizationService["JobTitle"]</label>
+                                <input class="form-control" id="job-title" @bind="spec.JobTitle" @bind:event="oninput" @bind:after="DraftChanged" />
+                                @if (canEditSpecifications)
+                                {
+                                    <div style="grid-column: 1 / -1;">
+                                        <ExistingJobTitlePrompt CurrentRequestId="@RequestId"
+                                                                CustomerId="@(isCreatingCustomer ? 0 : selectedCustomerId)"
+                                                                JobType="SalesJobType.Roll"
+                                                                JobTitle="@spec.JobTitle"
+                                                                TargetQuotationId="@TargetQuotationId" />
+                                    </div>
+                                }
+
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card job-section mb-4" id="job-edit-specifications">
+                        <div class="card-header">
+                            <span class="job-edit-section-icon"><i class="bi bi-bounding-box" aria-hidden="true"></i></span>
+                            <strong>@LocalizationService["JobEditorProductDetails"]</strong>
+                        </div>
+                        <div class="card-body">
+                            <div class="label-specifications-grid">
+                                <div class="label-specification-field job-edit-quantity-field">
+                                    <label for="roll-quantity"><i class="bi bi-123 app-field-icon" aria-hidden="true"></i> @LocalizationService["LabelQuantity"]</label>
+                                    <input type="number" id="roll-quantity" step="1" class="form-control" @bind="spec.LabelQuantity" @bind:event="oninput" @bind:after="DraftChanged" />
                                 </div>
-                            </section>
+                                <div class="label-specification-field">
+                                    <label for="roll-pull"><i class="bi bi-arrow-down-up app-field-icon" aria-hidden="true"></i> @LocalizationService["LabelPull"]</label>
+                                    <input id="roll-pull" type="number" step="any" class="form-control" @bind="spec.LabelPull" @bind:event="oninput" @bind:after="DraftChanged" />
+                                </div>
+                                <div class="label-specification-field">
+                                    <label for="roll-width"><i class="bi bi-arrow-left-right app-field-icon" aria-hidden="true"></i> @LocalizationService["LabelWidth"]</label>
+                                    <input id="roll-width" type="number" step="any" class="form-control" @bind="spec.LabelWidth" @bind:event="oninput" @bind:after="DraftChanged" />
+                                </div>
+                                <div class="label-specification-field">
+                                    <label for="roll-gap"><i class="bi bi-distribute-vertical app-field-icon" aria-hidden="true"></i> @LocalizationService["GapBetweenLabels"]</label>
+                                    <input id="roll-gap" type="number" step="any" class="form-control" @bind="spec.GapBetweenLabels" @bind:event="oninput" @bind:after="DraftChanged" />
+                                </div>
+                                <div class="label-specification-field">
+                                    <label for="roll-material"><i class="bi bi-layers app-field-icon" aria-hidden="true"></i> @LocalizationService["PaperTypeMaterial"]</label>
+                                    <div>
+                                        <input id="roll-material" class="form-control" list="roll-paper-types" @bind="spec.PaperType" @bind:event="oninput" @bind:after="DraftChanged" placeholder="@LocalizationService["SelectOrEnterMaterial"]" />
+                                        <datalist id="roll-paper-types">
+                                            <option value="گلاسه"></option>
+                                            <option value="نیمه گلاسه"></option>
+                                            <option value="متالایز"></option>
+                                            <option value="PVC"></option>
+                                            <option value="حرارتی"></option>
+                                            <option value="کاغذی"></option>
+                                            <option value="شفاف"></option>
+                                            <option value="صدفی"></option>
+                                        </datalist>
+                                        <small class="text-muted">@LocalizationService["SelectStandardOrEnterMaterial"]</small>
+                                    </div>
+                                </div>
+                                <div class="label-specification-field">
+                                    <label for="roll-diameter"><i class="bi bi-disc app-field-icon" aria-hidden="true"></i> @LocalizationService["RollDiameter"]</label>
+                                    <input id="roll-diameter" type="number" step="any" class="form-control" @bind="spec.RollDiameter" @bind:event="oninput" @bind:after="DraftChanged" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
 
-                            <JobPantonePicker Colors="spec.PantoneColors" IdPrefix="roll-pantone" Input="frontPantoneInput" Changed="DraftChanged" />
+                    <div class="card job-section mb-4" id="job-edit-roll-setup">
+                        <div class="card-header">
+                            <span class="job-edit-section-icon"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></span>
+                            <strong>@LocalizationService["JobEditorRollSetup"]</strong>
+                        </div>
+                        <div class="card-body">
+                            <div class="label-specifications-grid">
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold">@ToolingText("Gluing method (choose one)", "روش چسبانی (یکی را انتخاب کنید)") <span class="text-danger">*</span></label>
+                                    <div class="d-flex flex-wrap gap-3" role="radiogroup" aria-required="true">
+                                        <label class="form-check job-edit-toggle-chip">
+                                            <input class="form-check-input" type="radio" name="roll-gluing-method" value="Hand"
+                                                   checked="@IsHandGluingSelected" required @onchange="ChooseHandGluing" />
+                                            <span class="form-check-label">@LocalizationService["HandGluing"]</span>
+                                        </label>
+                                        <label class="form-check job-edit-toggle-chip">
+                                            <input class="form-check-input" type="radio" name="roll-gluing-method" value="Machine"
+                                                   checked="@IsMachineGluingSelected" required @onchange="ChooseMachineGluing" />
+                                            <span class="form-check-label">@LocalizationService["MachineGluing"]</span>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold"><i class="bi bi-arrow-repeat app-field-icon" aria-hidden="true"></i> @LocalizationService["RollOrientationUnwindDirection"]@if (spec.MachineGluing) { <span class="text-danger">*</span> }</label>
+                                    <div class="text-muted small mb-2">
+                                        @LocalizationService["ChooseRollOrientation"]
+                                        @if (spec.MachineGluing)
+                                        {
+                                            <span class="text-danger">@ToolingText(" (required for machine gluing)", " (برای چسبانی ماشینی الزامی است)")</span>
+                                        }
+                                    </div>
+                                    <div class="orientation-grid orientation-grid-four" role="group"
+                                         aria-label="@LocalizationService["RollOrientationUnwindDirection"]">
+                                        @foreach (var choice in RollOrientationChoices.All)
+                                        {
+                                            var option = choice.Value;
+                                            <button type="button"
+                                                    @key="option"
+                                                    class="orientation-option @(spec.RollOrientation == option ? "selected" : "")"
+                                                    aria-label="@LocalizationService[choice.LocalizationKey]"
+                                                    aria-pressed="@(spec.RollOrientation == option)"
+                                                    @onclick="() => ChooseOrientation(option)">
+                                                <img src="@choice.ImagePath"
+                                                     alt="@LocalizationService[choice.LocalizationKey]"
+                                                     class="orientation-picture" loading="lazy" />
+                                                <span class="orientation-caption">@LocalizationService[choice.LocalizationKey]</span>
+                                                @if (spec.RollOrientation == option)
+                                                {
+                                                    <span class="orientation-check"><i class="bi bi-check-circle-fill"></i> @LocalizationService["Selected"]</span>
+                                                }
+                                            </button>
+                                        }
+                                    </div>
+                                    @if (RollOrientationChoices.IsLegacy(spec.RollOrientation))
+                                    {
+                                        <div class="alert alert-warning small mt-3 mb-0" role="status">
+                                            @LocalizationService["RollOrientationLegacyNotice"]
+                                            (@LocalizationService["RollOrientationOption"] @spec.RollOrientation)
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
 
-                            <section class="cmyk-panel roll-delam-relam-panel">
+                    <div class="card job-section mb-4" id="job-edit-printing">
+                        <div class="card-header">
+                            <span class="job-edit-section-icon"><i class="bi bi-palette" aria-hidden="true"></i></span>
+                            <strong>@LocalizationService["JobEditorPrintDetails"]</strong>
+                        </div>
+                        <div class="card-body">
+                            <div class="label-specifications-grid">
+                                <div class="col-12">
+                                    <div class="roll-colors-layout">
+                                        <section class="cmyk-panel">
+                                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                                <strong>@LocalizationService["RollCmykColors"]</strong>
+                                                <span class="text-muted small">@LocalizationService["RollCmykHint"]</span>
+                                            </div>
+                                            <div class="cmyk-options">
+                                                @foreach (var color in CmykColors)
+                                                {
+                                                    <button type="button" class="cmyk-option @(frontCmykColors.Contains(color.Key) ? "selected" : "")"
+                                                            aria-pressed="@frontCmykColors.Contains(color.Key)"
+                                                            @onclick="() => ToggleCmykColor(frontCmykColors, color.Key)">
+                                                        <span class="cmyk-letter @color.Css">@color.Key</span>
+                                                        <span>@LocalizationService[color.LocalizationKey]</span>
+                                                    </button>
+                                                }
+                                            </div>
+                                            <div class="small text-muted mt-2">@LocalizationService["Selected"]:
+                                                @(frontCmykColors.Count == 0 ? LocalizationService["None"] : string.Join(" · ", CmykColors.Where(c => frontCmykColors.Contains(c.Key)).Select(c => c.Key)))
+                                            </div>
+                                        </section>
+
+                                        <JobPantonePicker Colors="spec.PantoneColors" IdPrefix="roll-pantone" Input="frontPantoneInput" Changed="DraftChanged" />
+                                    </div>
+                                </div>
+                                <div class="label-specification-field">
+                                    <label><i class="bi bi-palette app-field-icon" aria-hidden="true"></i> @LocalizationService["ColorCount"]</label>
+                                    <input class="form-control" value="@PlateCount" readonly />
+                                </div>
+                                <div class="label-specification-field">
+                                    <label for="roll-plate-count"><i class="bi bi-grid-3x3 app-field-icon" aria-hidden="true"></i> @ToolingText("Printing plate count", "تعداد زینک")</label>
+                                 <div class="input-group">
+                                     <input type="number" id="roll-plate-count" class="form-control" min="0" step="1" @bind="EditablePlateCount" @bind:event="oninput" @bind:after="DraftChanged" />
+                                     <button type="button" class="btn btn-outline-secondary" @onclick="ResetPlateCount"
+                                             title="@ToolingText("Reset to calculated plate count", "بازگشت به تعداد محاسبه‌شده")"
+                                             aria-label="@ToolingText("Reset to calculated plate count", "بازگشت به تعداد محاسبه‌شده")">
+                                         <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                                     </button>
+                                 </div>
+                                </div>
+                                <div class="label-specification-field">
+                                    <label for="roll-printing-notes"><i class="bi bi-chat-left-text app-field-icon" aria-hidden="true"></i> @LocalizationService["PrintingNotes"]</label>
+                                    <input id="roll-printing-notes" class="form-control" @bind="spec.PrintingNotes" @bind:event="oninput" @bind:after="DraftChanged" placeholder="@LocalizationService["RollPrintingNotesHint"]" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card job-section mb-4" id="job-edit-services">
+                        <div class="card-header">
+                            <span class="job-edit-section-icon"><i class="bi bi-list-check" aria-hidden="true"></i></span>
+                            <strong>@LocalizationService["JobEditorFinishing"]</strong>
+                            <span class="text-muted ms-2">(@LocalizationService["MultipleOptionsCanBeSelected"])</span>
+                        </div>
+                        <div class="card-body">
+                            <section class="cmyk-panel roll-delam-relam-panel mb-3">
                                 <label class="form-check">
                                     <input class="form-check-input" type="checkbox"
                                            checked="@spec.SelectedServices.Contains(RollFinishingServices.DelamRelamServiceValue)"
@@ -274,216 +336,152 @@
                                                required placeholder="@ToolingText("Enter a colour or Pantone reference", "رنگ یا کد پنتون را وارد کنید")" />
                                 }
                             </section>
-                        </div>
-                    </div>
-                    <div class="label-specification-field">
-                        <label><i class="bi bi-disc app-field-icon" aria-hidden="true"></i> @LocalizationService["RollDiameter"]</label>
-                        <input type="number" step="any" class="form-control" @bind="spec.RollDiameter" @bind:event="oninput" @bind:after="DraftChanged" />
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label fw-semibold"><i class="bi bi-arrow-repeat app-field-icon" aria-hidden="true"></i> @LocalizationService["RollOrientationUnwindDirection"]@if (spec.MachineGluing) { <span class="text-danger">*</span> }</label>
-                        <div class="text-muted small mb-2">
-                            @LocalizationService["ChooseRollOrientation"]
-                            @if (spec.MachineGluing)
-                            {
-                                <span class="text-danger">@ToolingText(" (required for machine gluing)", " (برای چسبانی ماشینی الزامی است)")</span>
-                            }
-                        </div>
-                        <div class="orientation-grid orientation-grid-four" role="group"
-                             aria-label="@LocalizationService["RollOrientationUnwindDirection"]">
-                            @foreach (var choice in RollOrientationChoices.All)
-                            {
-                                var option = choice.Value;
-                                <button type="button"
-                                        @key="option"
-                                        class="orientation-option @(spec.RollOrientation == option ? "selected" : "")"
-                                        aria-label="@LocalizationService[choice.LocalizationKey]"
-                                        aria-pressed="@(spec.RollOrientation == option)"
-                                        @onclick="() => ChooseOrientation(option)">
-                                    <img src="@choice.ImagePath"
-                                         alt="@LocalizationService[choice.LocalizationKey]"
-                                         class="orientation-picture" loading="lazy" />
-                                    <span class="orientation-caption">@LocalizationService[choice.LocalizationKey]</span>
-                                    @if (spec.RollOrientation == option)
-                                    {
-                                        <span class="orientation-check"><i class="bi bi-check-circle-fill"></i> @LocalizationService["Selected"]</span>
-                                    }
-                                </button>
-                            }
-                        </div>
-                        @if (RollOrientationChoices.IsLegacy(spec.RollOrientation))
-                        {
-                            <div class="alert alert-warning small mt-3 mb-0" role="status">
-                                @LocalizationService["RollOrientationLegacyNotice"]
-                                (@LocalizationService["RollOrientationOption"] @spec.RollOrientation)
-                            </div>
-                        }
-                    </div>
-
-                    <div class="col-12">
-                        <label class="form-label fw-semibold">@ToolingText("Gluing method (choose one)", "روش چسبانی (یکی را انتخاب کنید)") <span class="text-danger">*</span></label>
-                        <div class="d-flex flex-wrap gap-3" role="radiogroup" aria-required="true">
-                            <label class="form-check job-edit-toggle-chip">
-                                <input class="form-check-input" type="radio" name="roll-gluing-method" value="Hand"
-                                       checked="@IsHandGluingSelected" required @onchange="ChooseHandGluing" />
-                                <span class="form-check-label">@LocalizationService["HandGluing"]</span>
-                            </label>
-                            <label class="form-check job-edit-toggle-chip">
-                                <input class="form-check-input" type="radio" name="roll-gluing-method" value="Machine"
-                                       checked="@IsMachineGluingSelected" required @onchange="ChooseMachineGluing" />
-                                <span class="form-check-label">@LocalizationService["MachineGluing"]</span>
-                            </label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="card job-section mb-4">
-            <div class="card-header">
-                <span class="job-edit-section-icon"><i class="bi bi-person-check" aria-hidden="true"></i></span>
-                <strong>@ToolingText("Inspector / sample", "بازرس / نمونه")</strong>
-            </div>
-            <div class="card-body">
-                <div class="row g-3 align-items-center">
-                    <div class="col-12">
-                        <span class="fw-semibold">@ToolingText("Does this job have an inspector, a sample, or both?", "آیا این کار بازرس، نمونه یا هر دو را دارد؟")</span>
-                    </div>
-                    <div class="col-sm-6">
-                        <label class="form-check job-edit-toggle-chip">
-                            <InputCheckbox class="form-check-input" @bind-Value="spec.HasInspector" @bind-Value:after="DraftChanged" />
-                            <span class="form-check-label">@ToolingText("Inspector assigned", "بازرس تعیین شده")</span>
-                        </label>
-                    </div>
-                    <div class="col-sm-6">
-                        <label class="form-check job-edit-toggle-chip">
-                            <InputCheckbox class="form-check-input" @bind-Value="spec.HasSample" @bind-Value:after="DraftChanged" />
-                            <span class="form-check-label">@ToolingText("Sample required", "نمونه لازم است")</span>
-                        </label>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="card job-section mb-4" id="job-edit-services">
-            <div class="card-header">
-                <span class="job-edit-section-icon"><i class="bi bi-list-check" aria-hidden="true"></i></span>
-                <strong>@LocalizationService["AdditionalServices"]</strong>
-                <span class="text-muted ms-2">(@LocalizationService["MultipleOptionsCanBeSelected"])</span>
-            </div>
-            <div class="card-body">
-                <div class="row g-3">
-                    @foreach (var group in RollFinishingServices.Groups)
-                    {
-                        <div class="col-12 col-xl-6" @key="group.TitleKey">
-                            <section class="border rounded p-3 h-100">
-                                <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-                                    <h6 class="mb-0 fw-semibold">@LocalizationService[group.TitleKey]</h6>
-                                    <span class="badge bg-light text-dark border">
-                                        @group.Services.Count(x => spec.SelectedServices.Contains(x.Value)) / @group.Services.Count
-                                    </span>
-                                </div>
-                                <div class="row g-3">
-                                    @foreach (var service in group.Services)
-                                    {
-                                        var serviceId = "roll-service-" + service.LabelKey;
-                                        <div class="col-sm-6" @key="service.Value">
-                                            <div class="form-check">
-                                                <input id="@serviceId" class="form-check-input" type="checkbox"
-                                                       checked="@spec.SelectedServices.Contains(service.Value)"
-                                                       @onchange="args => ToggleService(service.Value, args)" />
-                                                <label class="form-check-label" for="@serviceId">
-                                                    @LocalizationService[service.LabelKey]
-                                                </label>
+                            <div class="row g-3">
+                                @foreach (var group in RollFinishingServices.Groups)
+                                {
+                                    <div class="col-12 col-xl-6" @key="group.TitleKey">
+                                        <section class="border rounded p-3 h-100">
+                                            <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                                                <h6 class="mb-0 fw-semibold">@LocalizationService[group.TitleKey]</h6>
+                                                <span class="badge bg-light text-dark border">
+                                                    @group.Services.Count(x => spec.SelectedServices.Contains(x.Value)) / @group.Services.Count
+                                                </span>
                                             </div>
-                                            @if (RequiresTooling(service.Value) && spec.SelectedServices.Contains(service.Value))
-                                            {
-                                                <div class="mt-2 mb-2">
-                                                    <label class="form-label small" for="@(serviceId + "-provider")">@ToolingText("Who provides the die / mould?", "تأمین‌کننده قالب")</label>
-                                                    <select id="@(serviceId + "-provider")" class="form-select form-select-sm" value="@GetToolingProvider(service.Value)"
-                                                            @onchange="args => SetToolingProvider(service.Value, args)">
-                                                        <option value="">@ToolingText("Select provider", "انتخاب تأمین‌کننده")</option>
-                                                        <option value="Factory">@ToolingText("Factory", "کارخانه")</option>
-                                                        <option value="Customer">@ToolingText("Customer", "مشتری")</option>
-                                                    </select>
-                                                </div>
-                                            }
-                                            @if (spec.SelectedServices.Contains(service.Value))
-                                            {
-                                                <JobFinishingDetails Group="@group.TitleKey" Service="@service.Value" IdPrefix="@serviceId" Details="spec.FinishingDetails" Changed="DraftChanged" IsRoll="true" />
-                                            }
-                                        </div>
-                                    }
-                                </div>
-                            </section>
+                                            <div class="row g-3">
+                                                @foreach (var service in group.Services)
+                                                {
+                                                    var serviceId = "roll-service-" + service.LabelKey;
+                                                    <div class="col-sm-6" @key="service.Value">
+                                                        <div class="form-check">
+                                                            <input id="@serviceId" class="form-check-input" type="checkbox"
+                                                                   checked="@spec.SelectedServices.Contains(service.Value)"
+                                                                   @onchange="args => ToggleService(service.Value, args)" />
+                                                            <label class="form-check-label" for="@serviceId">
+                                                                @LocalizationService[service.LabelKey]
+                                                            </label>
+                                                        </div>
+                                                        @if (RequiresTooling(service.Value) && spec.SelectedServices.Contains(service.Value))
+                                                        {
+                                                            <div class="mt-2 mb-2">
+                                                                <label class="form-label small" for="@(serviceId + "-provider")">@ToolingText("Who provides the die / mould?", "تأمین‌کننده قالب")</label>
+                                                                <select id="@(serviceId + "-provider")" class="form-select form-select-sm" value="@GetToolingProvider(service.Value)"
+                                                                        @onchange="args => SetToolingProvider(service.Value, args)">
+                                                                    <option value="">@ToolingText("Select provider", "انتخاب تأمین‌کننده")</option>
+                                                                    <option value="Factory">@ToolingText("Factory", "کارخانه")</option>
+                                                                    <option value="Customer">@ToolingText("Customer", "مشتری")</option>
+                                                                </select>
+                                                            </div>
+                                                        }
+                                                        @if (spec.SelectedServices.Contains(service.Value))
+                                                        {
+                                                            <JobFinishingDetails Group="@group.TitleKey" Service="@service.Value" IdPrefix="@serviceId" Details="spec.FinishingDetails" Changed="DraftChanged" IsRoll="true" />
+                                                        }
+                                                    </div>
+                                                }
+                                            </div>
+                                        </section>
+                                    </div>
+                                }
+                            </div>
                         </div>
-                    }
+                    </div>
+                </fieldset>
+
+                <div class="card job-section mb-4" id="job-edit-artwork">
+                    <div class="card-header">
+                        <span class="job-edit-section-icon"><i class="bi bi-images" aria-hidden="true"></i></span>
+                        <strong>@LocalizationService["ArtworkFiles"]</strong>
+                        <span class="job-edit-section-hint">@LocalizationService["JobEditorArtworkHint"]</span>
+                    </div>
+                    <div class="card-body">
+                        <JobArtworkEditor @key="RequestId" @ref="artworkEditor"
+                                          SavedFiles="@spec.ArtworkFiles"
+                                          LegacyPath="@spec.ArtworkRelativePath"
+                                          LegacyName="@spec.ArtworkOriginalFileName"
+                                          CanEdit="@canEditArtwork" ParentSaving="@isSaving"
+                                          ReceivingChanged="@OnArtworkReceivingChanged" />
+                    </div>
+                </div>
+
+                <fieldset class="border-0 p-0 m-0 w-100" disabled="@(!canEditSpecifications || isSaving)">
+                    <div class="card job-section mb-4" id="job-edit-checks">
+                        <div class="card-header">
+                            <span class="job-edit-section-icon"><i class="bi bi-person-check" aria-hidden="true"></i></span>
+                            <strong>@ToolingText("Inspector / sample", "بازرس / نمونه")</strong>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-3 align-items-center">
+                                <div class="col-12">
+                                    <span class="fw-semibold">@ToolingText("Does this job have an inspector, a sample, or both?", "آیا این کار بازرس، نمونه یا هر دو را دارد؟")</span>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-check job-edit-toggle-chip">
+                                        <InputCheckbox class="form-check-input" @bind-Value="spec.HasInspector" @bind-Value:after="DraftChanged" />
+                                        <span class="form-check-label">@ToolingText("Inspector assigned", "بازرس تعیین شده")</span>
+                                    </label>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-check job-edit-toggle-chip">
+                                        <InputCheckbox class="form-check-input" @bind-Value="spec.HasSample" @bind-Value:after="DraftChanged" />
+                                        <span class="form-check-label">@ToolingText("Sample required", "نمونه لازم است")</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <SalesRequestWorkflowPanel Request="request" CanEdit="@(canEditSpecifications && !isSaving)"
+                                           @bind-RequestedDeliveryDate="jobDeliveryDate" @bind-RequestedDeliveryDate:after="DraftChanged"
+                                           @bind-Notes="jobNotes" @bind-Notes:after="DraftChanged">
+                    <label class="form-label" for="workflow-SettlementMethod">@LocalizationService["JobBoardFieldSettlementMethod"]</label>
+                    <input id="workflow-SettlementMethod" class="form-control" disabled="@(!canEditSpecifications || isSaving)"
+                           @bind='workflowFields["SettlementMethod"]' @bind:event="oninput" @bind:after="DraftChanged" />
+                </SalesRequestWorkflowPanel>
+
+                <fieldset class="border-0 p-0 m-0 w-100" disabled="@(!canEditSpecifications || isSaving)">
+                    <div class="card job-section mb-4" id="job-edit-production">
+                        <div class="card-header">
+                            <span class="job-edit-section-icon"><i class="bi bi-diagram-3" aria-hidden="true"></i></span>
+                            <strong>@LocalizationService["JobEditorProduction"]</strong>
+                        </div>
+                        <div class="card-body">
+                            <div class="workflow-fields-grid">
+                                @foreach (var field in WorkflowFieldLabels.Where(f => f.Key != "SettlementMethod"))
+                                {
+                                    <div class="workflow-field" @key="field.Key">
+                                        @if (field.IsCheckbox)
+                                        {
+                                            <div class="form-check">
+                                                <input id="workflow-@field.Key"
+                                                       class="form-check-input"
+                                                       type="checkbox"
+                                                       checked="@IsWorkflowChecked(field.Key)"
+                                                       @onchange="args => SetWorkflowCheckbox(field.Key, args)" />
+                                                <label class="form-check-label" for="workflow-@field.Key">@LocalizationService[field.Label]</label>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <label for="workflow-@field.Key">@LocalizationService[field.Label]</label>
+                                            <input id="workflow-@field.Key"
+                                                   class="form-control"
+                                                   type="text"
+                                                   @bind="workflowFields[field.Key]" @bind:event="oninput" @bind:after="DraftChanged" />
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <div id="job-edit-items" class="job-edit-anchor">
+                    <SalesJobOrderPanel RequestId="@RequestId" TargetQuotationId="@TargetQuotationId"
+                                        SaveCurrentAsync="@SaveCurrentForOrderAsync" />
                 </div>
             </div>
         </div>
-
-        <div class="card job-section mb-4" id="job-edit-production">
-            <div class="card-header">
-                <span class="job-edit-section-icon"><i class="bi bi-diagram-3" aria-hidden="true"></i></span>
-                <strong>@LocalizationService["RollWorkflowInfo"]</strong>
-            </div>
-            <div class="card-body">
-                <div class="workflow-fields-grid">
-                    @foreach (var field in WorkflowFieldLabels)
-                    {
-                        <div class="workflow-field" @key="field.Key">
-                            @if (field.IsCheckbox)
-                            {
-                                <div class="form-check">
-                                    <input id="workflow-@field.Key"
-                                           class="form-check-input"
-                                           type="checkbox"
-                                           checked="@IsWorkflowChecked(field.Key)"
-                                           @onchange="args => SetWorkflowCheckbox(field.Key, args)" />
-                                    <label class="form-check-label" for="workflow-@field.Key">@field.Label</label>
-                                </div>
-                            }
-                            else
-                            {
-                                <label for="workflow-@field.Key">@field.Label</label>
-                                <input id="workflow-@field.Key"
-                                       class="form-control"
-                                       type="text"
-                                       @bind="workflowFields[field.Key]" @bind:event="oninput" @bind:after="DraftChanged" />
-                            }
-                        </div>
-                    }
-                </div>
-            </div>
-        </div>
-
-        </fieldset>
-
-        <div class="card job-section mb-4" id="job-edit-artwork">
-            <div class="card-header">
-                <span class="job-edit-section-icon"><i class="bi bi-images" aria-hidden="true"></i></span>
-                <strong>@LocalizationService["ArtworkFiles"]</strong>
-                <span class="job-edit-section-hint">@LocalizationService["JobEditorArtworkHint"]</span>
-            </div>
-            <div class="card-body">
-                <JobArtworkEditor @key="RequestId" @ref="artworkEditor"
-                                  SavedFiles="@spec.ArtworkFiles"
-                                  LegacyPath="@spec.ArtworkRelativePath"
-                                  LegacyName="@spec.ArtworkOriginalFileName"
-                                  CanEdit="@canEditArtwork" ParentSaving="@isSaving"
-                                  ReceivingChanged="@OnArtworkReceivingChanged" />
-            </div>
-        </div>
-
-        <div id="job-edit-items" class="job-edit-anchor">
-            <SalesJobOrderPanel RequestId="@RequestId" TargetQuotationId="@TargetQuotationId"
-                                SaveCurrentAsync="@SaveCurrentForOrderAsync" />
-        </div>
-
-        <SalesRequestWorkflowPanel Request="request" CanEdit="@(canEditSpecifications && !isSaving)"
-                                   @bind-RequestedDeliveryDate="jobDeliveryDate" @bind-RequestedDeliveryDate:after="DraftChanged"
-                                   @bind-Notes="jobNotes" @bind-Notes:after="DraftChanged" />
-
 
         <div class="job-edit-save-bar" id="job-edit-save">
             <div class="job-edit-save-message">
@@ -543,11 +541,10 @@
 
     private static readonly (string Key, string Label, bool IsCheckbox)[] WorkflowFieldLabels =
     {
-        ("DesignAndImposition", "طراحی و فرم‌بندی", true),
-        ("PlateSupply", "تامین زینک", false),
-
-        ("DieCutSlitting", "دایکات اسلیت", true),
-        ("SettlementMethod", "نحوه تسویه", false)
+        ("DesignAndImposition", "JobBoardFieldDesignAndImposition", true),
+        ("PlateSupply", "JobBoardFieldPlateSupply", false),
+        ("DieCutSlitting", "JobBoardFieldDieCutSlitting", true),
+        ("SettlementMethod", "JobBoardFieldSettlementMethod", false)
     };
 
     private static Dictionary<string, string> CreateWorkflowFields() =>
@@ -1166,11 +1163,16 @@
             "این کار در نشست دیگری تغییر کرده است. برای دیدن آخرین نسخه ذخیره‌شده صفحه را تازه‌سازی کنید.")
         : exception.Message;
 
-    // Fragment-only hrefs resolve against the app's <base href="/"> and
-    // accidentally navigate to /#job-edit-*. Use the complete current URL
-    // so same-page anchors preserve the request ID and optional quotationId.
-    private string GetSectionHref(string sectionId) =>
-        $"{Navigation.Uri.Split('#')[0]}#{sectionId}";
+    private string? SelectedCustomerName => isCreatingCustomer ? newCustomerProfile.Name
+        : customers.FirstOrDefault(c => c.Id == selectedCustomerId)?.Name
+            ?? (request?.CustomerId == selectedCustomerId ? request.Customer?.Name : null);
+
+    private string SelectedServiceNames => string.Join(LocalizationService.IsPersian ? "، " : ", ", spec.SelectedServices.Select(value =>
+    {
+        if (value == RollFinishingServices.DelamRelamServiceValue) return LocalizationService["ServiceDelamRelam"];
+        var choice = RollFinishingServices.Groups.SelectMany(group => group.Services).FirstOrDefault(item => item.Value == value);
+        return choice is null ? value : LocalizationService[choice.LabelKey];
+    }));
 
     private void BackToRequest() =>
         Navigation.NavigateTo("/sales/requests");

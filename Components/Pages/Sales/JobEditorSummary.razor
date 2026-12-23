@@ -1,0 +1,85 @@
+@using HamiChap_MES_ERP.Models.Sales
+@using HamiChap_MES_ERP.Services
+@inject LocalizationService L
+
+<aside class="job-summary" aria-label="@L["JobEditorSummary"]">
+    <div class="job-summary-heading">
+        <i class="bi bi-clipboard2-check" aria-hidden="true"></i>
+        <strong>@L["JobEditorSummary"]</strong>
+        <span>@L.TranslateEnum(Request.Status)</span>
+        <button type="button" class="job-summary-toggle" aria-label="@L["JobEditorSummary"]"
+                aria-expanded="@(expanded ? "true" : "false")" aria-controls="job-summary-details"
+                @onclick="() => expanded = !expanded">
+            <i class="bi @(expanded ? "bi-chevron-up" : "bi-chevron-down")" aria-hidden="true"></i>
+        </button>
+    </div>
+    <div id="job-summary-details" class="job-summary-details @(expanded ? "is-expanded" : null)">
+        <div class="job-summary-identity">
+            <div>
+                <a class="job-reference-link" href="@($"/jobs/{Request.Id}")" dir="ltr">@Request.RequestNumber</a>
+                <time dir="ltr">@Request.RequestDate.ToString("yyyy-MM-dd")</time>
+            </div>
+            <strong>@Display(Sheet?.JobTitle ?? Roll?.JobTitle)</strong>
+            <span><i class="bi bi-person" aria-hidden="true"></i> @Display(CustomerName)</span>
+        </div>
+        <dl class="job-summary-metrics">
+            <div>
+                <dt>@L[Sheet is null ? "LabelQuantity" : "CirculationCount"]</dt>
+                <dd dir="ltr">@(Quantity?.ToString("N0") ?? "—")</dd>
+            </div>
+            <div>
+                <dt>@L[Sheet is null ? "JobEditorLabelSize" : "SheetDimensionsCm"]</dt>
+                <dd dir="ltr">@Size</dd>
+            </div>
+        </dl>
+        <dl class="job-summary-facts">
+            <div><dt>@L["Material"]</dt><dd>@Display(Sheet?.PaperType ?? Roll?.PaperType)</dd></div>
+            @if (Sheet?.Grammage is int gsm)
+            {
+                <div><dt>@L["Grammage"]</dt><dd dir="ltr">@gsm g/m²</dd></div>
+            }
+            @if (Roll is not null)
+            {
+                <div><dt>@L["JobBoardFieldGluingMethod"]</dt><dd>@(Roll.HandGluing == Roll.MachineGluing ? "—" : L[Roll.HandGluing ? "HandGluing" : "MachineGluing"])</dd></div>
+                @if (RollOrientationChoices.Find(Roll.RollOrientation) is { } orientation)
+                {
+                    <div><dt>@L["RollOrientation"]</dt><dd>@L[orientation.LocalizationKey]</dd></div>
+                }
+            }
+            <div><dt>@L["ColorCount"]</dt><dd>@ColorCount</dd></div>
+            <div><dt>@L["JobEditorFinishing"]</dt><dd>@Display(Services)</dd></div>
+            @if (Sheet?.HasInspector == true || Roll?.HasInspector == true)
+            {
+                <div><dt>@L["JobBoardFieldHasInspector"]</dt><dd>@L["Yes"]</dd></div>
+            }
+            @if (Sheet?.HasSample == true || Roll?.HasSample == true)
+            {
+                <div><dt>@L["JobBoardFieldHasSample"]</dt><dd>@L["Yes"]</dd></div>
+            }
+            <div><dt><i class="bi bi-calendar-event" aria-hidden="true"></i> @L["DeliveryDate"]</dt><dd dir="ltr">@(DeliveryDate?.ToString("yyyy-MM-dd") ?? "—")</dd></div>
+        </dl>
+    </div>
+</aside>
+
+@code {
+    [Parameter, EditorRequired] public SalesRequest Request { get; set; } = default!;
+    [Parameter] public SheetJobSpecification? Sheet { get; set; }
+    [Parameter] public RollJobSpecification? Roll { get; set; }
+    [Parameter] public string? CustomerName { get; set; }
+    [Parameter] public DateTime? DeliveryDate { get; set; }
+    [Parameter] public int ColorCount { get; set; }
+    [Parameter] public string? Services { get; set; }
+
+    private bool expanded;
+    private static string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+    private int? Quantity => Sheet is null ? Roll?.LabelQuantity
+        : Sheet.SheetsAreCut != false && Sheet.SheetCount is > 0 ? Sheet.SheetCount : Sheet.PrintRunSheets;
+
+    private string Size => Sheet is null ? Dimensions(Roll?.LabelPull, Roll?.LabelWidth)
+        : Sheet.SheetsAreCut != false && Sheet.CutLengthCm is > 0 && Sheet.CutWidthCm is > 0
+            ? Dimensions(Sheet.CutLengthCm, Sheet.CutWidthCm)
+            : Dimensions(Sheet.BeforeCutLengthCm, Sheet.BeforeCutWidthCm);
+
+    private static string Dimensions(decimal? length, decimal? width) =>
+        length is null && width is null ? "—" : $"{length?.ToString("0.##") ?? "—"} × {width?.ToString("0.##") ?? "—"}";
+}
