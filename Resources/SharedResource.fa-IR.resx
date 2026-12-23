@@ -4833,8 +4833,8 @@
     <value>ابعاد و اندازه‌های لیبل</value>
   </data>
   <data name="SheetDimensionsCm" xml:space="preserve"><value>ابعاد (سانتی‌متر)</value></data>
-  <data name="CirculationCount" xml:space="preserve"><value>تیراژ چاپ</value></data>
-  <data name="SheetDimensionsAndCirculation" xml:space="preserve"><value>ابعاد و تیراژ چاپ</value></data>
+  <data name="CirculationCount" xml:space="preserve"><value>تیراژ</value></data>
+  <data name="SheetDimensionsAndCirculation" xml:space="preserve"><value>ابعاد و تیراژ</value></data>
   <data name="ProofPaperDimensionsAndSizes" xml:space="preserve">
     <value>ابعاد و اندازه‌های کاغذ</value>
   </data>
