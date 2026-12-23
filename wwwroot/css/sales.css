@@ -3138,3 +3138,6 @@
 @media (max-width: 480px) {
     .proof-page .proof-roll-orientation-grid { grid-template-columns: 1fr; }
 }
+
+.proof-page .proof-ink-side { min-width: 0; overflow-wrap: anywhere; }
+.proof-page .proof-pantone-chip { max-width: 100%; break-inside: avoid; }

@@ -225,66 +225,17 @@
                         <div class="card-body">
                             <div class="row g-3">
                                 <div class="col-lg-6">
-                                    <div class="cmyk-panel">
-                                        <div class="d-flex justify-content-between align-items-center mb-3">
-                                            <strong>@LocalizationService["FrontPrintingColors"]</strong>
-                                            <span class="text-muted small">@LocalizationService["SelectAllColorsOnFront"]</span>
-                                        </div>
-                                        <div class="cmyk-options">
-                                            @foreach (var color in CmykColors)
-                                            {
-                                                <button type="button"
-                                                        class="cmyk-option @(frontCmykColors.Contains(color.Key) ? "selected" : "")"
-                                                        aria-pressed="@frontCmykColors.Contains(color.Key)"
-                                                        @onclick="() => ToggleCmykColor(frontCmykColors, color.Key)">
-                                                    <span class="cmyk-letter @color.Css">@color.Key</span>
-                                                    <span>@color.Name</span>
-                                                </button>
-                                            }
-                                        </div>
-                                        <div class="small text-muted mt-2">
-                                            @LocalizationService["Selected"]: @(frontCmykColors.Count == 0 ? LocalizationService["None"] : string.Join(" · ", CmykColors.Where(c => frontCmykColors.Contains(c.Key)).Select(c => c.Key)))
-                                        </div>
-                                    </div>
+                                    <JobPantonePicker Heading="@LocalizationService["FrontPrintingColors"]" ProcessColors="frontCmykColors"
+                                                      Colors="frontPantoneColors" IdPrefix="front-pantone" Input="frontPantoneInput"
+                                                      LegacyNotes="@spec.MixedFrontColors" Changed="DraftChanged" />
                                 </div>
                                 <div class="col-lg-6">
-                                    <div class="cmyk-panel">
-                                        <div class="d-flex justify-content-between align-items-center mb-3">
-                                            <strong>@LocalizationService["BackPrintingColors"]</strong>
-                                            <span class="text-muted small">@LocalizationService["SelectAllColorsOnBack"]</span>
-                                        </div>
-                                        <div class="cmyk-options">
-                                            @foreach (var color in CmykColors)
-                                            {
-                                                <button type="button"
-                                                        class="cmyk-option @(backCmykColors.Contains(color.Key) ? "selected" : "")"
-                                                        aria-pressed="@backCmykColors.Contains(color.Key)"
-                                                        @onclick="() => ToggleCmykColor(backCmykColors, color.Key)">
-                                                    <span class="cmyk-letter @color.Css">@color.Key</span>
-                                                    <span>@color.Name</span>
-                                                </button>
-                                            }
-                                        </div>
-                                        <div class="small text-muted mt-2">
-                                            @LocalizationService["Selected"]: @(backCmykColors.Count == 0 ? LocalizationService["None"] : string.Join(" · ", CmykColors.Where(c => backCmykColors.Contains(c.Key)).Select(c => c.Key)))
-                                        </div>
-                                    </div>
+                                    <JobPantonePicker Heading="@LocalizationService["BackPrintingColors"]" ProcessColors="backCmykColors"
+                                                      Colors="backPantoneColors" IdPrefix="back-pantone" Input="backPantoneInput"
+                                                      LegacyNotes="@spec.MixedBackColors" Changed="DraftChanged" />
                                 </div>
                             </div>
-
                             <div class="order-info-grid mt-3">
-                                <label class="form-label" for="front-pantone-colors"><i class="bi bi-palette app-field-icon" aria-hidden="true"></i> @LocalizationService["FrontPantoneColors"]</label>
-                                <JobPantonePicker Colors="frontPantoneColors" IdPrefix="front-pantone" Input="frontPantoneInput" Changed="DraftChanged" />
-
-                                <label class="form-label" for="back-pantone-colors"><i class="bi bi-palette app-field-icon" aria-hidden="true"></i> @LocalizationService["BackPantoneColors"]</label>
-                                <JobPantonePicker Colors="backPantoneColors" IdPrefix="back-pantone" Input="backPantoneInput" Changed="DraftChanged" />
-
-                                <label class="form-label" for="mixed-front-colors"><i class="bi bi-droplet-half app-field-icon" aria-hidden="true"></i> @LocalizationService["MixedFrontColors"]</label>
-                                <input id="mixed-front-colors" class="form-control" @bind="mixedFrontColors" @bind:event="oninput" @bind:after="DraftChanged" placeholder="@LocalizationService["EnterMixedFrontColors"]" />
-
-                                <label class="form-label" for="mixed-back-colors"><i class="bi bi-droplet-half app-field-icon" aria-hidden="true"></i> @LocalizationService["MixedBackColors"]</label>
-                                <input id="mixed-back-colors" class="form-control" @bind="mixedBackColors" @bind:event="oninput" @bind:after="DraftChanged" placeholder="@LocalizationService["EnterMixedBackColors"]" />
-
                                 <label for="sheet-printing-notes" class="form-label"><i class="bi bi-chat-left-text app-field-icon" aria-hidden="true"></i> @LocalizationService["PrintingAndColorNotes"]</label>
                                 <input id="sheet-printing-notes" class="form-control" @bind="spec.PrintingNotes" @bind:event="oninput" @bind:after="DraftChanged" placeholder="@LocalizationService["PrintingNotesPlaceholder"]" />
 
@@ -554,25 +505,8 @@
         DraftChanged();
     }
     private void RefreshPlateCount() => spec.Zinc = (spec.PrintingPlateCountOverride ?? PlateCount).ToString(System.Globalization.CultureInfo.InvariantCulture);
-    private string mixedFrontColors = string.Empty;
-    private string mixedBackColors = string.Empty;
     private string finishType = string.Empty;
     private string plateProvider = string.Empty;
-
-    private static readonly (string Key, string Name, string Css)[] CmykColors =
-    {
-        ("C", "Cyan", "cmyk-c"),
-        ("M", "Magenta", "cmyk-m"),
-        ("Y", "Yellow", "cmyk-y"),
-        ("K", "Black", "cmyk-k")
-    };
-
-    private void ToggleCmykColor(HashSet<string> selection, string color)
-    {
-        if (!selection.Add(color))
-            selection.Remove(color);
-        DraftChanged();
-    }
 
     private static HashSet<string> ReadColorSelection(JsonNode? node)
     {
@@ -711,14 +645,11 @@
 
         frontCmykColors = ReadColorSelection(savedJson["FrontCmykColors"]);
         backCmykColors = ReadColorSelection(savedJson["BackCmykColors"]);
-        frontPantoneColors = savedJson["FrontPantoneSwatches"]?.Deserialize<List<RollPantoneColor>>()
-            ?? RollPantoneColor.FromLegacyReferences(savedJson["FrontPantoneColors"]?.GetValue<string>() ?? "");
-        backPantoneColors = savedJson["BackPantoneSwatches"]?.Deserialize<List<RollPantoneColor>>()
-            ?? RollPantoneColor.FromLegacyReferences(savedJson["BackPantoneColors"]?.GetValue<string>() ?? "");
+        spec.LoadSpotColors();
+        frontPantoneColors = spec.FrontPantoneSwatches;
+        backPantoneColors = spec.BackPantoneSwatches;
         foreach (var color in frontPantoneColors.Concat(backPantoneColors)) color.EnsureCmyk();
         RefreshPlateCount();
-        mixedFrontColors = savedJson["MixedFrontColors"]?.GetValue<string>() ?? string.Empty;
-        mixedBackColors = savedJson["MixedBackColors"]?.GetValue<string>() ?? string.Empty;
         finishType = savedJson["FinishType"]?.GetValue<string>() ?? string.Empty;
         plateProvider = savedJson["PlateProvider"]?.GetValue<string>() ?? string.Empty;
     }
@@ -823,10 +754,6 @@
             backCmykColors.OrderBy(c => c).Select(c => (JsonNode?)JsonValue.Create(c)).ToArray());
         savedSpec["FrontPantoneColors"] = string.Join(", ", frontPantoneColors.Select(c => c.Code));
         savedSpec["BackPantoneColors"] = string.Join(", ", backPantoneColors.Select(c => c.Code));
-        savedSpec["FrontPantoneSwatches"] = JsonSerializer.SerializeToNode(frontPantoneColors);
-        savedSpec["BackPantoneSwatches"] = JsonSerializer.SerializeToNode(backPantoneColors);
-        savedSpec["MixedFrontColors"] = mixedFrontColors;
-        savedSpec["MixedBackColors"] = mixedBackColors;
         savedSpec["FinishType"] = finishType;
         savedSpec["PlateProvider"] = plateProvider;
         return savedSpec;

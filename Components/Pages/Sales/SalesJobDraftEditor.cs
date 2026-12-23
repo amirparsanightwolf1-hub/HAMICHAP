@@ -254,5 +254,7 @@ public sealed class JobPantoneInput
 {
     public string Code { get; set; } = "";
     public string Hex { get; set; } = "#DB2635";
+    public string Stock { get; set; } = "C";
+    public bool Special { get; set; }
     public string? EditingCode { get; set; }
 }

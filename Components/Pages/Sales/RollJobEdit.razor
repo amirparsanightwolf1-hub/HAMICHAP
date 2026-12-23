@@ -268,28 +268,8 @@
                             <div class="label-specifications-grid">
                                 <div class="col-12">
                                     <div class="roll-colors-layout">
-                                        <section class="cmyk-panel">
-                                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                                                <strong>@LocalizationService["RollCmykColors"]</strong>
-                                                <span class="text-muted small">@LocalizationService["RollCmykHint"]</span>
-                                            </div>
-                                            <div class="cmyk-options">
-                                                @foreach (var color in CmykColors)
-                                                {
-                                                    <button type="button" class="cmyk-option @(frontCmykColors.Contains(color.Key) ? "selected" : "")"
-                                                            aria-pressed="@frontCmykColors.Contains(color.Key)"
-                                                            @onclick="() => ToggleCmykColor(frontCmykColors, color.Key)">
-                                                        <span class="cmyk-letter @color.Css">@color.Key</span>
-                                                        <span>@LocalizationService[color.LocalizationKey]</span>
-                                                    </button>
-                                                }
-                                            </div>
-                                            <div class="small text-muted mt-2">@LocalizationService["Selected"]:
-                                                @(frontCmykColors.Count == 0 ? LocalizationService["None"] : string.Join(" · ", CmykColors.Where(c => frontCmykColors.Contains(c.Key)).Select(c => c.Key)))
-                                            </div>
-                                        </section>
-
-                                        <JobPantonePicker Colors="spec.PantoneColors" IdPrefix="roll-pantone" Input="frontPantoneInput" Changed="DraftChanged" />
+                                        <JobPantonePicker Heading="@LocalizationService["RollPrintingColors"]" ProcessColors="frontCmykColors"
+                                                          Colors="spec.PantoneColors" IdPrefix="roll-pantone" Input="frontPantoneInput" Changed="DraftChanged" />
                                     </div>
                                 </div>
                                 <div class="label-specification-field">
@@ -588,19 +568,6 @@
         DraftChanged();
     }
     private void RefreshColorCount() { spec.ColorCount = PlateCount; spec.Zinc = (spec.PrintingPlateCountOverride ?? PlateCount).ToString(System.Globalization.CultureInfo.InvariantCulture); }
-    private static readonly (string Key, string LocalizationKey, string Css)[] CmykColors =
-    {
-        ("C", "CmykCyan", "cmyk-c"), ("M", "CmykMagenta", "cmyk-m"),
-        ("Y", "CmykYellow", "cmyk-y"), ("K", "CmykBlack", "cmyk-k")
-    };
-
-    private void ToggleCmykColor(HashSet<string> selection, string color)
-    {
-        if (!selection.Add(color)) selection.Remove(color);
-        RefreshColorCount();
-    }
-
-
 
     protected override async Task OnParametersSetAsync()
     {

@@ -24,6 +24,24 @@ public sealed class SheetJobSpecification
     public string Cliche { get; set; } = "";
     public string ProductionLocation { get; set; } = "";
     public string PaymentMethod { get; set; } = "";
+    public List<RollPantoneColor>? FrontPantoneSwatches { get; set; }
+    public List<RollPantoneColor>? BackPantoneSwatches { get; set; }
+    public string? FrontPantoneColors { get; set; }
+    public string? BackPantoneColors { get; set; }
+
+    // Retain existing free-form instructions without adding plates for unstructured text.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? MixedFrontColors { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? MixedBackColors { get; set; }
+
+    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(FrontPantoneSwatches), nameof(BackPantoneSwatches))]
+    public void LoadSpotColors()
+    {
+        FrontPantoneSwatches ??= RollPantoneColor.FromLegacyReferences(FrontPantoneColors ?? "");
+        BackPantoneSwatches ??= RollPantoneColor.FromLegacyReferences(BackPantoneColors ?? "");
+    }
+
     public string PrintingNotes { get; set; } = "";
     public string OrderNumber { get; set; } = "";
 

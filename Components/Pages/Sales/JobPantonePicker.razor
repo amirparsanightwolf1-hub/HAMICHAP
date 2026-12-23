@@ -1,121 +1,256 @@
 @using HamiChap_MES_ERP.Models.Sales
 @using HamiChap_MES_ERP.Services
-@inject LocalizationService LocalizationService
+@inject LocalizationService L
 
-<section class="roll-pantone-panel" aria-label="@LocalizationService["RollPantoneColors"]">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-        <strong>@LocalizationService["RollPantoneColors"]</strong>
-        <span class="text-muted small">@LocalizationService["RollPantoneMultipleHint"]</span>
+<section class="cmyk-panel job-ink-panel" aria-label="@Heading">
+    <strong>@Heading</strong>
+    <div class="cmyk-options mt-2">
+        @foreach (var color in ProcessInks)
+        {
+            <button type="button" class="cmyk-option @(ProcessColors.Contains(color.Key) ? "selected" : "")"
+                    aria-pressed="@ProcessColors.Contains(color.Key)" @onclick="() => ToggleProcess(color.Key)">
+                <span class="cmyk-letter @color.Css">@color.Key</span>
+                <span>@L[color.Label]</span>
+            </button>
+        }
     </div>
-    <div class="roll-pantone-inputs">
-        <div>
-            <label class="form-label" for="@(IdPrefix + "-code")">@LocalizationService["RollPantoneReference"]</label>
-            <input id="@(IdPrefix + "-code")" type="text" class="form-control" maxlength="64"
-                   @bind="Input.Code" @bind:event="oninput" @bind:after="NotifyChanged"
-                   placeholder="@T("Optional Pantone reference", "کد پنتون اختیاری")" />
+    <div class="ink-options mt-2">
+        @foreach (var ink in MetallicInks)
+        {
+            var selected = Colors.Any(c => c.Kind == ink.Kind);
+            <button type="button" class="cmyk-option @(selected ? "selected" : "")" data-ink="@ink.Kind"
+                    aria-pressed="@selected" @onclick="() => ToggleMetallic(ink.Kind, ink.Hex)">
+                <span class="ink-dot" style="@($"background-color:{ink.Hex}")"></span>@L[ink.Label]
+            </button>
+        }
+    </div>
+    <div class="small text-muted mt-2">@T("Selected", "انتخاب‌شده") <bdi>@(Selected.Any() ? string.Join(" · ", Selected) : L["None"])</bdi></div>
+    @if (!string.IsNullOrWhiteSpace(LegacyNotes))
+    {
+        <div class="small mt-2">@LegacyNotes</div>
+    }
+</section>
+
+<section class="roll-pantone-panel" aria-label="@($"{Heading} · {L["RollPantoneColors"]}")">
+    <div class="ink-options mb-2">
+        <button type="button" class="cmyk-option @(!Input.Special ? "selected" : "")" aria-pressed="@(!Input.Special)"
+                @onclick="() => SetMode(false)">Pantone</button>
+        <button type="button" class="cmyk-option @(Input.Special ? "selected" : "")" data-ink="Special" aria-pressed="@Input.Special"
+                @onclick="() => SetMode(true)">@T("Special color", "رنگ خاص")</button>
+    </div>
+    <div class="spot-fields">
+        @if (!Input.Special)
+        {
+            <label>
+                @T("Stock", "نوع کاغذ")
+                <select class="form-select" id="@(IdPrefix + "-stock")" @bind="Input.Stock" @bind:after="StockChanged">
+                    <option value="C">@T("Coated (C)", "پوشش‌دار (C)")</option>
+                    <option value="U">@T("Uncoated (U)", "بدون پوشش (U)")</option>
+                </select>
+            </label>
+        }
+        <label>
+            @(Input.Special ? T("Ink name", "نام رنگ") : T("Exact code (optional)", "کد دقیق (اختیاری)"))
+            <input id="@(IdPrefix + "-code")" type="text" class="form-control" maxlength="64" dir="auto"
+                   @bind="Input.Code" @bind:event="oninput" @bind:after="CodeChanged"
+                   placeholder="@(Input.Special ? T("e.g. Opaque white", "مثلاً سفید پوششی") : "186 C")" />
+        </label>
+        <div class="spot-sample">
+            <label for="@(IdPrefix + "-color")">@L["RollPantonePreviewColor"]</label>
+            <span class="d-flex gap-1" dir="ltr">
+                <input id="@(IdPrefix + "-color")" type="color" class="form-control form-control-color roll-pantone-picker"
+                       value="@ValidHex" @onchange="PickColor" aria-label="@L["RollPantonePreviewColor"]" />
+                <input id="@(IdPrefix + "-hex")" type="text" class="form-control" maxlength="7" aria-label="HEX"
+                       @bind="Input.Hex" @bind:event="oninput" @bind:after="HexChanged" />
+            </span>
         </div>
-        <div>
-            <label class="form-label" for="@(IdPrefix + "-color")">CMYK</label>
-            <input id="@(IdPrefix + "-color")" type="color" class="form-control form-control-color roll-pantone-picker"
-                   @bind="Input.Hex" @bind:after="NotifyChanged" />
+    </div>
+    <div class="spot-match mt-2">
+        <div aria-live="polite">
+            @if (Match is { } swatch)
+            {
+                <small>@(HasCode ? T("Reference", "کد انتخابی") : T("Closest match", "نزدیک‌ترین رنگ"))</small>
+                <div class="d-flex align-items-center gap-1">
+                    <span class="roll-pantone-swatch" style="@($"background-color:{swatch.Hex}")"></span>
+                    <strong dir="ltr">@swatch.Code</strong>
+                </div>
+            }
+            else if (!Input.Special && HasCode)
+            {
+                <small>@T("Unknown code. Use Special color for a custom ink.", "کد یافت نشد. برای رنگ سفارشی، رنگ خاص را انتخاب کنید.")</small>
+            }
         </div>
         <button type="button" class="btn btn-outline-primary roll-pantone-add" data-job-enter-target="true" @onclick="AddAsync">
-            <i class="bi bi-plus-circle" aria-hidden="true"></i> @LocalizationService["RollPantoneAdd"]
+            @(Input.EditingCode is null ? T("Add color", "افزودن رنگ") : T("Update", "به‌روزرسانی"))
         </button>
+        @if (Input.EditingCode is not null)
+        {
+            <button type="button" class="btn btn-sm btn-link" @onclick="ResetInput">@L["Cancel"]</button>
+        }
     </div>
     @if (error is not null)
     {
         <div class="text-danger small mt-2" role="alert">@error</div>
     }
-    <div class="small text-muted mt-2">@T("Screen colour is converted to approximate CMYK automatically.", "رنگ صفحه به صورت خودکار به CMYK تقریبی تبدیل می‌شود.")</div>
-    @if (Colors.Count > 0)
+    @if (!Input.Special)
     {
-        <ul class="roll-pantone-list">
-            @foreach (var color in Colors)
-            {
-                <li class="roll-pantone-entry" @key="color">
-                    <span class="roll-pantone-swatch" style="@($"background-color:{color.SafeHex}")" aria-hidden="true"></span>
-                    <span class="roll-pantone-name">@color.Code</span>
-                    <span class="roll-pantone-hex" dir="ltr">@InkLabel(color)</span>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => Edit(color)" aria-label="@LocalizationService["Edit"]">
-                        <i class="bi bi-pencil" aria-hidden="true"></i>
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => RemoveAsync(color)" aria-label="@LocalizationService["RollPantoneRemove"]">
-                        <i class="bi bi-x-lg" aria-hidden="true"></i>
-                    </button>
-                </li>
-            }
-        </ul>
+        <div class="small text-muted mt-2">@L["RollPantonePreviewDisclaimer"]</div>
     }
+    <ul class="roll-pantone-list">
+        @foreach (var color in Colors.Where(c => c.Kind is not (SpotInk.Gold or SpotInk.Silver)))
+        {
+            <li class="roll-pantone-entry" @key="color">
+                <span class="roll-pantone-swatch" style="@($"background-color:{color.SafeHex}")" aria-hidden="true"></span>
+                <span class="roll-pantone-name">
+                    @if (color.Kind == SpotInk.Special) { <small>@T("Special color", "رنگ خاص") · </small> }
+                    <bdi>@color.Code</bdi>
+                    <small class="roll-pantone-hex d-block" dir="ltr">C@(color.Cyan) M@(color.Magenta) Y@(color.Yellow) K@(color.Black)</small>
+                </span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => Edit(color)" aria-label="@L["Edit"]">
+                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => RemoveAsync(color)" aria-label="@L["RollPantoneRemove"]">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+            </li>
+        }
+    </ul>
 </section>
 
 @code {
+    [Parameter, EditorRequired] public string Heading { get; set; } = "";
+    [Parameter, EditorRequired] public HashSet<string> ProcessColors { get; set; } = new();
     [Parameter, EditorRequired] public List<RollPantoneColor> Colors { get; set; } = new();
     [Parameter, EditorRequired] public string IdPrefix { get; set; } = "";
+    [Parameter] public string? LegacyNotes { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
-
     [Parameter] public JobPantoneInput Input { get; set; } = new();
 
+    private static readonly (string Key, string Label, string Css)[] ProcessInks =
+    [
+        ("C", "CmykCyan", "cmyk-c"), ("M", "CmykMagenta", "cmyk-m"),
+        ("Y", "CmykYellow", "cmyk-y"), ("K", "CmykBlack", "cmyk-k")
+    ];
+    private static readonly (SpotInk Kind, string Label, string Hex)[] MetallicInks =
+    [
+        (SpotInk.Gold, "JobBoardValueGold", "#C9A242"), (SpotInk.Silver, "JobBoardValueSilver", "#A9B2BD")
+    ];
+
+    private IEnumerable<string> Selected => ProcessInks.Where(c => ProcessColors.Contains(c.Key)).Select(c => c.Key)
+        .Concat(MetallicInks.Where(i => Colors.Any(c => c.Kind == i.Kind)).Select(i => L[i.Label]));
     private string? error;
-    private Task NotifyChanged() => Changed.InvokeAsync();
-    private string T(string en, string fa) => LocalizationService.IsPersian ? fa : en;
-    private static string InkLabel(RollPantoneColor c) => $"C{c.Cyan} M{c.Magenta} Y{c.Yellow} K{c.Black}";
-    private static string AutomaticName(RollPantoneColor c) => "CMYK " + InkLabel(c);
+    private string T(string en, string fa) => L.IsPersian ? fa : en;
+    private bool HasCode => !string.IsNullOrWhiteSpace(Input.Code);
+    private string ValidHex => RollPantoneColor.IsValidHex(Input.Hex) ? Input.Hex : "#808080";
+    private PantoneCatalog.Swatch? Match => Input.Special ? null : HasCode
+        ? PantoneCatalog.Find(Input.Code, Input.Stock == "U")
+        : RollPantoneColor.IsValidHex(Input.Hex) ? PantoneCatalog.Closest(Input.Hex, Input.Stock == "U") : null;
 
-    private async Task Edit(RollPantoneColor color)
+    private Task ToggleProcess(string key)
     {
-        Input.EditingCode = color.Code;
-        Input.Code = color.Code == AutomaticName(color) ? "" : color.Code;
-        Input.Hex = color.SafeHex;
-        error = null;
-        await NotifyChanged();
+        if (!ProcessColors.Add(key)) ProcessColors.Remove(key);
+        return Changed.InvokeAsync();
     }
 
-    private async Task AddAsync()
+    private Task ToggleMetallic(SpotInk kind, string hex)
     {
         error = null;
-        if (!RollPantoneColor.IsValidHex(Input.Hex)) return;
-        var editing = Colors.FirstOrDefault(color => color.Code == Input.EditingCode);
-        var sampled = new RollPantoneColor { Hex = Input.Hex };
-        if (editing is not null && string.Equals(Input.Hex, editing.SafeHex, StringComparison.OrdinalIgnoreCase))
-        {
-            sampled.Cyan = editing.Cyan; sampled.Magenta = editing.Magenta;
-            sampled.Yellow = editing.Yellow; sampled.Black = editing.Black;
-        }
-        sampled.EnsureCmyk();
-        var reference = string.IsNullOrWhiteSpace(Input.Code) ? AutomaticName(sampled) : Input.Code.Trim();
-        if (reference.Length < 2 || reference.Length > 64)
-        {
-            error = LocalizationService["RollPantoneInvalidReference"];
-            return;
-        }
-        var existing = Colors.FirstOrDefault(x => string.Equals(x.Code, reference, StringComparison.OrdinalIgnoreCase));
-        if (editing is not null && existing is not null && existing != editing)
-        {
-            error = T("This colour is already selected.", "این رنگ قبلاً انتخاب شده است.");
-            return;
-        }
-        var color = editing ?? existing;
-        if (color is null)
-        {
-            if (Colors.Count >= 24) { error = LocalizationService["RollPantoneLimit"]; return; }
-            color = new RollPantoneColor();
-            Colors.Add(color);
-        }
-        color.Code = reference;
-        color.Cyan = sampled.Cyan; color.Magenta = sampled.Magenta;
-        color.Yellow = sampled.Yellow; color.Black = sampled.Black;
-        color.Hex = color.SafeHex;
+        var selected = Colors.FirstOrDefault(c => c.Kind == kind);
+        if (selected is not null) return RemoveAsync(selected);
+        return SaveColor(new() { Kind = kind, Code = kind.ToString(), Hex = hex }, null);
+    }
+
+    private Task SetMode(bool special)
+    {
+        if (special == Input.Special) return Task.CompletedTask;
+        Input.Special = special;
+        return ResetInput();
+    }
+
+    private Task ResetInput()
+    {
         Input.EditingCode = null;
-        Input.Code = "";
-        await Changed.InvokeAsync();
+        return StockChanged();
     }
 
-    private async Task RemoveAsync(RollPantoneColor color)
+    private Task StockChanged()
+    {
+        error = null;
+        Input.Code = "";
+        return Changed.InvokeAsync();
+    }
+
+    private Task PickColor(ChangeEventArgs args)
+    {
+        Input.Hex = args.Value?.ToString() ?? "";
+        return HexChanged();
+    }
+
+    private Task HexChanged()
+    {
+        error = null;
+        if (!Input.Special) Input.Code = "";
+        return Changed.InvokeAsync();
+    }
+
+    private Task CodeChanged()
+    {
+        error = null;
+        if (HasCode && Match is { } exact)
+        {
+            Input.Hex = exact.Hex;
+            Input.Stock = exact.Code[^1].ToString();
+        }
+        return Changed.InvokeAsync();
+    }
+
+    private Task Edit(RollPantoneColor color)
+    {
+        Input.EditingCode = Input.Code = color.Code;
+        Input.Special = color.Kind == SpotInk.Special || PantoneCatalog.Find(color.Code) is null;
+        Input.Hex = color.SafeHex;
+        return CodeChanged();
+    }
+
+    private Task AddAsync()
+    {
+        error = null;
+        if (!RollPantoneColor.IsValidHex(Input.Hex))
+        {
+            error = L["RollPantoneInvalidSwatch"];
+            return Task.CompletedTask;
+        }
+        var editing = Colors.FirstOrDefault(c => c.Code == Input.EditingCode);
+        if (Match is { } match)
+            return SaveColor(new() { Kind = SpotInk.Pantone, Code = match.Code, Hex = match.Hex }, editing);
+        if (Input.Special && Input.Code.Trim().Length is > 0 and <= 64)
+            return SaveColor(new() { Kind = SpotInk.Special, Code = Input.Code.Trim(), Hex = Input.Hex }, editing);
+        error = Input.Special ? T("Enter an ink name.", "نام رنگ را وارد کنید.") : L["RollPantoneInvalidReference"];
+        return Task.CompletedTask;
+    }
+
+    private Task SaveColor(RollPantoneColor color, RollPantoneColor? editing)
+    {
+        if (Colors.Any(c => c != editing && string.Equals(c.Code, color.Code, StringComparison.OrdinalIgnoreCase)))
+        {
+            error = T("This color is already selected.", "این رنگ قبلاً انتخاب شده است.");
+            return Task.CompletedTask;
+        }
+        if (editing is null && Colors.Count >= 24)
+        {
+            error = L["RollPantoneLimit"];
+            return Task.CompletedTask;
+        }
+        color.EnsureCmyk();
+        if (editing is null) Colors.Add(color);
+        else Colors[Colors.IndexOf(editing)] = color;
+        return color.Kind is SpotInk.Gold or SpotInk.Silver ? Changed.InvokeAsync() : ResetInput();
+    }
+
+    private Task RemoveAsync(RollPantoneColor color)
     {
         Colors.Remove(color);
-        if (Input.EditingCode == color.Code) { Input.EditingCode = null; Input.Code = ""; }
         error = null;
-        await Changed.InvokeAsync();
+        return Input.EditingCode == color.Code ? ResetInput() : Changed.InvokeAsync();
     }
 }

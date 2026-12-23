@@ -26,6 +26,7 @@
 	<ItemGroup>
 		<Folder Include="Components\Pages\Sales\deliveries\" />
 		<Folder Include="Data\Identity\" />
+		<EmbeddedResource Include="Data/Colors/Pantone.csv" LogicalName="Pantone.csv" />
 	</ItemGroup>
 
     <!-- Runtime customer files must not be part of application publish artifacts. -->

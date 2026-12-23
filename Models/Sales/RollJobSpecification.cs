@@ -40,12 +40,13 @@ public sealed class RollJobSpecification
 }
 
 
-/// <summary>
-/// A Pantone reference entered by the printer, together with a separately selected
-/// display swatch. The hex color is a screen preview, not an official color match.
-/// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<SpotInk>))]
+public enum SpotInk { Legacy, Pantone, Gold, Silver, Special }
+
 public sealed class RollPantoneColor
 {
+    // Older jobs used approximate CMYK as the authoritative preview.
+    public SpotInk Kind { get; set; }
     public string Code { get; set; } = "";
     public string Hex { get; set; } = "#DB2635";
 
@@ -55,7 +56,7 @@ public sealed class RollPantoneColor
     public int? Black { get; set; }
 
     [System.Text.Json.Serialization.JsonIgnore]
-    public string SafeHex => Cyan.HasValue && Magenta.HasValue && Yellow.HasValue && Black.HasValue
+    public string SafeHex => Kind == SpotInk.Legacy && Cyan.HasValue && Magenta.HasValue && Yellow.HasValue && Black.HasValue
         ? PreviewHex(Cyan.Value, Magenta.Value, Yellow.Value, Black.Value)
         : IsValidHex(Hex) ? Hex : "#808080";
 
@@ -80,7 +81,18 @@ public sealed class RollPantoneColor
 
     public static List<RollPantoneColor> FromLegacyReferences(string references) =>
         references.Split(new[] { ',', ';', '\n', '\r', '،' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Distinct(StringComparer.OrdinalIgnoreCase).Select(code => new RollPantoneColor { Code = code, Hex = "#808080" }).ToList();
+            .Distinct(StringComparer.OrdinalIgnoreCase).Select(code =>
+            {
+                // Older text-only jobs may already specify an exact coated or uncoated reference.
+                var match = code.EndsWith(" C", StringComparison.OrdinalIgnoreCase) ||
+                            code.EndsWith(" U", StringComparison.OrdinalIgnoreCase)
+                    ? PantoneCatalog.Find(code) : null;
+                return new RollPantoneColor
+                {
+                    Code = code, Hex = match?.Hex ?? "#808080",
+                    Kind = match is null ? SpotInk.Legacy : SpotInk.Pantone
+                };
+            }).ToList();
 
     public static bool IsValidHex(string? value) =>
         value is { Length: 7 } && value[0] == '#' &&

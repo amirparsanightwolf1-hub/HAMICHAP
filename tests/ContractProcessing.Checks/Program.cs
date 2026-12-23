@@ -23,6 +23,32 @@ void Reject(Action action, string label)
     catch (InvalidOperationException) { Check(true, label); return; }
     throw new Exception("FAILED (accepted invalid input): " + label);
 }
+var coatedRed = PantoneCatalog.Find("186");
+Check(coatedRed is { Code: "PANTONE 186 C", Hex: "#C8102E" } &&
+      PantoneCatalog.Find("Pantone 186c") == coatedRed && PantoneCatalog.Find("۱۸۶") == coatedRed, "Coated reference and shorthand agree");
+Check(PantoneCatalog.Closest("#C8112F") == coatedRed, "Nearby screen red matches 186 C");
+Check(PantoneCatalog.Closest("#D2515E", true) == PantoneCatalog.Find("186 U") &&
+      PantoneCatalog.Closest("#C8102E", true).Code.EndsWith(" U"), "Stock limits nearest matches");
+Check(PantoneCatalog.Find("Reflex Blue", true)?.Code == "PANTONE REFLEX BLUE U" &&
+      PantoneCatalog.Find("Not a code") is null, "Named inks and unknown codes");
+var savedInks = new SheetJobSpecification
+{
+    FrontPantoneSwatches = [new() { Kind = SpotInk.Pantone, Code = coatedRed!.Code, Hex = coatedRed.Hex },
+        new() { Kind = SpotInk.Gold, Code = "Gold", Hex = "#C9A242" }],
+    BackPantoneColors = "300 U, Black C",
+    MixedBackColors = "Original note"
+};
+savedInks.FrontPantoneSwatches[0].EnsureCmyk();
+var restoredInks = System.Text.Json.JsonSerializer.Deserialize<SheetJobSpecification>(
+    System.Text.Json.JsonSerializer.Serialize(savedInks))!;
+restoredInks.LoadSpotColors();
+Check(restoredInks.FrontPantoneSwatches is [{ SafeHex: "#C8102E", Code: "PANTONE 186 C" }, { Kind: SpotInk.Gold }],
+    "Exact swatch and metallic ink survive CMYK conversion and save");
+Check(restoredInks.BackPantoneSwatches is [{ Code: "300 U", SafeHex: "#006EB6" }, { Code: "Black C" }] &&
+    restoredInks.MixedBackColors == "Original note", "Legacy back references and instructions stay separate");
+Check(new RollPantoneColor { Cyan = 100, Magenta = 0, Yellow = 0, Black = 0 }.SafeHex == "#00FFFF",
+    "Existing CMYK previews are preserved");
+
 var lines = new MaterialLine[]
 {
     new(1, 1, 1, "Paper", "sheet", 10400, 1000, 10500, "", null),

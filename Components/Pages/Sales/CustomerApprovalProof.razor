@@ -347,55 +347,43 @@
                         </div>
                         <div class="proof-panel-body">
                             <div class="proof-two-col @(request.JobType == SalesJobType.Roll ? "proof-roll-single-side" : "")">
-                                <div>
-                                    <div class="proof-muted mb-1">
-                                        @(request.JobType == SalesJobType.Roll ? LocalizationService["RollCmykColors"] : LocalizationService["FrontSide"])
-                                    </div>
-                                    <div class="proof-cmyk-grid">
-                                        @foreach (var color in CmykColors)
-                                        {
-                                            <div class="proof-cmyk-chip @(IsCmykSelected("front", color.Key) ? "active" : "")">
-                                                <div class="proof-cmyk-swatch" style="@($"background:{color.Value};color:{CmykTextColor(color.Key)}")">@color.Key</div>
-                                                <div class="proof-cmyk-name">@LocalizationService[color.ValueName]</div>
-                                            </div>
-                                        }
-                                    </div>
-                                </div>
-                                @if (request.JobType != SalesJobType.Roll)
+                                @foreach (var side in PrintSides())
                                 {
-                                    <div>
-                                        <div class="proof-muted mb-1">@LocalizationService["BackSide"]</div>
+                                    <div class="proof-ink-side">
+                                        <div class="proof-muted mb-1">@LocalizationService[side.Title]</div>
                                         <div class="proof-cmyk-grid">
                                             @foreach (var color in CmykColors)
                                             {
-                                                <div class="proof-cmyk-chip @(IsCmykSelected("back", color.Key) ? "active" : "")">
+                                                <div class="proof-cmyk-chip @(side.Process.Contains(color.Key) ? "active" : "")">
                                                     <div class="proof-cmyk-swatch" style="@($"background:{color.Value};color:{CmykTextColor(color.Key)}")">@color.Key</div>
                                                     <div class="proof-cmyk-name">@LocalizationService[color.ValueName]</div>
                                                 </div>
                                             }
                                         </div>
+                                        @if (side.Spots.Count > 0)
+                                        {
+                                            <div class="proof-pantone-list mt-2">
+                                                @foreach (var spot in side.Spots)
+                                                {
+                                                    <div class="proof-pantone-chip">
+                                                        <span class="proof-pantone-swatch" style="@($"background-color:{spot.SafeHex}")" aria-hidden="true"></span>
+                                                        <strong>
+                                                            @if (spot.Kind == SpotInk.Special) { @T("Special color · ", "رنگ خاص · ") }
+                                                            <bdi>@SpotLabel(spot)</bdi>
+                                                        </strong>
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(side.LegacyNotes))
+                                        {
+                                            <div class="small mt-1">@side.LegacyNotes</div>
+                                        }
                                     </div>
                                 }
                             </div>
                             @if (request.JobType == SalesJobType.Roll)
                             {
-                                <div class="proof-pantone-title">@LocalizationService["RollPantoneColors"]</div>
-                                @if (rollPantoneColors.Count == 0)
-                                {
-                                    <span class="proof-muted">@LocalizationService["RollPantoneNone"]</span>
-                                }
-                                else
-                                {
-                                    <div class="proof-pantone-list">
-                                        @foreach (var spot in rollPantoneColors)
-                                        {
-                                            <div class="proof-pantone-chip" @key="spot.Code">
-                                                <span class="proof-pantone-swatch" style="@($"background-color:{spot.SafeHex}")" aria-hidden="true"></span>
-                                                <strong>@spot.Code</strong>
-                                            </div>
-                                        }
-                                    </div>
-                                }
                                 @if (IsDelamRelamSelected)
                                 {
                                     <div class="proof-pantone-chip mt-2">
@@ -403,6 +391,9 @@
                                         <span>@T("Colour:", "رنگ:") @(!string.IsNullOrWhiteSpace(delamRelamColor) ? delamRelamColor : T("Not specified", "مشخص نشده"))</span>
                                     </div>
                                 }
+                            }
+                            @if (frontSpots.Count + backSpots.Count > 0)
+                            {
                                 <div class="proof-muted mt-1">@LocalizationService["RollPantoneProofDisclaimer"]</div>
                             }
                             <div class="proof-muted mt-2">@LocalizationService["HighlightedTilesExplain"]</div>
@@ -552,12 +543,11 @@
     private string artworkPath = "";
     private string artworkFileName = "";
     private string rollOrientation = "";
-    private List<RollPantoneColor> rollPantoneColors = new();
+    private List<RollPantoneColor> frontSpots = new();
     private string delamRelamColor = "";
     private HashSet<string> frontCmyk = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string> backCmyk = new(StringComparer.OrdinalIgnoreCase);
-    private string frontPantoneColors = "";
-    private string backPantoneColors = "";
+    private List<RollPantoneColor> backSpots = new();
     private string mixedFrontColors = "";
     private string mixedBackColors = "";
     private string finishType = "";
@@ -700,7 +690,9 @@
     protected override async Task OnParametersSetAsync()
     {
         isLoading = true; errorMessage = null;
-        rollPantoneColors = new();
+        frontSpots = new();
+        backSpots = new();
+        mixedFrontColors = mixedBackColors = "";
         request = await Db.SalesRequests.AsNoTracking().Include(x => x.Customer).Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == RequestId);
         if (request is null) { errorMessage = LocalizationService["SalesRequestNotFound"]; isLoading = false; return; }
         try
@@ -720,7 +712,7 @@
                 if (artworkFiles.Count == 0 && !string.IsNullOrWhiteSpace(artworkPath))
                     artworkFiles.Add(new JobArtworkFile { RelativePath = artworkPath, OriginalFileName = artworkFileName });
                 rollOrientation = spec.RollOrientation ?? "";
-                rollPantoneColors = spec.PantoneColors ?? new();
+                frontSpots = spec.PantoneColors ?? new();
                 delamRelamColor = spec.DelamRelamColor ?? "";
                 LoadCmykSelections(request.JobSpecificationJson);
                 rollDimensions = new()
@@ -757,10 +749,11 @@
                     : spec.PrintRunSheets;
                 circulationCount = orderedQuantity?.ToString("N0") ?? "—";
                 LoadCmykSelections(request.JobSpecificationJson);
-                frontPantoneColors = ReadJsonStringProperty(request.JobSpecificationJson, "FrontPantoneColors");
-                backPantoneColors = ReadJsonStringProperty(request.JobSpecificationJson, "BackPantoneColors");
-                mixedFrontColors = ReadJsonStringProperty(request.JobSpecificationJson, "MixedFrontColors");
-                mixedBackColors = ReadJsonStringProperty(request.JobSpecificationJson, "MixedBackColors");
+                spec.LoadSpotColors();
+                frontSpots = spec.FrontPantoneSwatches;
+                backSpots = spec.BackPantoneSwatches;
+                mixedFrontColors = spec.MixedFrontColors ?? "";
+                mixedBackColors = spec.MixedBackColors ?? "";
                 finishType = ReadJsonStringProperty(request.JobSpecificationJson, "FinishType");
                 plateProvider = ReadJsonStringProperty(request.JobSpecificationJson, "PlateProvider");
                 technicalDetails = new() {
@@ -771,10 +764,6 @@
                         ? spec.SelectedServices.Contains("قالب") ? LocalizationService["Yes"] : "—"
                         : spec.Die),
                     new(LocalizationService["Cliche"], Empty(spec.Cliche)),
-                    new(LocalizationService["FrontPantoneColors"], Empty(frontPantoneColors)),
-                    new(LocalizationService["BackPantoneColors"], Empty(backPantoneColors)),
-                    new(LocalizationService["MixedFrontColors"], Empty(mixedFrontColors)),
-                    new(LocalizationService["MixedBackColors"], Empty(mixedBackColors)),
                     new(LocalizationService["FinishType"], LocalizeFinishType(finishType)),
                     new(LocalizationService["PlateProvider"], LocalizePlateProvider(plateProvider))
                 };
@@ -803,6 +792,8 @@
                     : null;
                 if (target is null) continue;
 
+                // The C suffix on a coated Pantone reference does not indicate cyan.
+                if (name.Contains("pantone") || name.Contains("mixed")) continue;
                 var isCmykField = name.Contains("cmyk") || name.Contains("printcolor") ||
                                   name.Contains("printingcolor") || name.Contains("color");
                 if (!isCmykField) continue;
@@ -844,8 +835,25 @@
         }
     }
 
-    private bool IsCmykSelected(string side, string key) =>
-        (side == "front" ? frontCmyk : backCmyk).Contains(key);
+    private record PrintSide(string Title, HashSet<string> Process, List<RollPantoneColor> Spots, string LegacyNotes);
+
+    private IEnumerable<PrintSide> PrintSides()
+    {
+        if (request?.JobType == SalesJobType.Roll)
+            yield return new("RollCmykColors", frontCmyk, frontSpots, "");
+        else
+        {
+            yield return new("FrontSide", frontCmyk, frontSpots, mixedFrontColors);
+            yield return new("BackSide", backCmyk, backSpots, mixedBackColors);
+        }
+    }
+
+    private string SpotLabel(RollPantoneColor color) => color.Kind switch
+    {
+        SpotInk.Gold => LocalizationService["JobBoardValueGold"],
+        SpotInk.Silver => LocalizationService["JobBoardValueSilver"],
+        _ => color.Code
+    };
 
     private static string CmykTextColor(string key) => key == "Y" ? "#242424" : "#FFFFFF";
 
