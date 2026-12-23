@@ -3721,6 +3721,9 @@
   <data name="ProofDimensionsAndSizes" xml:space="preserve">
     <value>Label dimensions and sizes</value>
   </data>
+  <data name="SheetDimensionsCm" xml:space="preserve"><value>Dimensions (cm)</value></data>
+  <data name="CirculationCount" xml:space="preserve"><value>Circulation count</value></data>
+  <data name="SheetDimensionsAndCirculation" xml:space="preserve"><value>Dimensions and circulation</value></data>
   <data name="ProofPaperDimensionsAndSizes" xml:space="preserve">
     <value>Paper dimensions and sizes</value>
   </data>
