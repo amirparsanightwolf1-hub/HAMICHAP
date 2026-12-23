@@ -61,11 +61,8 @@ public static class ExistingSalesJobLookup
         }
         else
         {
-            // Replace the previous print run and only populate the post-cut
-            // count for jobs that use cut details.
-            json[nameof(SheetJobSpecification.SheetCount)] =
-                json[nameof(SheetJobSpecification.SheetsAreCut)]?.GetValue<bool>() == false ? null : JsonValue.Create(newQuantity);
-            json["PrintRunSheets"] = newQuantity;
+            json.Remove(nameof(SheetJobSpecification.SheetCount));
+            json[nameof(SheetJobSpecification.PrintRunSheets)] = newQuantity;
             json["OrderNumber"] = string.Empty;
         }
 
