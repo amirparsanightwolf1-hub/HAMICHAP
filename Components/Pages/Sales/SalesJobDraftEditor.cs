@@ -8,6 +8,7 @@ using HamiChap_MES_ERP.Models.Customers;
 using HamiChap_MES_ERP.Models.Sales;
 using HamiChap_MES_ERP.Models.Sales.Enums;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,7 +17,67 @@ namespace HamiChap_MES_ERP.Components.Pages.Sales;
 public abstract class SalesJobDraftEditor : ComponentBase
 {
     [Inject] protected IDbContextFactory<ApplicationDbContext> DbFactory { get; set; } = default!;
+    [Inject] protected AuthenticationStateProvider Auth { get; set; } = default!;
     [Inject] private ILogger<SalesJobDraftEditor> Logger { get; set; } = default!;
+
+    // Sheet and roll share one account preference, including on read-only jobs.
+    private const string PreferenceProvider = "HAMICHAP.Preferences";
+    private const string LayoutName = "Sales.JobEditor.Layout.v1";
+    private string? layoutUserId;
+    protected bool ColumnLayout { get; private set; }
+    protected bool SavingLayout { get; private set; }
+    protected string? LayoutErrorKey { get; private set; }
+
+    protected async Task LoadLayoutAsync(ApplicationDbContext db, ClaimsPrincipal principal)
+    {
+        ColumnLayout = false;
+        LayoutErrorKey = null;
+        layoutUserId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(layoutUserId)) return;
+
+        try
+        {
+            ColumnLayout = await db.UserTokens.AsNoTracking()
+                .AnyAsync(t => t.UserId == layoutUserId && t.LoginProvider == PreferenceProvider &&
+                    t.Name == LayoutName && t.Value == "column");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not load the job editor layout");
+            LayoutErrorKey = "JobEditorLayoutLoadError";
+        }
+    }
+
+    protected async Task ChangeLayoutAsync(bool column)
+    {
+        if (SavingLayout || (ColumnLayout == column && LayoutErrorKey is null)) return;
+        ColumnLayout = column;
+        SavingLayout = true;
+        LayoutErrorKey = null;
+        try
+        {
+            var principal = (await Auth.GetAuthenticationStateAsync()).User;
+            var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(userId) || userId != layoutUserId)
+                throw new InvalidOperationException("The signed-in account changed.");
+
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var token = await db.UserTokens.FindAsync(userId, PreferenceProvider, LayoutName);
+            if (token is null)
+            {
+                token = new IdentityUserToken<string> { UserId = userId, LoginProvider = PreferenceProvider, Name = LayoutName };
+                db.UserTokens.Add(token);
+            }
+            token.Value = column ? "column" : "table";
+            await db.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not save the job editor layout");
+            LayoutErrorKey = "JobEditorLayoutSaveError";
+        }
+        finally { SavingLayout = false; }
+    }
 
     // The app stores private per-user settings in this table. Keep drafts in their own provider.
     private const string DraftProvider = "HAMICHAP.SalesJobDraft.v1";

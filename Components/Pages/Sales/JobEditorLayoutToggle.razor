@@ -2,19 +2,25 @@
 @inject LocalizationService LocalizationService
 
 <div class="btn-group btn-group-sm job-edit-layout-toggle" role="group" aria-label="@LocalizationService["JobEditorLayout"]">
-    <button type="button" class="btn btn-outline-secondary" aria-pressed="@(!ColumnLayout ? "true" : "false")"
+    <button type="button" disabled="@Saving" class="btn btn-outline-secondary" aria-pressed="@(!ColumnLayout ? "true" : "false")"
             @onclick="() => ColumnLayoutChanged.InvokeAsync(false)">
         <i class="bi bi-grid" aria-hidden="true"></i>
         @LocalizationService["JobEditorTableView"]
     </button>
-    <button type="button" class="btn btn-outline-secondary" aria-pressed="@(ColumnLayout ? "true" : "false")"
+    <button type="button" disabled="@Saving" class="btn btn-outline-secondary" aria-pressed="@(ColumnLayout ? "true" : "false")"
             @onclick="() => ColumnLayoutChanged.InvokeAsync(true)">
         <i class="bi bi-view-stacked" aria-hidden="true"></i>
         @LocalizationService["JobEditorColumnView"]
     </button>
 </div>
+@if (ErrorKey is not null)
+{
+    <span class="small text-danger" role="status">@LocalizationService[ErrorKey]</span>
+}
 
 @code {
+    [Parameter] public bool Saving { get; set; }
+    [Parameter] public string? ErrorKey { get; set; }
     [Parameter] public bool ColumnLayout { get; set; }
     [Parameter] public EventCallback<bool> ColumnLayoutChanged { get; set; }
 }
