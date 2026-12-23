@@ -4113,6 +4113,8 @@
   <data name="JobEditorColumnView" xml:space="preserve">
     <value>نمای ستونی</value>
   </data>
+  <data name="JobEditorLayoutLoadError" xml:space="preserve"><value>بارگذاری نمای ذخیره‌شده انجام نشد.</value></data>
+  <data name="JobEditorLayoutSaveError" xml:space="preserve"><value>ذخیرهٔ نما انجام نشد. برای تلاش مجدد، نما را دوباره انتخاب کنید.</value></data>
   <data name="JobEditorArtworkHint" xml:space="preserve">
     <value>بارگذاری، جایگزینی یا حذف فایل طرح این قلم</value>
   </data>
