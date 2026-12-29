@@ -874,13 +874,8 @@
         }
     }
 
-    private string LocalizeFinishType(string? value) => value switch
-    {
-        "Hybrid" => LocalizationService["FinishHybrid"],
-        "Opaque varnish" => LocalizationService["FinishOpaqueVarnish"],
-        "Clear varnish" => LocalizationService["FinishClearVarnish"],
-        _ => Empty(value)
-    };
+    private string LocalizeFinishType(string? value) =>
+        SheetFinishChoices.LocalizationKey(value) is { } key ? LocalizationService[key] : Empty(value);
 
     private string LocalizePlateProvider(string? value) => value switch
     {

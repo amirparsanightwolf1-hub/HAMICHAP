@@ -149,9 +149,7 @@ internal static class JobOverviewLabels
         {
             ("PlateProvider", "Customer") => "PlateProviderCustomer",
             ("PlateProvider", "Press") => "PlateProviderPress",
-            ("FinishType", "Hybrid") => "FinishHybrid",
-            ("FinishType", "Opaque varnish") => "FinishOpaqueVarnish",
-            ("FinishType", "Clear varnish") => "FinishClearVarnish",
+            ("FinishType", _) => SheetFinishChoices.LocalizationKey(text),
             ("ToolingProviders" or "ToolingProvider" or "ScreenProvider", "Customer") => "Customer",
             ("ToolingProviders" or "ToolingProvider" or "ScreenProvider", "Factory") => "JobBoardFactory",
             ("Side", "Front" or "Back" or "Both") => "JobBoardValue" + text,

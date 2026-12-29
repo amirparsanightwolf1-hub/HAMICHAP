@@ -1,6 +1,7 @@
 using HamiChap_MES_ERP.Data;
 using HamiChap_MES_ERP.Models.Production;
 using HamiChap_MES_ERP.Models.Sales;
+using HamiChap_MES_ERP.Models.Sales.Enums;
 using HamiChap_MES_ERP.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +24,17 @@ void Reject(Action action, string label)
     catch (InvalidOperationException) { Check(true, label); return; }
     throw new Exception("FAILED (accepted invalid input): " + label);
 }
+var hybridFinishes = SheetFinishChoices.All.Where(f => f.Value.StartsWith("Hybrid", StringComparison.Ordinal)).ToArray();
+Check(hybridFinishes.Select(f => f.Value).SequenceEqual(["Hybrid Fine", "Hybrid Medium", "Hybrid Coarse"]),
+    "Sheet editor offers three graded hybrid finishes");
+foreach (var finish in hybridFinishes.Select(f => f.Value).Append("Hybrid"))
+{
+    var json = System.Text.Json.JsonSerializer.Serialize(new { FinishType = finish });
+    Check(SheetFinishChoices.LocalizationKey(finish) != null &&
+          ProductionJobRouting.FromJob(SalesJobType.Sheet, json).Any(stage => stage.Name == "HEIDELBERG | Cylinder coating"),
+        $"{finish} has a label and routes to cylinder coating");
+}
+
 var coatedRed = PantoneCatalog.Find("186");
 Check(coatedRed is { Code: "PANTONE 186 C", Hex: "#C8102E" } &&
       PantoneCatalog.Find("Pantone 186c") == coatedRed && PantoneCatalog.Find("۱۸۶") == coatedRed, "Coated reference and shorthand agree");

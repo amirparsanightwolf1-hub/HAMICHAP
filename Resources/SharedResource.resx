@@ -2387,6 +2387,15 @@
 	<data name="FinishHybrid" xml:space="preserve">
     <value>Hybrid</value>
   </data>
+	<data name="FinishHybridFine" xml:space="preserve">
+    <value>Hybrid – Fine</value>
+  </data>
+	<data name="FinishHybridMedium" xml:space="preserve">
+    <value>Hybrid – Medium</value>
+  </data>
+	<data name="FinishHybridCoarse" xml:space="preserve">
+    <value>Hybrid – Coarse</value>
+  </data>
 	<data name="FinishOpaqueVarnish" xml:space="preserve">
     <value>Opaque varnish</value>
   </data>

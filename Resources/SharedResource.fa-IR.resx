@@ -2478,6 +2478,15 @@
   <data name="FinishHybrid" xml:space="preserve">
     <value>هایبرید</value>
   </data>
+  <data name="FinishHybridFine" xml:space="preserve">
+    <value>هایبرید ریز</value>
+  </data>
+  <data name="FinishHybridMedium" xml:space="preserve">
+    <value>هایبرید متوسط</value>
+  </data>
+  <data name="FinishHybridCoarse" xml:space="preserve">
+    <value>هایبرید درشت</value>
+  </data>
   <data name="FinishOpaqueVarnish" xml:space="preserve">
     <value>ورنی مات</value>
   </data>

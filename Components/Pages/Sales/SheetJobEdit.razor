@@ -256,9 +256,14 @@
                                 <label class="form-label" for="finish-type"><i class="bi bi-stars app-field-icon" aria-hidden="true"></i> @LocalizationService["FinishType"]</label>
                                 <InputSelect id="finish-type" class="form-select" @bind-Value="finishType" @bind-Value:after="DraftChanged">
                                     <option value="">@LocalizationService["SelectFinishType"]</option>
-                                    <option value="Hybrid">@LocalizationService["FinishHybrid"]</option>
-                                    <option value="Opaque varnish">@LocalizationService["FinishOpaqueVarnish"]</option>
-                                    <option value="Clear varnish">@LocalizationService["FinishClearVarnish"]</option>
+                                    @foreach (var finish in SheetFinishChoices.All)
+                                    {
+                                        <option value="@finish.Value">@LocalizationService[finish.LocalizationKey]</option>
+                                    }
+                                    @if (finishType == "Hybrid")
+                                    {
+                                        <option value="Hybrid" disabled>@LocalizationService["FinishHybrid"]</option>
+                                    }
                                 </InputSelect>
 
                                 <label class="form-label" for="sheet-die"><i class="bi bi-scissors app-field-icon" aria-hidden="true"></i> @LocalizationService["Die"]</label>
