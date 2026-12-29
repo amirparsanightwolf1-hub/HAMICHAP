@@ -1463,3 +1463,146 @@
 }
 .job-edit-page .spot-match > div { flex: 1 1 130px; }
 .job-edit-page .roll-pantone-list:empty { display: none; }
+
+/* Each sheet section and its jump link share an accent, even when the order changes. */
+.job-edit-sheet :is(#job-edit-information, a[href$="#job-edit-information"])       { --je-accent: #2867c4; }
+.job-edit-sheet :is(#job-edit-specifications, a[href$="#job-edit-specifications"]) { --je-accent: #087c79; }
+.job-edit-sheet :is(#job-edit-printing, a[href$="#job-edit-printing"])             { --je-accent: #ae3479; }
+.job-edit-sheet :is(#job-edit-services, a[href$="#job-edit-services"])             { --je-accent: #a46108; }
+.job-edit-sheet :is(#job-edit-artwork, a[href$="#job-edit-artwork"])               { --je-accent: #7744bb; }
+.job-edit-sheet :is(#job-edit-checks, a[href$="#job-edit-checks"])                 { --je-accent: #32814b; }
+.job-edit-sheet :is(#sales-workflow, a[href$="#sales-workflow"])                   { --je-accent: #b74931; }
+.job-edit-sheet :is(#job-edit-production, a[href$="#job-edit-production"])         { --je-accent: #0c759e; }
+.job-edit-sheet :is(#job-edit-items, a[href$="#job-edit-items"])                   { --je-accent: #5157a8; }
+
+.job-edit-sheet :is(.job-section, #sales-workflow, #job-edit-items, .job-edit-links a) {
+    --je-accent-strong: color-mix(in srgb, var(--je-accent) 76%, #0c172d);
+    --je-accent-soft: color-mix(in srgb, var(--je-accent) 9%, white);
+    --je-accent-border: color-mix(in srgb, var(--je-accent) 27%, white);
+    --je-line: var(--je-accent-border);
+}
+.job-edit-sheet .job-edit-links a {
+    color: var(--je-accent-strong);
+    background: var(--je-accent-soft);
+}
+.job-edit-sheet .job-edit-links a::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--je-accent);
+}
+.job-edit-sheet .job-edit-links a:is(:hover, :focus-visible) {
+    background: var(--je-accent-strong);
+    color: white;
+}
+.job-edit-sheet .job-edit-links a:is(:hover, :focus-visible)::before { background: currentColor; }
+.job-edit-sheet :is(.job-section, #sales-workflow, .job-order-items) {
+    margin-bottom: 16px !important;
+}
+.job-edit-sheet :is(.job-section, #sales-workflow, .job-order-items) > .card-header {
+    background: linear-gradient(110deg, var(--je-accent-soft), color-mix(in srgb, var(--je-accent) 4%, white));
+    border-inline-start: 4px solid var(--je-accent);
+    padding-block: 11px;
+    font-size: .9rem;
+}
+.job-edit-sheet .card-header strong,
+.job-edit-sheet .job-edit-service-group-title,
+.job-edit-sheet .job-ink-panel > strong { color: var(--je-accent-strong); }
+.job-edit-sheet .job-edit-section-hint { color: var(--je-accent-strong) !important; }
+.job-edit-sheet .job-edit-section-icon {
+    color: white;
+    background: var(--je-accent);
+    border: 0;
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+    font-size: .92rem;
+}
+.job-edit-sheet .app-field-icon,
+.job-edit-sheet .job-order-current { color: var(--je-accent); }
+.job-edit-sheet :is(.job-workflow-fact-icon, .job-order-item-icon, .job-order-items-count) {
+    color: var(--je-accent-strong);
+    background: var(--je-accent-soft);
+}
+.job-edit-sheet .job-order-item.is-current { border-inline-start-color: var(--je-accent); }
+.job-edit-sheet .form-check-input:checked {
+    background-color: var(--je-accent);
+    border-color: var(--je-accent);
+}
+
+/* Pair the process and spot controls for each side without moving the front when the back opens. */
+.job-edit-sheet .sheet-ink-face {
+    display: grid;
+    gap: 8px;
+}
+.job-edit-sheet .sheet-ink-face .roll-pantone-panel { margin-block-start: 0; }
+.job-edit-sheet .sheet-ink-face > section {
+    border-color: var(--je-accent-border);
+    background: color-mix(in srgb, var(--je-accent) 3%, white);
+}
+@container fields (min-width: 801px) {
+    .job-edit-sheet:not(.job-edit-column) .sheet-ink-face {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+}
+.job-edit-sheet .sheet-back-question {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+    margin-block-start: 10px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: var(--je-accent-soft);
+    color: var(--je-accent-strong);
+    font-size: .82rem;
+}
+.sheet-back-question strong { display: flex; align-items: center; gap: 8px; }
+.sheet-back-question small { flex-basis: 100%; }
+.sheet-back-options {
+    display: flex;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 9px;
+    background: white;
+    border: 1px solid var(--je-accent-border);
+}
+.sheet-back-options label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 70px;
+    min-height: 32px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 650;
+    transition: color .16s ease, background-color .16s ease;
+}
+.sheet-back-options input { accent-color: var(--je-accent); }
+.sheet-back-options label:has(:checked) { background: var(--je-accent); color: white; }
+.sheet-back-options label:has(:focus-visible) { outline: 2px solid var(--je-accent-strong); outline-offset: 2px; }
+.sheet-back-options label:has(:disabled) { cursor: default; }
+
+.sheet-back-reveal {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: grid-template-rows .24s ease-in-out, opacity .14s ease, transform .2s ease, visibility 0s .24s;
+}
+.sheet-back-reveal[aria-hidden="false"] {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition: grid-template-rows .36s cubic-bezier(.22, 1, .36, 1), opacity .22s ease .06s, transform .32s ease;
+}
+.sheet-back-clip { min-height: 0; overflow: hidden; }
+.sheet-back-clip .sheet-ink-face { padding-block-start: 10px; }
+@media (prefers-reduced-motion: reduce) {
+    .job-edit-sheet :is(.sheet-back-reveal, .sheet-back-options label) { transition: none; }
+}

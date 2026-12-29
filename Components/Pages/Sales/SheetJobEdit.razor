@@ -223,16 +223,40 @@
                             <strong>@LocalizationService["JobEditorPrintDetails"]</strong>
                         </div>
                         <div class="card-body">
-                            <div class="row g-3">
-                                <div class="col-lg-6">
-                                    <JobPantonePicker Heading="@LocalizationService["FrontPrintingColors"]" ProcessColors="frontCmykColors"
-                                                      Colors="frontPantoneColors" IdPrefix="front-pantone" Input="frontPantoneInput"
-                                                      LegacyNotes="@spec.MixedFrontColors" Changed="DraftChanged" />
+                            <div class="sheet-ink-face">
+                                <JobPantonePicker Heading="@LocalizationService["FrontPrintingColors"]" ProcessColors="frontCmykColors"
+                                                  Colors="frontPantoneColors" IdPrefix="front-pantone" Input="frontPantoneInput"
+                                                  LegacyNotes="@spec.MixedFrontColors" Changed="DraftChanged" />
+                            </div>
+                            <div class="sheet-back-question" role="radiogroup" aria-labelledby="sheet-back-label">
+                                <strong id="sheet-back-label">
+                                    <i class="bi bi-files" aria-hidden="true"></i>
+                                    @ToolingText("Print colors on the back?", "آیا پشت شیت هم رنگ دارد؟")
+                                </strong>
+                                <div class="sheet-back-options">
+                                    <InputRadioGroup @bind-Value="hasBackColors" @bind-Value:after="DraftChanged">
+                                        <label>
+                                            <InputRadio Value="false" aria-controls="sheet-back-inks" />
+                                            @LocalizationService["No"]
+                                        </label>
+                                        <label>
+                                            <InputRadio Value="true" aria-controls="sheet-back-inks" />
+                                            @LocalizationService["Yes"]
+                                        </label>
+                                    </InputRadioGroup>
                                 </div>
-                                <div class="col-lg-6">
-                                    <JobPantonePicker Heading="@LocalizationService["BackPrintingColors"]" ProcessColors="backCmykColors"
-                                                      Colors="backPantoneColors" IdPrefix="back-pantone" Input="backPantoneInput"
-                                                      LegacyNotes="@spec.MixedBackColors" Changed="DraftChanged" />
+                                @if (!hasBackColors && HasBackDetails)
+                                {
+                                    <small>@ToolingText("Saving will remove the back colors and notes. Choose Yes to keep them.", "با ذخیره، رنگ‌ها و توضیحات پشت حذف می‌شوند. برای نگه داشتن آن‌ها «بله» را انتخاب کنید.")</small>
+                                }
+                            </div>
+                            <div class="sheet-back-reveal" id="sheet-back-inks" inert="@(!hasBackColors)" aria-hidden="@(hasBackColors ? "false" : "true")">
+                                <div class="sheet-back-clip">
+                                    <div class="sheet-ink-face">
+                                        <JobPantonePicker Heading="@LocalizationService["BackPrintingColors"]" ProcessColors="backCmykColors"
+                                                          Colors="backPantoneColors" IdPrefix="back-pantone" Input="backPantoneInput"
+                                                          LegacyNotes="@spec.MixedBackColors" Changed="DraftChanged" />
+                                    </div>
                                 </div>
                             </div>
                             <div class="order-info-grid mt-3">
@@ -489,7 +513,10 @@
     private HashSet<string> backCmykColors = new(StringComparer.OrdinalIgnoreCase);
     private List<RollPantoneColor> frontPantoneColors = new();
     private List<RollPantoneColor> backPantoneColors = new();
-    private int PlateCount => frontCmykColors.Count + backCmykColors.Count + frontPantoneColors.Count + backPantoneColors.Count;
+    private bool hasBackColors;
+    private bool HasBackDetails => backCmykColors.Count > 0 || backPantoneColors.Count > 0 || !string.IsNullOrWhiteSpace(spec.MixedBackColors);
+    private int PlateCount => frontCmykColors.Count + frontPantoneColors.Count +
+        (hasBackColors ? backCmykColors.Count + backPantoneColors.Count : 0);
     private int? EditablePlateCount
     {
         get => spec.PrintingPlateCountOverride ?? PlateCount;
@@ -648,6 +675,7 @@
         spec.LoadSpotColors();
         frontPantoneColors = spec.FrontPantoneSwatches;
         backPantoneColors = spec.BackPantoneSwatches;
+        hasBackColors = savedJson["HasBackColors"]?.GetValue<bool>() ?? HasBackDetails;
         foreach (var color in frontPantoneColors.Concat(backPantoneColors)) color.EnsureCmyk();
         RefreshPlateCount();
         finishType = savedJson["FinishType"]?.GetValue<string>() ?? string.Empty;
@@ -750,10 +778,22 @@
         }
         savedSpec["FrontCmykColors"] = new JsonArray(
             frontCmykColors.OrderBy(c => c).Select(c => (JsonNode?)JsonValue.Create(c)).ToArray());
-        savedSpec["BackCmykColors"] = new JsonArray(
-            backCmykColors.OrderBy(c => c).Select(c => (JsonNode?)JsonValue.Create(c)).ToArray());
         savedSpec["FrontPantoneColors"] = string.Join(", ", frontPantoneColors.Select(c => c.Code));
-        savedSpec["BackPantoneColors"] = string.Join(", ", backPantoneColors.Select(c => c.Code));
+        // Keep the choices recoverable in the draft until the user commits a front-only job.
+        savedSpec["HasBackColors"] = hasBackColors;
+        if (forSave && !hasBackColors)
+        {
+            savedSpec["BackCmykColors"] = new JsonArray();
+            savedSpec[nameof(spec.BackPantoneSwatches)] = new JsonArray();
+            savedSpec[nameof(spec.BackPantoneColors)] = "";
+            savedSpec.Remove(nameof(spec.MixedBackColors));
+        }
+        else
+        {
+            savedSpec["BackCmykColors"] = new JsonArray(
+                backCmykColors.OrderBy(c => c).Select(c => (JsonNode?)JsonValue.Create(c)).ToArray());
+            savedSpec[nameof(spec.BackPantoneColors)] = string.Join(", ", backPantoneColors.Select(c => c.Code));
+        }
         savedSpec["FinishType"] = finishType;
         savedSpec["PlateProvider"] = plateProvider;
         return savedSpec;
