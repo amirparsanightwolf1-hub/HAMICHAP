@@ -27,7 +27,14 @@ void Reject(Action action, string label)
 var hybridFinishes = SheetFinishChoices.All.Where(f => f.Value.StartsWith("Hybrid", StringComparison.Ordinal)).ToArray();
 Check(hybridFinishes.Select(f => f.Value).SequenceEqual(["Hybrid Fine", "Hybrid Medium", "Hybrid Coarse"]),
     "Sheet editor offers three graded hybrid finishes");
-foreach (var finish in hybridFinishes.Select(f => f.Value).Append("Hybrid"))
+foreach (var varnish in new[] { "Opaque varnish", "Clear varnish" })
+{
+    var choices = SheetFinishChoices.All.Where(f => f.Value.StartsWith(varnish, StringComparison.Ordinal));
+    Check(choices.Select(f => f.Value).SequenceEqual([$"{varnish} Iranian", $"{varnish} Foreign"]) &&
+          SheetFinishChoices.LegacyLocalizationKey(varnish) != null,
+        $"{varnish} offers both origins and preserves older requests");
+}
+foreach (var finish in SheetFinishChoices.All.Select(f => f.Value).Concat(["Hybrid", "Opaque varnish", "Clear varnish"]))
 {
     var json = System.Text.Json.JsonSerializer.Serialize(new { FinishType = finish });
     Check(SheetFinishChoices.LocalizationKey(finish) != null &&

@@ -2475,6 +2475,12 @@
   <data name="FinishClearVarnish" xml:space="preserve">
     <value>ورنی براق</value>
   </data>
+  <data name="FinishClearVarnishIranian" xml:space="preserve">
+    <value>ورنی براق ایرانی</value>
+  </data>
+  <data name="FinishClearVarnishForeign" xml:space="preserve">
+    <value>ورنی براق خارجی</value>
+  </data>
   <data name="FinishHybrid" xml:space="preserve">
     <value>هایبرید</value>
   </data>
@@ -2489,6 +2495,12 @@
   </data>
   <data name="FinishOpaqueVarnish" xml:space="preserve">
     <value>ورنی مات</value>
+  </data>
+  <data name="FinishOpaqueVarnishIranian" xml:space="preserve">
+    <value>ورنی مات ایرانی</value>
+  </data>
+  <data name="FinishOpaqueVarnishForeign" xml:space="preserve">
+    <value>ورنی مات خارجی</value>
   </data>
   <data name="FinishType" xml:space="preserve">
     <value>نوع پوشش</value>

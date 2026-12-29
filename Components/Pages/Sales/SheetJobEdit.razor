@@ -260,9 +260,9 @@
                                     {
                                         <option value="@finish.Value">@LocalizationService[finish.LocalizationKey]</option>
                                     }
-                                    @if (finishType == "Hybrid")
+                                    @if (SheetFinishChoices.LegacyLocalizationKey(finishType) is { } legacyFinishKey)
                                     {
-                                        <option value="Hybrid" disabled>@LocalizationService["FinishHybrid"]</option>
+                                        <option value="@finishType" disabled>@LocalizationService[legacyFinishKey]</option>
                                     }
                                 </InputSelect>
 

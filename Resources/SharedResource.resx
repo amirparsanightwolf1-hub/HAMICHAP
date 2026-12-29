@@ -2384,6 +2384,12 @@
 	<data name="FinishClearVarnish" xml:space="preserve">
     <value>Clear varnish</value>
   </data>
+	<data name="FinishClearVarnishIranian" xml:space="preserve">
+    <value>Clear varnish – Iranian</value>
+  </data>
+	<data name="FinishClearVarnishForeign" xml:space="preserve">
+    <value>Clear varnish – Foreign</value>
+  </data>
 	<data name="FinishHybrid" xml:space="preserve">
     <value>Hybrid</value>
   </data>
@@ -2398,6 +2404,12 @@
   </data>
 	<data name="FinishOpaqueVarnish" xml:space="preserve">
     <value>Opaque varnish</value>
+  </data>
+	<data name="FinishOpaqueVarnishIranian" xml:space="preserve">
+    <value>Opaque varnish – Iranian</value>
+  </data>
+	<data name="FinishOpaqueVarnishForeign" xml:space="preserve">
+    <value>Opaque varnish – Foreign</value>
   </data>
 	<data name="FinishType" xml:space="preserve">
     <value>Finish type</value>
