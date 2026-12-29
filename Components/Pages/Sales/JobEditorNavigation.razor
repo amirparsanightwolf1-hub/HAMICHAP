@@ -3,7 +3,7 @@
 @inject NavigationManager Navigation
 
 <nav class="job-edit-jump-nav" aria-label="@L["JobEditorSections"]">
-    <div class="job-edit-links">
+    <job-editor-links class="job-edit-links">
         <a href="@Href("job-edit-information")">@L["Customer"]</a>
         <a href="@Href("job-edit-specifications")">@L["JobEditorProduct"]</a>
         @if (IsRoll)
@@ -17,7 +17,7 @@
         <a href="@Href("sales-workflow")">@L["JobEditorDelivery"]</a>
         <a href="@Href("job-edit-production")">@L["JobEditorProduction"]</a>
         <a href="@Href("job-edit-items")">@L["ItemsInThisOrder"]</a>
-    </div>
+    </job-editor-links>
     <button type="button" class="job-edit-nav-save" disabled="@Busy" @onclick="Save" aria-label="@SaveLabel" title="@SaveLabel">
         <i class="bi bi-file-earmark-check" aria-hidden="true"></i>
         <span>@SaveLabel</span>

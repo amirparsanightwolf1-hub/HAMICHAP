@@ -172,18 +172,16 @@
                                 </div>
 
                                 <label class="form-label" for="sheet-cut-status">@ToolingText("Are the sheets cut?", "آیا شیت‌ها برش می‌خورند؟")</label>
-                                <InputSelect id="sheet-cut-status" class="form-select" @bind-Value="SheetsAreCut" @bind-Value:after="DraftChanged">
+                                <InputSelect id="sheet-cut-status" aria-controls="sheet-cut-fields" class="form-select" @bind-Value="SheetsAreCut" @bind-Value:after="DraftChanged">
                                     <option value="false">@LocalizationService["No"]</option>
                                     <option value="true">@LocalizationService["Yes"]</option>
                                 </InputSelect>
 
                             </div>
-                            <div class="order-info-grid mt-3">
-                                @if (SheetsAreCut)
-                                {
+                            <div class="job-edit-reveal sheet-cut-fields" id="sheet-cut-fields" inert="@(!SheetsAreCut)" aria-hidden="@(SheetsAreCut ? "false" : "true")">
+                                <div class="job-edit-reveal-clip order-info-grid">
                                     <label class="form-label job-edit-quantity-label" for="sheet-after-cut-count"><i class="bi bi-123 app-field-icon" aria-hidden="true"></i> @ToolingText("Sheet count after cut", "تعداد شیت بعد از برش")</label>
                                     <input type="number" step="any" id="sheet-after-cut-count" class="form-control job-edit-quantity-input" min="1" @bind="spec.SheetCount" @bind:event="oninput" @bind:after="DraftChanged" />
-
                                     <label class="form-label" for="sheet-after-cut-length"><i class="bi bi-rulers app-field-icon" aria-hidden="true"></i> @ToolingText("Size after cut (cm)", "ابعاد بعد از برش (سانتی‌متر)")</label>
                                     <div class="input-group" dir="ltr" role="group" aria-label="@ToolingText("Size after cut (cm)", "ابعاد بعد از برش (سانتی‌متر)")">
                                         <input type="number" id="sheet-after-cut-length" class="form-control" style="min-width:0" min="0" step="any"
@@ -192,8 +190,9 @@
                                         <input type="number" id="sheet-after-cut-width" class="form-control" style="min-width:0" min="0" step="any"
                                                      placeholder="@ToolingText("Width", "عرض")" aria-label="@LocalizationService["CutWidthCm"]" @bind="spec.CutWidthCm" @bind:event="oninput" @bind:after="DraftChanged" />
                                     </div>
-                                }
-
+                                </div>
+                            </div>
+                            <div class="order-info-grid mt-3">
                                 <label for="sheet-material" class="form-label"><i class="bi bi-layers app-field-icon" aria-hidden="true"></i> @LocalizationService["PaperType"]</label>
                                 <div>
                                     <input id="sheet-material" class="form-control" list="sheet-paper-types" @bind="spec.PaperType" @bind:event="oninput" @bind:after="DraftChanged" placeholder="@LocalizationService["SelectOrType"]" />

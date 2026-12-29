@@ -1,6 +1,8 @@
 /* Roll / Sheet item editor
    Shared, page-scoped styles. No changes to the saved job model or workflow. */
 .job-edit-page {
+    --je-ease: cubic-bezier(.22, 1, .36, 1);
+    --je-direction: 1;
     --je-ink: #223550;
     --je-muted: #718098;
     --je-line: #e0e7f0;
@@ -28,6 +30,7 @@
     --je-accent-soft: #edf4fd;
     --je-accent-border: #c4d9f1;
 }
+.job-edit-page:dir(rtl) { --je-direction: -1; }
 .job-edit-page * { min-width: 0; }
 
 .job-edit-page .job-edit-hero {
@@ -136,7 +139,7 @@
     white-space: nowrap;
     text-decoration: none;
     scroll-snap-align: start;
-    transition: background .16s ease, border-color .16s ease, color .16s ease;
+    transition: background-color .22s ease, border-color .22s ease, color .18s ease;
 }
 .job-edit-page .job-edit-jump-nav a:hover,
 .job-edit-page .job-edit-jump-nav a:focus-visible {
@@ -713,7 +716,10 @@
     .job-edit-page .job-edit-save-message > i { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .job-edit-page * { scroll-behavior: auto !important; transition: none !important; }
+    .job-edit-page *, .job-edit-page *::before, .job-edit-page *::after {
+        scroll-behavior: auto !important;
+        transition: none !important;
+    }
 }
 @media print {
     .job-edit-page .job-edit-jump-nav,
@@ -1394,7 +1400,23 @@
         padding: 5px 9px;
     }
     .job-edit-page .job-summary-toggle::before { content: ""; position: absolute; inset: 0; }
-    .job-edit-page .job-summary-details:not(.is-expanded) { display: none; }
+    .job-summary-toggle i { display: block; transition: transform .28s var(--je-ease); }
+    .job-summary-toggle[aria-expanded="true"] i { transform: rotate(180deg); }
+    .job-summary-panel {
+        display: grid;
+        grid-template-rows: 0fr;
+        opacity: 0;
+        visibility: hidden;
+        transition: grid-template-rows .24s ease, opacity .15s ease, visibility 0s .24s;
+    }
+    .job-summary-panel.is-expanded {
+        grid-template-rows: 1fr;
+        opacity: 1;
+        visibility: visible;
+        transition: grid-template-rows .34s var(--je-ease), opacity .24s ease;
+    }
+    .job-edit-page .job-summary-details { overflow: hidden; min-height: 0; padding-block-end: 0; }
+    .job-edit-page .job-summary-heading { z-index: 1; }
     .job-edit-page :is([id^="job-edit-"], #sales-workflow) { scroll-margin-top: 120px; }
 }
 @container fields (max-width: 800px) {
@@ -1494,11 +1516,11 @@
     border-radius: 50%;
     background: var(--je-accent);
 }
-.job-edit-page .job-edit-links a:is(:hover, :focus-visible) {
+.job-edit-page .job-edit-links a:is(:hover, :focus-visible, [aria-current]) {
     background: var(--je-accent-strong);
     color: white;
 }
-.job-edit-page .job-edit-links a:is(:hover, :focus-visible)::before { background: currentColor; }
+.job-edit-page .job-edit-links a:is(:hover, :focus-visible, [aria-current])::before { background: currentColor; }
 .job-edit-page :is(.job-section, #sales-workflow, .job-order-items) {
     margin-bottom: 16px !important;
 }
@@ -1552,11 +1574,6 @@
     background: white;
     border-color: var(--je-line);
 }
-.job-edit-roll #job-edit-roll-setup .job-edit-toggle-chip:has(:checked) {
-    border-color: var(--je-accent);
-    color: var(--je-accent-strong);
-    font-weight: 700;
-}
 .job-edit-roll :is(.workflow-field, .job-edit-service-group):has(:checked) {
     border-color: var(--je-accent-border);
     background: color-mix(in srgb, var(--je-accent) 4%, white);
@@ -1580,14 +1597,32 @@
 .job-edit-question strong { display: flex; align-items: center; gap: 8px; }
 .job-edit-question small { flex-basis: 100%; }
 .job-edit-answers {
-    display: flex;
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
     gap: 3px;
     padding: 3px;
     border-radius: 9px;
     background: white;
     border: 1px solid var(--je-accent-border);
 }
+/* A single sliding background keeps the radio controls native and keyboard accessible. */
+.job-edit-answers::before {
+    content: "";
+    position: absolute;
+    inset-block: 3px;
+    inset-inline-start: 3px;
+    width: calc((100% - 9px) / 2);
+    border-radius: 6px;
+    background: var(--je-accent);
+    box-shadow: 0 2px 5px color-mix(in srgb, var(--je-accent) 24%, transparent);
+    transition: transform .32s var(--je-ease);
+}
+.job-edit-answers:has(label:last-child :checked)::before {
+    transform: translateX(calc(var(--je-direction) * (100% + 3px)));
+}
 .job-edit-answers label {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1600,7 +1635,7 @@
     transition: color .16s ease, background-color .16s ease;
 }
 .job-edit-answers input { accent-color: var(--je-accent); }
-.job-edit-answers label:has(:checked) { background: var(--je-accent); color: white; }
+.job-edit-answers label:has(:checked) { color: white; }
 .job-edit-answers label:has(:focus-visible) { outline: 2px solid var(--je-accent-strong); outline-offset: 2px; }
 .job-edit-answers label:has(:disabled) { cursor: default; }
 
@@ -1620,5 +1655,131 @@
     transition: grid-template-rows .36s cubic-bezier(.22, 1, .36, 1), opacity .22s ease .06s, transform .32s ease;
 }
 .job-edit-reveal-clip { min-height: 0; overflow: hidden; }
-.job-edit-reveal-clip > :first-child { margin-block-start: 10px; }
+.job-edit-reveal-clip:not(.order-info-grid) > :first-child { margin-block-start: 10px; }
+.sheet-cut-fields .order-info-grid { margin-inline: -4px; padding-inline: 4px; }
+.job-edit-page .sheet-cut-fields .order-info-grid > :is(.form-label, .form-control, .input-group) { margin-block-start: 9px; }
 .job-edit-reveal-clip > .form-control { width: calc(100% - 8px); margin: 0 4px 4px; }
+
+/* Section landmarks use the same ink as the jump links. */
+.job-edit-page .job-edit-links a::before {
+    transition: transform .24s var(--je-ease), border-radius .24s ease;
+}
+.job-edit-page .job-edit-links a[aria-current]::before {
+    border-radius: 2px;
+    transform: scaleX(.55) scaleY(1.8);
+}
+.job-edit-page :is(.job-section, #sales-workflow, .job-order-items) {
+    transition: border-color .25s ease, box-shadow .25s ease;
+}
+.job-edit-page :is(.job-section, #sales-workflow, .job-order-items):focus-within {
+    border-color: var(--je-accent) !important;
+    box-shadow: 0 0 0 3px var(--je-accent-soft), 0 7px 18px #18304c0d !important;
+}
+.job-edit-page :is(.job-section, #sales-workflow, .job-order-items) > .card-header {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+}
+.job-edit-page .card-header::after,
+.job-edit-page .job-edit-hero::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: min(36%, 220px);
+    color: var(--je-accent);
+    opacity: .14;
+    transform: scaleX(var(--je-direction));
+    mask-image: linear-gradient(90deg, transparent, black);
+    transition: opacity .32s ease, translate .52s var(--je-ease);
+}
+.job-edit-page .job-edit-hero { isolation: isolate; }
+.job-edit-page .job-edit-hero::after { width: min(55%, 420px); opacity: .23; }
+.job-edit-sheet :is(.card-header, .job-edit-hero)::after {
+    background: repeating-linear-gradient(124deg, transparent 0 14px, currentColor 14.5px 16px, transparent 16.5px 20px);
+}
+.job-edit-roll :is(.card-header, .job-edit-hero)::after {
+    background: repeating-radial-gradient(circle at 85% 130%, transparent 0 9px, currentColor 9.5px 11px, transparent 11.5px 14px);
+}
+.job-edit-roll .job-edit-section-icon { border-radius: 50%; }
+.job-edit-sheet .job-edit-section-icon { border-start-end-radius: 2px; }
+.job-edit-page .job-edit-section-icon {
+    transition: transform .32s var(--je-ease), box-shadow .32s ease;
+}
+.job-edit-page .card:focus-within > .card-header .job-edit-section-icon {
+    transform: scale(1.07);
+    box-shadow: 0 3px 9px color-mix(in srgb, var(--je-accent) 30%, transparent);
+}
+.job-edit-page .card:focus-within > .card-header::after {
+    translate: calc(var(--je-direction) * 14px);
+    opacity: .26;
+}
+
+/* Feedback stays local to the choice, even during a server-side draft save. */
+.job-edit-page :is(.job-edit-toggle-chip, .job-edit-service-chip, .job-edit-service-group,
+    .workflow-field, .job-edit-service-count, .artwork-upload-box, .job-edit-nav-save) {
+    transition: background-color .2s ease, color .2s ease, border-color .2s ease;
+}
+.job-edit-page .job-edit-toggle-chip:has(:checked),
+.job-edit-page .job-edit-service-group:has(input:checked) .job-edit-service-count {
+    color: white;
+    background-color: var(--je-accent-strong);
+    border-color: var(--je-accent-strong);
+}
+.job-edit-page .job-edit-toggle-chip:has(:checked) .form-check-label { color: inherit; }
+.job-edit-page .job-edit-toggle-chip .form-check-input:checked { border-color: white; }
+.job-edit-page :is(.cmyk-option, .orientation-option) {
+    transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s var(--je-ease);
+}
+.job-edit-page .job-edit-save-arrow,
+.job-edit-page .job-edit-back > i,
+.job-edit-page .artwork-upload-box > i {
+    transition: translate .28s var(--je-ease);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .job-edit-page .job-edit-save-button:hover:enabled .job-edit-save-arrow { translate: calc(3px * var(--je-direction)); }
+    .job-edit-page .job-edit-back:hover > i { translate: calc(-3px * var(--je-direction)); }
+    .job-edit-page .artwork-upload-box:hover > i { translate: 0 -3px; }
+}
+
+@keyframes job-arrive {
+    from { opacity: 0; translate: 0 9px; }
+}
+@keyframes job-ink-press {
+    0% { transform: scale(.8); }
+    55% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+}
+@keyframes job-unwind {
+    from { opacity: 0; transform: translateX(calc(-12px * var(--je-direction))) scale(.97); }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+    html:has(.job-edit-jump-nav), .job-edit-page .job-edit-links { scroll-behavior: smooth; }
+
+    .job-edit-page :is(.job-edit-hero, .job-edit-jump-nav, .job-edit-fields, .job-summary) {
+        animation: job-arrive .36s var(--je-ease) backwards;
+    }
+    .job-edit-page .job-edit-jump-nav { animation-delay: 45ms; }
+    .job-edit-page .job-edit-fields { animation-delay: 80ms; }
+    .job-edit-page .job-summary { animation-delay: 115ms; }
+
+    .job-edit-page :is(.cmyk-option, .orientation-option):enabled:active { transform: scale(.97); }
+    .job-edit-page .cmyk-option.selected :is(.cmyk-letter, .ink-dot),
+    .job-edit-page .orientation-check {
+        animation: job-ink-press .32s ease-out;
+    }
+    .job-edit-page :is(.job-finishing-fields, .roll-pantone-entry, .artwork-file-row, .job-edit-question small) {
+        animation: job-arrive .28s var(--je-ease);
+    }
+    #sheet-back-inks[aria-hidden="false"] .roll-pantone-panel {
+        animation: job-arrive .32s .09s var(--je-ease) backwards;
+    }
+    #roll-orientation[aria-hidden="false"] .orientation-option {
+        animation: job-unwind .32s .05s var(--je-ease) backwards;
+    }
+    #roll-orientation .orientation-option:nth-child(2) { animation-delay: .09s; }
+    #roll-orientation .orientation-option:nth-child(3) { animation-delay: .13s; }
+    #roll-orientation .orientation-option:nth-child(4) { animation-delay: .17s; }
+}
