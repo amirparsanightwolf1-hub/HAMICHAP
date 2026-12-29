@@ -228,37 +228,16 @@
                                                   Colors="frontPantoneColors" IdPrefix="front-pantone" Input="frontPantoneInput"
                                                   LegacyNotes="@spec.MixedFrontColors" Changed="DraftChanged" />
                             </div>
-                            <div class="sheet-back-question" role="radiogroup" aria-labelledby="sheet-back-label">
-                                <strong id="sheet-back-label">
-                                    <i class="bi bi-files" aria-hidden="true"></i>
-                                    @ToolingText("Print colors on the back?", "آیا پشت شیت هم رنگ دارد؟")
-                                </strong>
-                                <div class="sheet-back-options">
-                                    <InputRadioGroup @bind-Value="hasBackColors" @bind-Value:after="DraftChanged">
-                                        <label>
-                                            <InputRadio Value="false" aria-controls="sheet-back-inks" />
-                                            @LocalizationService["No"]
-                                        </label>
-                                        <label>
-                                            <InputRadio Value="true" aria-controls="sheet-back-inks" />
-                                            @LocalizationService["Yes"]
-                                        </label>
-                                    </InputRadioGroup>
+                            <JobEditorQuestion PanelId="sheet-back-inks" Icon="bi-files"
+                                               Question='@ToolingText("Print colors on the back?", "آیا پشت شیت هم رنگ دارد؟")'
+                                               @bind-Value="hasBackColors" @bind-Value:after="DraftChanged"
+                                               RemovalNotice='@(HasBackDetails ? ToolingText("Saving will remove the back colors and notes. Choose Yes to keep them.", "با ذخیره، رنگ‌ها و توضیحات پشت حذف می‌شوند. برای نگه داشتن آن‌ها «بله» را انتخاب کنید.") : null)'>
+                                <div class="sheet-ink-face">
+                                    <JobPantonePicker Heading="@LocalizationService["BackPrintingColors"]" ProcessColors="backCmykColors"
+                                                      Colors="backPantoneColors" IdPrefix="back-pantone" Input="backPantoneInput"
+                                                      LegacyNotes="@spec.MixedBackColors" Changed="DraftChanged" />
                                 </div>
-                                @if (!hasBackColors && HasBackDetails)
-                                {
-                                    <small>@ToolingText("Saving will remove the back colors and notes. Choose Yes to keep them.", "با ذخیره، رنگ‌ها و توضیحات پشت حذف می‌شوند. برای نگه داشتن آن‌ها «بله» را انتخاب کنید.")</small>
-                                }
-                            </div>
-                            <div class="sheet-back-reveal" id="sheet-back-inks" inert="@(!hasBackColors)" aria-hidden="@(hasBackColors ? "false" : "true")">
-                                <div class="sheet-back-clip">
-                                    <div class="sheet-ink-face">
-                                        <JobPantonePicker Heading="@LocalizationService["BackPrintingColors"]" ProcessColors="backCmykColors"
-                                                          Colors="backPantoneColors" IdPrefix="back-pantone" Input="backPantoneInput"
-                                                          LegacyNotes="@spec.MixedBackColors" Changed="DraftChanged" />
-                                    </div>
-                                </div>
-                            </div>
+                            </JobEditorQuestion>
                             <div class="order-info-grid mt-3">
                                 <label for="sheet-printing-notes" class="form-label"><i class="bi bi-chat-left-text app-field-icon" aria-hidden="true"></i> @LocalizationService["PrintingAndColorNotes"]</label>
                                 <input id="sheet-printing-notes" class="form-control" @bind="spec.PrintingNotes" @bind:event="oninput" @bind:after="DraftChanged" placeholder="@LocalizationService["PrintingNotesPlaceholder"]" />

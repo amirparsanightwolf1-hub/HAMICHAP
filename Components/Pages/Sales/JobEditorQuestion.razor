@@ -1,0 +1,40 @@
+@using HamiChap_MES_ERP.Services
+@inject LocalizationService L
+
+<div class="job-edit-question" role="radiogroup" aria-labelledby="@(PanelId + "-label")">
+    <strong id="@(PanelId + "-label")">
+        <i class="bi @Icon" aria-hidden="true"></i>
+        @Question
+    </strong>
+    <div class="job-edit-answers">
+        <InputRadioGroup Name="@PanelId" @bind-Value:get="Value" @bind-Value:set="ValueChanged">
+            <label>
+                <InputRadio Value="false" aria-controls="@PanelId" />
+                @L["No"]
+            </label>
+            <label>
+                <InputRadio Value="true" aria-controls="@PanelId" />
+                @L["Yes"]
+            </label>
+        </InputRadioGroup>
+    </div>
+    @if (!Value && !string.IsNullOrEmpty(RemovalNotice))
+    {
+        <small role="status">@RemovalNotice</small>
+    }
+</div>
+<div class="job-edit-reveal" id="@PanelId" inert="@(!Value)" aria-hidden="@(Value ? "false" : "true")">
+    <div class="job-edit-reveal-clip">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string PanelId { get; set; } = "";
+    [Parameter, EditorRequired] public string Question { get; set; } = "";
+    [Parameter, EditorRequired] public string Icon { get; set; } = "";
+    [Parameter, EditorRequired] public bool Value { get; set; }
+    [Parameter] public EventCallback<bool> ValueChanged { get; set; }
+    [Parameter] public string? RemovalNotice { get; set; }
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}

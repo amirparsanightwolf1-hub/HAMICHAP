@@ -202,21 +202,23 @@
                         <div class="card-body">
                             <div class="label-specifications-grid">
                                 <div class="col-12">
-                                    <label class="form-label fw-semibold">@ToolingText("Gluing method (choose one)", "روش چسبانی (یکی را انتخاب کنید)") <span class="text-danger">*</span></label>
-                                    <div class="d-flex flex-wrap gap-3" role="radiogroup" aria-required="true">
+                                    <div class="form-label fw-semibold" id="roll-gluing-label">@ToolingText("Gluing method (choose one)", "روش چسبانی (یکی را انتخاب کنید)") <span class="text-danger">*</span></div>
+                                    <div class="d-flex flex-wrap gap-2" role="radiogroup" aria-labelledby="roll-gluing-label" aria-required="true">
                                         <label class="form-check job-edit-toggle-chip">
-                                            <input class="form-check-input" type="radio" name="roll-gluing-method" value="Hand"
+                                            <input class="form-check-input" type="radio" name="roll-gluing-method" aria-controls="roll-orientation" value="Hand"
                                                    checked="@IsHandGluingSelected" required @onchange="ChooseHandGluing" />
                                             <span class="form-check-label">@LocalizationService["HandGluing"]</span>
                                         </label>
                                         <label class="form-check job-edit-toggle-chip">
-                                            <input class="form-check-input" type="radio" name="roll-gluing-method" value="Machine"
+                                            <input class="form-check-input" type="radio" name="roll-gluing-method" aria-controls="roll-orientation" value="Machine"
                                                    checked="@IsMachineGluingSelected" required @onchange="ChooseMachineGluing" />
                                             <span class="form-check-label">@LocalizationService["MachineGluing"]</span>
                                         </label>
                                     </div>
                                 </div>
-                                <div class="col-12">
+                            </div>
+                            <div class="job-edit-reveal" id="roll-orientation" inert="@(!ShowOrientation)" aria-hidden="@(ShowOrientation ? "false" : "true")">
+                                <div class="job-edit-reveal-clip">
                                     <label class="form-label fw-semibold"><i class="bi bi-arrow-repeat app-field-icon" aria-hidden="true"></i> @LocalizationService["RollOrientationUnwindDirection"]@if (spec.MachineGluing) { <span class="text-danger">*</span> }</label>
                                     <div class="text-muted small mb-2">
                                         @LocalizationService["ChooseRollOrientation"]
@@ -299,31 +301,25 @@
                         <div class="card-header">
                             <span class="job-edit-section-icon"><i class="bi bi-list-check" aria-hidden="true"></i></span>
                             <strong>@LocalizationService["JobEditorFinishing"]</strong>
-                            <span class="text-muted ms-2">(@LocalizationService["MultipleOptionsCanBeSelected"])</span>
+                            <span class="job-edit-section-hint">@LocalizationService["MultipleOptionsCanBeSelected"]</span>
                         </div>
                         <div class="card-body">
-                            <section class="cmyk-panel roll-delam-relam-panel mb-3">
-                                <label class="form-check">
-                                    <input class="form-check-input" type="checkbox"
-                                           checked="@spec.SelectedServices.Contains(RollFinishingServices.DelamRelamServiceValue)"
-                                           @onchange="args => ToggleService(RollFinishingServices.DelamRelamServiceValue, args)" />
-                                    <span class="form-check-label fw-semibold">@LocalizationService["ServiceDelamRelam"]</span>
-                                </label>
-                                @if (IsDelamRelamSelected)
-                                {
-                                    <label class="form-label mt-2" for="roll-delam-relam-color">@ToolingText("Delam / Relam colour", "رنگ دلام / رلام") <span class="text-danger">*</span></label>
-                                    <input id="roll-delam-relam-color" class="form-control" @bind="spec.DelamRelamColor" @bind:event="oninput" @bind:after="DraftChanged"
-                                               required placeholder="@ToolingText("Enter a colour or Pantone reference", "رنگ یا کد پنتون را وارد کنید")" />
-                                }
-                            </section>
+                            <JobEditorQuestion PanelId="roll-delam-relam" Icon="bi-layers"
+                                               Question='@ToolingText("Does this roll need Delam / Relam?", "آیا این رول به دلام / رلام نیاز دارد؟")'
+                                               Value="IsDelamRelamSelected" ValueChanged="selected => ToggleService(RollFinishingServices.DelamRelamServiceValue, selected)"
+                                               RemovalNotice='@(string.IsNullOrWhiteSpace(spec.DelamRelamColor) ? null : ToolingText("Saving will remove the Delam / Relam color. Choose Yes to keep it.", "با ذخیره، رنگ دلام / رلام حذف می‌شود. برای نگه داشتن آن «بله» را انتخاب کنید."))'>
+                                <label class="form-label" for="roll-delam-relam-color">@ToolingText("Delam / Relam color", "رنگ دلام / رلام") <span class="text-danger">*</span></label>
+                                <input id="roll-delam-relam-color" class="form-control" @bind="spec.DelamRelamColor" @bind:event="oninput" @bind:after="DraftChanged"
+                                       disabled="@(!IsDelamRelamSelected)" required="@IsDelamRelamSelected" placeholder="@ToolingText("Enter a color or Pantone reference", "رنگ یا کد پنتون را وارد کنید")" />
+                            </JobEditorQuestion>
                             <div class="row g-3">
                                 @foreach (var group in RollFinishingServices.Groups)
                                 {
                                     <div class="col-12 col-xl-6" @key="group.TitleKey">
-                                        <section class="border rounded p-3 h-100">
-                                            <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-                                                <h6 class="mb-0 fw-semibold">@LocalizationService[group.TitleKey]</h6>
-                                                <span class="badge bg-light text-dark border">
+                                        <section class="job-edit-service-group h-100">
+                                            <div class="job-edit-service-group-title">
+                                                <strong>@LocalizationService[group.TitleKey]</strong>
+                                                <span class="job-edit-service-count">
                                                     @group.Services.Count(x => spec.SelectedServices.Contains(x.Value)) / @group.Services.Count
                                                 </span>
                                             </div>
@@ -335,7 +331,7 @@
                                                         <div class="form-check">
                                                             <input id="@serviceId" class="form-check-input" type="checkbox"
                                                                    checked="@spec.SelectedServices.Contains(service.Value)"
-                                                                   @onchange="args => ToggleService(service.Value, args)" />
+                                                                   @onchange="args => ToggleService(service.Value, args.Value is true)" />
                                                             <label class="form-check-label" for="@serviceId">
                                                                 @LocalizationService[service.LabelKey]
                                                             </label>
@@ -688,7 +684,7 @@
     frontCmykColors = ReadColorSelection(savedJson["FrontCmykColors"]);
     spec.PantoneColors ??= new();
     spec.SelectedServices ??= new();
-    if (spec.SelectedServices.Remove(RollFinishingServices.LegacyDelamRelamServiceValue))
+    if (spec.SelectedServices.Remove(RollFinishingServices.LegacyDelamRelamServiceValue) && !IsDelamRelamSelected)
         spec.SelectedServices.Add(RollFinishingServices.DelamRelamServiceValue);
     spec.ToolingProviders ??= new();
     spec.FinishingDetails ??= new();
@@ -761,6 +757,7 @@
     private bool IsHandGluingSelected => spec.HandGluing && !spec.MachineGluing;
     private bool IsMachineGluingSelected => spec.MachineGluing && !spec.HandGluing;
     private bool HasMissingGluingMethod => spec.HandGluing == spec.MachineGluing;
+    private bool ShowOrientation => !HasMissingGluingMethod || !string.IsNullOrWhiteSpace(spec.RollOrientation);
     private bool HasMissingMachineOrientation => spec.MachineGluing && string.IsNullOrWhiteSpace(spec.RollOrientation);
 
     private void ChooseHandGluing(ChangeEventArgs _) { spec.HandGluing = true; spec.MachineGluing = false; DraftChanged(); }
@@ -800,9 +797,8 @@
             (!details.TryGetValue("FoilColourCustom", out var customColour) || string.IsNullOrWhiteSpace(customColour));
     }
 
-    private void ToggleService(string service, ChangeEventArgs args)
+    private void ToggleService(string service, bool selected)
     {
-        var selected = args.Value is bool value && value;
         if (selected && !spec.SelectedServices.Contains(service))
             spec.SelectedServices.Add(service);
         else if (!selected)
@@ -810,15 +806,16 @@
             spec.SelectedServices.Remove(service);
             spec.ToolingProviders.Remove(service);
             spec.FinishingDetails.Remove(service);
-            if (service == RollFinishingServices.DelamRelamServiceValue)
-                spec.DelamRelamColor = "";
         }
         DraftChanged();
     }
 
-    private JsonObject BuildSpecificationJson()
+    private JsonObject BuildSpecificationJson(bool forSave = false)
     {
         var savedSpec = JsonSerializer.SerializeToNode(spec)!.AsObject();
+        // Keep a deselected color recoverable in the draft until the job is saved.
+        if (forSave && !IsDelamRelamSelected)
+            savedSpec[nameof(spec.DelamRelamColor)] = "";
         savedSpec["FrontCmykColors"] = new JsonArray(frontCmykColors.OrderBy(c => c).Select(c => (JsonNode?)JsonValue.Create(c)).ToArray());
         var workflowJson = new JsonObject();
         foreach (var field in workflowFields)
@@ -1093,7 +1090,7 @@
                 db, current, item, quantity);
             RefreshColorCount();
             spec.MaterialPlan.Calculate(spec);
-            current.JobSpecificationJson = BuildSpecificationJson().ToJsonString();
+            current.JobSpecificationJson = BuildSpecificationJson(forSave: true).ToJsonString();
             await DeleteDraftAsync(db);
             await db.SaveChangesAsync();
             await transaction.CommitAsync();
