@@ -1,0 +1,181 @@
+/* Shared workspace motion. The sheet and roll editors have their own animations. */
+@media screen {
+    :root {
+        --hc-ease-out: cubic-bezier(.22, 1, .36, 1);
+        --hc-ease-in-out: cubic-bezier(.4, 0, .2, 1);
+        --hc-forward: 1;
+    }
+    :root[dir="rtl"] { --hc-forward: -1; }
+
+    .app-layout .nav-more-group summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        list-style: none;
+    }
+    .nav-more-group summary::-webkit-details-marker { display: none; }
+    .nav-more-group summary::after {
+        content: "";
+        width: 7px;
+        height: 7px;
+        margin-inline-end: 4px;
+        border: solid currentColor;
+        border-width: 0 1.5px 1.5px 0;
+        rotate: 45deg;
+        translate: 0 -2px;
+    }
+    .nav-more-group[open] summary::after { rotate: 225deg; translate: 0 2px; }
+}
+
+@keyframes hc-fade-in {
+    from { opacity: 0; }
+}
+@keyframes hc-rise-in {
+    from { opacity: 0; translate: 0 9px; }
+}
+@keyframes hc-open-panel {
+    from { opacity: 0; translate: 0 -6px; scale: .985; }
+}
+@keyframes hc-confirm {
+    from { scale: .78; }
+    55% { scale: 1.09; }
+    to { scale: 1; }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+    /* Page roots are inserted by the router. No animation on filter changes,
+       individual table rows or each update of a live value. */
+    .hc-workspace-body > :is(.page-container, .inventory-page, .operational-page,
+        .operator-mobile-page, .manager-dashboard, .imp-shell, .hc-account-grid,
+        .hc-quote-page, .invoice-page, .hc-status-page):not(.job-edit-page) {
+        animation: hc-fade-in .2s ease-out;
+    }
+    .hc-workspace-body :is(.erp-page-header, .manager-dashboard-heading, .job-create-intro,
+        .hc-home-hero, .hc-quote-toolbar, .customer-editor-heading), .hc-auth-shell, .hc-login-form-area {
+        animation: hc-rise-in .34s var(--hc-ease-out);
+    }
+    .hc-login-brand-copy, .hc-home-brand {
+        animation: hc-rise-in .42s .07s var(--hc-ease-out) backwards;
+    }
+
+    /* Cap the stagger so even a long list of workspaces is ready quickly. */
+    :is(.hc-home-dashboard-grid, .hc-home-shortcut-grid, .hc-admin-dashboard-grid,
+        .manager-kpi-grid, .operational-kpis, .operational-workflow-kpis, .hc-login-modules) > * {
+        animation: hc-rise-in .32s var(--hc-ease-out) backwards;
+        animation-delay: .04s;
+        &:nth-child(2) { animation-delay: .075s; }
+        &:nth-child(3) { animation-delay: .11s; }
+        &:nth-child(n+4) { animation-delay: .145s; }
+    }
+
+    /* Slide the desktop sidebar as a whole so its labels never wrap mid-toggle. */
+    @media (min-width: 769px) {
+        .app-layout > .sidebar {
+            transition: margin-inline-start .32s var(--hc-ease-in-out), opacity .22s ease, visibility 0s;
+        }
+        .app-layout.sidebar-collapsed > .sidebar {
+            transition: margin-inline-start .27s var(--hc-ease-in-out), opacity .18s ease, visibility 0s .27s;
+        }
+    }
+    @media (max-width: 768px) {
+        .app-layout > .sidebar {
+            transition: transform .24s var(--hc-ease-in-out), visibility 0s .24s;
+        }
+        .app-layout > .sidebar.show {
+            transition: transform .36s var(--hc-ease-out), visibility 0s;
+        }
+        .sidebar-backdrop { transition: opacity .22s ease, visibility 0s .22s; }
+        .sidebar-backdrop.show { transition-delay: 0s; }
+        .mobile-menu-btn i { display: inline-block; transition: rotate .26s var(--hc-ease-out); }
+        .mobile-menu-btn[aria-expanded="true"] i { rotate: 90deg; }
+    }
+
+    .app-layout .side-menu :is(.menu-button, summary, a),
+    :is(.language-button, .hc-account-link, .hc-login-language a, .hc-auth-languages a, .hc-account-nav a) {
+        transition: background-color .2s ease, color .18s ease, border-color .2s ease, box-shadow .18s ease;
+    }
+    .side-menu a i, .hc-home-tile-arrow, .manager-shortcut > span[aria-hidden] {
+        transition: translate .24s var(--hc-ease-out), color .2s ease;
+    }
+    .nav-more-group summary::after { transition: rotate .25s var(--hc-ease-out), translate .25s ease; }
+    .imp-tab, .imp-segment button, .job-create-type, .job-create-customer-choice,
+    .hc-home-primary, .hc-home-secondary, .hc-admin-tile, .manager-shortcut,
+    .manager-alert-row, .hc-inbox-item, .searchable-select-option {
+        transition: background-color .18s ease, border-color .18s ease, color .18s ease,
+                    box-shadow .2s ease, transform .2s var(--hc-ease-out);
+    }
+    .job-create-type-image > i, .hc-home-tile-icon, .hc-home-shortcut-icon {
+        transition: scale .26s var(--hc-ease-out), rotate .32s var(--hc-ease-out);
+    }
+    .job-create-type.is-selected .job-create-type-roll > i { rotate: calc(28deg * var(--hc-forward)); }
+    .job-create-type.is-selected .job-create-type-sheet > i { rotate: calc(-6deg * var(--hc-forward)); }
+
+    /* Native disclosures keep their keyboard handling. Browsers without
+       intrinsic-size interpolation retain their default open/close behavior. */
+    @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+        .app-layout details::details-content {
+            interpolate-size: allow-keywords;
+            block-size: 0;
+            opacity: 0;
+            overflow: clip;
+            transition: block-size .26s var(--hc-ease-in-out), opacity .18s ease,
+                        content-visibility .26s allow-discrete;
+        }
+        /* Release clipping after opening for focus rings and popovers. */
+        .app-layout details[open]::details-content {
+            block-size: auto;
+            opacity: 1;
+            overflow: visible;
+            transition: block-size .26s var(--hc-ease-in-out), opacity .18s ease,
+                        overflow 0s .26s allow-discrete;
+        }
+    }
+
+    /* Feedback follows the control without changing the table or form layout. */
+    :is(.hc-workspace-body, .hc-auth-content, .hc-login) :is(.form-control, .form-select, .form-check-input):not(.job-edit-page *) {
+        transition: border-color .18s ease, background-color .18s ease, box-shadow .2s ease, scale .16s ease;
+    }
+    .hc-workspace-body .form-check-input:enabled:active:not(.job-edit-page *) { scale: .88; }
+    .hc-login-input > i { transition: color .18s ease; }
+    .hc-login-input:focus-within > i { color: var(--erp-primary); }
+    .hc-workspace-body :is(.card, .job-create-panel, .operator-operation-card):not(.job-edit-page *) {
+        transition: border-color .22s ease, box-shadow .22s ease;
+    }
+    .hc-workspace-body :is(.card, .job-create-panel, .operator-operation-card):not(.job-edit-page *):focus-within {
+        border-color: var(--inv-accent, var(--ops-accent, var(--erp-primary)));
+    }
+    .hc-workspace-body .table tbody > tr > :is(td, th) {
+        transition: background-color .16s ease, box-shadow .16s ease;
+    }
+    .hc-workspace-body .table tbody > tr:focus-within > * {
+        --bs-table-bg-state: var(--inv-soft, var(--ops-soft, var(--erp-primary-light)));
+    }
+    .hc-inbox-quick .hc-inbox-panel, .warehouse-notification-panel, .searchable-select-menu {
+        transform-origin: top;
+        animation: hc-open-panel .25s var(--hc-ease-out);
+    }
+    .hc-inbox-compose, .hc-inbox-empty, .alert:not(.job-edit-page *), .validation-message {
+        animation: hc-rise-in .24s var(--hc-ease-out);
+    }
+    .job-create-type.is-selected .job-create-type-check, .hc-inbox-count {
+        animation: hc-confirm .3s ease-out;
+    }
+
+    @media (hover: hover) {
+        .side-menu a:hover i, :is(.hc-home-dashboard, .hc-home-shortcut):hover .hc-home-tile-arrow,
+        .manager-shortcut:hover > span[aria-hidden] { translate: calc(3px * var(--hc-forward)) 0; }
+        .hc-home-dashboard:hover .hc-home-tile-icon, .hc-home-shortcut:hover .hc-home-shortcut-icon { scale: 1.06; }
+        .hc-admin-tile:hover { transform: translateY(-2px); box-shadow: var(--erp-shadow-hover); }
+    }
+    :is(.app-layout, .hc-login, .hc-auth-page) :is(.btn, .hc-login-submit, .hc-home-primary,
+        .hc-home-secondary, .job-create-submit):not(.job-edit-page *, :disabled, .disabled):active {
+        transform: scale(.98);
+    }
+}
+
+@media screen and (prefers-reduced-motion: reduce) {
+    .app-layout .sidebar, .app-layout .side-menu a, .inventory-alert-toast { transition: none; }
+    .inventory-alert-toast { animation: none; }
+    .btn:hover:not(:disabled):not(.disabled), .dashboard-card:hover { transform: none; }
+}

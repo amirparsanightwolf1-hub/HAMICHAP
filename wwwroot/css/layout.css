@@ -15,8 +15,9 @@
    ========================================= */
 
 .sidebar {
-    width: 260px;
-    min-width: 260px;
+    --hc-sidebar-width: 260px;
+    width: var(--hc-sidebar-width);
+    min-width: var(--hc-sidebar-width);
     min-height: 100vh;
     background: linear-gradient( 180deg, var(--erp-primary) 0%, var(--erp-primary-dark) 100% );
     color: white;
@@ -111,8 +112,7 @@
         bottom: 0;
         left: 0;
         z-index: 2500;
-        width: 280px;
-        min-width: 280px;
+        --hc-sidebar-width: 280px;
         height: 100dvh;
         min-height: 100dvh;
         padding: 22px 16px;
@@ -120,12 +120,13 @@
         overflow-x: hidden;
         -webkit-overflow-scrolling: touch;
         transform: translateX(-100%);
-        transition: transform 0.3s ease;
+        visibility: hidden;
         overscroll-behavior: contain;
     }
 
 
         .sidebar.show {
+            visibility: visible;
             left: 0;
             transform: translateX(0);
         }
@@ -258,7 +259,8 @@
 .language-button { border: 1px solid var(--erp-border); background: var(--erp-surface); color: var(--erp-text); border-radius: 8px; padding: 6px 10px; }
 .language-button.active { border-color: var(--erp-primary); color: var(--erp-primary); }
 @media (max-width: 768px) {
-    .sidebar-backdrop.show { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 2400; }
+    .sidebar-backdrop { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 2400; opacity: 0; visibility: hidden; pointer-events: none; }
+    .sidebar-backdrop.show { opacity: 1; visibility: visible; pointer-events: auto; }
     .language-switcher { bottom: 10px; right: 10px; }
 }
 

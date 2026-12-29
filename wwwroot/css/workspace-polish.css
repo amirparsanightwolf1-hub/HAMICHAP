@@ -151,7 +151,11 @@
     .job-workspace .card { box-shadow:var(--erp-shadow); }
     @media(min-width:769px) {
         .app-layout .sidebar { position:sticky; top:0; height:100vh; height:100dvh; min-height:0; align-self:flex-start; }
-        .app-layout.sidebar-collapsed > .sidebar { display:none; }
+        .app-layout.sidebar-collapsed > .sidebar {
+            margin-inline-start:calc(-1 * var(--hc-sidebar-width));
+            visibility:hidden;
+            opacity:0;
+        }
         .hc-sidebar-toggle { display:inline-grid; place-items:center; width:36px; height:36px; flex:none; }
     }
     @media(max-width:768px) {
