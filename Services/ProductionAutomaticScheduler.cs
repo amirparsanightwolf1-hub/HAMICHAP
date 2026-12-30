@@ -1,3 +1,4 @@
+using HamiChap_MES_ERP.Data;
 using HamiChap_MES_ERP.Models.Production;
 
 namespace HamiChap_MES_ERP.Services;
@@ -12,6 +13,14 @@ public static class ProductionAutomaticScheduler
 {
     public sealed record Placement(long OperationId, int? MachineId, DateTime Start, DateTime End);
     public sealed record BusyInterval(int MachineId, DateTime Start, DateTime End);
+
+    public static bool IsCompatible(ProductionOperation operation, Machine machine)
+    {
+        if (operation.IsOutsourced || !machine.IsActive) return false;
+        if (operation.WorkCenter?.Code is string code && code.StartsWith("MC-", StringComparison.OrdinalIgnoreCase))
+            return string.Equals(code[3..], machine.Code, StringComparison.OrdinalIgnoreCase);
+        return ProductionJobRouting.Candidates(operation.Name).Contains(machine.Code, StringComparer.OrdinalIgnoreCase);
+    }
 
     public static bool TryBuild(
         ProductionOrder order,
@@ -42,6 +51,7 @@ public static class ProductionAutomaticScheduler
         }
         if (steps.Count == 0) { error = "This order has no operations."; return false; }
 
+        var placements = new List<Placement>(steps.Count);
         var occupied = existing.ToList();
         var cursor = windowStart;
         foreach (var step in steps.OrderBy(x => x.Sequence))
@@ -62,10 +72,9 @@ public static class ProductionAutomaticScheduler
                 if (end > windowEnd)
                 {
                     error = "Outsourced operation '" + step.Name + "' exceeds the scheduling search interval.";
-                    plan.Clear();
                     return false;
                 }
-                plan.Add(new Placement(step.Id, null, start, end));
+                placements.Add(new Placement(step.Id, null, start, end));
                 cursor = end;
                 continue;
             }
@@ -112,13 +121,39 @@ public static class ProductionAutomaticScheduler
             {
                 error = "The operation '" + step.Name +
                     "' cannot be completed within the scheduling search interval without double-booking a machine.";
-                plan.Clear();
                 return false;
             }
-            plan.Add(earliest);
+            placements.Add(earliest);
             occupied.Add(new BusyInterval(earliest.MachineId!.Value, earliest.Start, earliest.End));
             cursor = earliest.End;
         }
+        plan = placements;
         return true;
+    }
+
+    public static void ApplyPlacements(ApplicationDbContext db, IReadOnlyList<ProductionOperation> steps,
+        IReadOnlyList<Placement> plan)
+    {
+        foreach (var placement in plan)
+        {
+            var step = steps.First(x => x.Id == placement.OperationId);
+            if (step.IsOutsourced)
+            {
+                step.OutsourcedPlannedStart = placement.Start;
+                step.OutsourcedPlannedEnd = placement.End;
+                continue;
+            }
+
+            step.OutsourcedPlannedStart = null;
+            step.OutsourcedPlannedEnd = null;
+            // Preserve any explicit work center. Writing an automatic pick here would
+            // permanently restrict later replans to the first machine chosen.
+            db.ProductionSchedules.Add(new ProductionSchedule
+            {
+                ProductionOperationId = step.Id, MachineId = placement.MachineId!.Value,
+                PlannedStart = placement.Start, PlannedEnd = placement.End,
+                Status = ScheduleStatus.Planned
+            });
+        }
     }
 }

@@ -891,8 +891,7 @@
     private int MachineChoice(ProductionOperation step)
     {
         if (editedMachines.TryGetValue(step.Id, out var id)) return id;
-        var scheduled = CurrentSchedule(step.Id);
-        if (scheduled != null) return scheduled.MachineId;
+        // The current booking belongs to the calendar. Only an explicit choice pins future plans.
         if (step.WorkCenter?.Code is string code && code.StartsWith("MC-", StringComparison.OrdinalIgnoreCase))
             return machines.FirstOrDefault(x => string.Equals("MC-" + x.Code, code, StringComparison.OrdinalIgnoreCase))?.Id ?? 0;
         return 0;
@@ -993,20 +992,9 @@
         }
     }
 
-    private static bool CompatibleWithStage(ProductionOperation operation, Machine machine)
-    {
-        // A manager-saved choice is authoritative. Otherwise auto-select from the
-        // compatible equipment recorded in the Sales-derived operation name.
-        if (operation.WorkCenter?.Code is string centerCode &&
-            centerCode.StartsWith("MC-", StringComparison.OrdinalIgnoreCase))
-            return String.Equals(centerCode[3..], machine.Code, StringComparison.OrdinalIgnoreCase);
-        return ProductionJobRouting.Candidates(operation.Name).Any(code =>
-            String.Equals(code, machine.Code, StringComparison.OrdinalIgnoreCase));
-    }
-
     private string SuggestedMachineNames(ProductionOperation operation)
     {
-        var possible = machines.Where(m => CompatibleWithStage(operation, m))
+        var possible = machines.Where(m => ProductionAutomaticScheduler.IsCompatible(operation, m))
             .Select(m => m.Name).ToList();
         return possible.Count > 0 ? String.Join(" / ", possible) : L["ChooseMachineForUnmappedStep"];
     }
@@ -1283,7 +1271,7 @@
                 .Select(x => new ProductionAutomaticScheduler.BusyInterval(x.MachineId, x.PlannedStart, x.PlannedEnd)).ToList();
             var deadline = DeliveryDeadline(order);
             if (!ProductionAutomaticScheduler.TryBuild(order, steps, machinesForPlan, existing,
-                    CompatibleWithStage, out var plan, out var error, start, deadline))
+                    ProductionAutomaticScheduler.IsCompatible, out var plan, out var error, start, deadline))
             {
                 ShowError(T("The route cannot fit from that hour.", "مسیر تولید از این ساعت در بازه مجاز جا نمی‌شود.") + " " + error);
                 return;
@@ -1298,7 +1286,7 @@
 
             foreach (var booking in bookings.Where(x => x.ProductionOperation.ProductionOrderId == orderId))
                 booking.Status = ScheduleStatus.Cancelled;
-            await ApplyPlacementsAsync(db, steps, plan, machinesForPlan);
+            ProductionAutomaticScheduler.ApplyPlacements(db, steps, plan);
             order.OperationsSequenceSignature = OperationSequenceSignature(order.EstimatedDurationMinutes, steps);
             await db.SaveChangesAsync();
             await tx.CommitAsync();
@@ -1315,32 +1303,6 @@
 
     private bool HasPendingStageEdits =>
         editedHours.Count > 0 || editedMachines.Count > 0 || editedOutsourcing.Count > 0 || editedNames.Count > 0;
-
-    private async Task ApplyPlacementsAsync(ApplicationDbContext db, IReadOnlyList<ProductionOperation> steps,
-        IReadOnlyList<ProductionAutomaticScheduler.Placement> plan, IReadOnlyList<Machine> availableMachines)
-    {
-        foreach (var placement in plan)
-        {
-            var step = steps.First(x => x.Id == placement.OperationId);
-            if (step.IsOutsourced)
-            {
-                step.OutsourcedPlannedStart = placement.Start;
-                step.OutsourcedPlannedEnd = placement.End;
-                continue;
-            }
-
-            step.OutsourcedPlannedStart = null;
-            step.OutsourcedPlannedEnd = null;
-            var machine = availableMachines.First(x => x.Id == placement.MachineId!.Value);
-            step.WorkCenterId = await EnsureMachineWorkCenterAsync(db, machine);
-            db.ProductionSchedules.Add(new ProductionSchedule
-            {
-                ProductionOperationId = step.Id, MachineId = machine.Id,
-                PlannedStart = placement.Start, PlannedEnd = placement.End,
-                Status = ScheduleStatus.Planned
-            });
-        }
-    }
 
     private void SetOrderChecked(long orderId, bool isChecked)
     {
@@ -1409,7 +1371,7 @@
                     return;
                 }
                 if (!ProductionAutomaticScheduler.TryBuild(order, stageList, availableMachines, existing,
-                        CompatibleWithStage, out var plan, out var error, now, end))
+                        ProductionAutomaticScheduler.IsCompatible, out var plan, out var error, now, end))
                 {
                     ShowError(HamiChap_MES_ERP.Models.Sales.JobReferences.ProductionLabel(order) + ": " +
                         T("The queue does not fit within the approved production window and delivery deadline.",
@@ -1426,7 +1388,7 @@
                 booking.Status = ScheduleStatus.Cancelled;
             foreach (var entry in plans)
             {
-                await ApplyPlacementsAsync(db, entry.Steps, entry.Plan, availableMachines);
+                ProductionAutomaticScheduler.ApplyPlacements(db, entry.Steps, entry.Plan);
                 entry.Order.OperationsSequenceSignature = OperationSequenceSignature(entry.Order.EstimatedDurationMinutes, entry.Steps);
                 entry.Order.OperationsSequenceConfirmedAt = DateTime.UtcNow;
                 entry.Order.OperationsSequenceConfirmedBy = approver;

@@ -15,7 +15,7 @@ On opening Machine Schedule, orders with no route imported yet are read from the
 
 Each initial stage gets an estimated share of the CEO's production duration, giving the manager editable starting values. Initial suggestions are created **only once** per production order, protected by `OperationsRouteInitialized`: later changes from the manager to machine assignments, stage names, durations and order sequence are preserved, and removed stages do not reappear on refresh. A **Restore suggested stages from Sales** button is available only if the order has no stages. A manual **Add operation** section remains collapsed unless needed.
 
-For multi-machine capabilities (e.g. Nilpeter 1 or 2, Tops 102 or Heidelberg for spot UV), the scheduler chooses the **earliest-available compatible machine**. If a manager explicitly saves an alternative machine, that choice takes precedence. Unmapped stages cannot be scheduled until the manager chooses an active machine.
+For multi-machine capabilities (e.g. Nilpeter 1 or 2, Tops 102 or Heidelberg for spot UV), the scheduler chooses the **earliest-available compatible machine**. An automatic booking records the chosen machine on the schedule. Replanning checks availability again, including after a duration edit. A machine explicitly saved in the operation editor takes precedence. Jobs saved by older versions can have a fixed work center even if the original assignment was automatic. To let the planner choose again, select the automatic option in the operation editor and save. Unmapped stages cannot be scheduled until the manager chooses an active machine.
 
 ## Manager-driven automatic scheduling
 
@@ -50,7 +50,7 @@ Do not merge the draft PR into main without explicit permission.
 ## Acceptance checklist (must run in a .NET/SQL Server environment)
 
 - Create one Sheet specification with CMYK printing, lamination, spot UV, die-cutting. Open Machine Schedule. Verify stages and machines were suggested without pressing Add or clicking any calendar slot.
-- Create a Roll order with printing and lamination; verify the Nilpeter 1/2 choices and automated earliest-available assignment.
+- Create a Roll order with printing and lamination; verify the Nilpeter 1/2 choices and automated earliest-available assignment. Change the press availability and replan. Confirm that the booking switches presses unless a manager selected one explicitly.
 - For a six-hour CEO order, enter sequential operation durations totaling six hours, confirm once, and verify the cards appear automatically on the CEO-style Month/Week/Day calendars and the machine workload matrix.
 - Place another order on an occupied machine during the first order's slot; confirm that the automatic scheduler shifts it to a later available machine time, or rejects the entire plan if it cannot finish before its CEO deadline. Ensure it never double-books.
 - Change an estimated duration or move a stage up/down. Verify old Planned bookings disappear and confirmation is invalidated; confirm again to regenerate the full route, with no same-order parallel steps.

@@ -180,6 +180,37 @@ checkServices.AddIdentityCore<ApplicationUser>(IdentityConfiguration.Configure)
     .AddEntityFrameworkStores<ApplicationDbContext>();
 using var checkProvider = checkServices.BuildServiceProvider();
 using var db = checkProvider.GetRequiredService<ApplicationDbContext>();
+{
+    var start = new DateTime(2030, 6, 1, 12, 30, 0);
+    var order = new ProductionOrder { PlannedStartDate = start, PlannedEndDate = start.AddHours(3) };
+    var press = new ProductionOperation { Id = 101, Name = "NILPETER | Printing", Sequence = 1, PlannedHours = .5m };
+    var film = new ProductionOperation { Id = 102, Name = "WENCHUN | Lamination", Sequence = 2, PlannedHours = .5m };
+    Machine[] machines = [
+        new() { Id = 1, Code = "NILPETER-1" }, new() { Id = 2, Code = "NILPETER-2" },
+        new() { Id = 3, Code = "WENCHUN" }
+    ];
+    bool Plan(int busy, out List<ProductionAutomaticScheduler.Placement> placements) =>
+        ProductionAutomaticScheduler.TryBuild(order, [film, press], machines,
+            [new(busy, start, start.AddMinutes(15))], ProductionAutomaticScheduler.IsCompatible,
+            out placements, out _);
+    Check(Plan(1, out var first) && first[0].MachineId == 2 && first[0].Start == start &&
+          first[1].MachineId == 3 && first[1].Start == start.Date.AddHours(14),
+          "Automatic allocation follows operation sequence, skips lunch and picks the available press");
+    ProductionAutomaticScheduler.ApplyPlacements(db, [press, film], first);
+    Check(db.ProductionSchedules.Local.Count == 2 && press.WorkCenterId is null &&
+          Plan(2, out var second) && second[0].MachineId == 1,
+          "An automatic booking allows a different machine on replan");
+    db.ChangeTracker.Clear();
+    press.WorkCenter = new ProductionWorkCenter { Code = "MC-NILPETER-2" };
+    Check(Plan(2, out var pinned) && pinned[0].MachineId == 2 && pinned[0].Start == start.AddMinutes(15),
+          "An explicit machine choice survives a replan");
+    machines[2].IsActive = false;
+    Check(!Plan(1, out var incomplete) && incomplete.Count == 0,
+          "An unavailable downstream machine prevents a partial allocation");
+    film.IsOutsourced = true;
+    Check(Plan(1, out var external) && external[1].MachineId is null && external[1].Start >= external[0].End,
+          "External operations retain their place without reserving equipment");
+}
 var migrations = db.Database.GetMigrations().ToArray();
 Check(migrations.Contains("20261128193000_AddCustomerMaterialRequestSource"), "Material source migration discovered");
 Check(migrations.Contains("20261128200000_AddBillableServices"), "Service catalog migration discovered");

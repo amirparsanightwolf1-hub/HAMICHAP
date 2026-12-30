@@ -504,7 +504,11 @@
                                         </td>
 
                                         <td>
-                                            @if (operation.WorkCenterId.HasValue)
+                                            @if (productionSchedules.LastOrDefault(x => x.ProductionOperationId == operation.Id && x.Status != ScheduleStatus.Cancelled) is { } current)
+                                            {
+                                                <span>@current.Machine.Name</span>
+                                            }
+                                            else if (operation.WorkCenterId.HasValue)
                                             {
                                                 <span>
                                                     WC-@operation.WorkCenterId
@@ -645,7 +649,7 @@
                                         </td>
 
                                         <td>
-                                            @LocalizationService["Machine"] @schedule.MachineId
+                                            @schedule.Machine.Name
                                         </td>
 
                                         <td>
@@ -985,7 +989,7 @@
                 .Select(x => x.Id)
                 .ToList();
 
-            productionSchedules = await Db.ProductionSchedules
+            productionSchedules = await Db.ProductionSchedules.Include(x => x.Machine)
                 .Where(x => operationIds.Contains(x.ProductionOperationId))
                 .OrderBy(x => x.PlannedStart)
                 .ToListAsync();
