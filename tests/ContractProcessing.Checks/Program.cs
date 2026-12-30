@@ -101,6 +101,16 @@ foreach (var family in new[] { "Paper", "PVC", "Metallic", "Other" })
 var oldStock = System.Text.Json.JsonSerializer.Deserialize<SheetJobSpecification>("""{"PaperType":"گلاسه","Grammage":150}""")!;
 Check(oldStock.PaperType == "گلاسه" && oldStock.Grammage == 150 && oldStock.MaterialFamily is null, "Legacy paper stock stays intact");
 
+var sheetDies = new SheetJobSpecification { DieMoldCount = 3, ToolingProviders = { ["قالب"] = "Customer" } };
+var rollDies = new RollJobSpecification { DieMoldCount = 2, ToolingProviders = { ["قالب روتاری"] = "Factory" } };
+var savedSheetDies = System.Text.Json.JsonSerializer.Deserialize<SheetJobSpecification>(System.Text.Json.JsonSerializer.Serialize(sheetDies))!;
+var savedRollDies = System.Text.Json.JsonSerializer.Deserialize<RollJobSpecification>(System.Text.Json.JsonSerializer.Serialize(rollDies))!;
+Check(savedSheetDies.DieMoldCount == 3 && savedSheetDies.ToolingProviders["قالب"] == "Customer" &&
+      savedRollDies.DieMoldCount == 2 && savedRollDies.ToolingProviders["قالب روتاری"] == "Factory",
+      "Die quantities and suppliers survive sheet and roll job serialization");
+Check(oldStock.DieMoldCount is null && !System.Text.Json.JsonSerializer.Serialize(oldStock).Contains("DieMoldCount"),
+      "Legacy jobs keep an unspecified mold count");
+
 var coatedRed = PantoneCatalog.Find("186");
 Check(coatedRed is { Code: "PANTONE 186 C", Hex: "#C8102E" } &&
       PantoneCatalog.Find("Pantone 186c") == coatedRed && PantoneCatalog.Find("۱۸۶") == coatedRed, "Coated reference and shorthand agree");

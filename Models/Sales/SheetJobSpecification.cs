@@ -67,6 +67,8 @@ public sealed class SheetJobSpecification : IPrintMaterial
 
     // Services, finishings, and print-color choices; pricing workflow remains shared.
     public List<string> SelectedServices { get; set; } = new();
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? DieMoldCount { get; set; }
     public Dictionary<string, string> ToolingProviders { get; set; } = new();
     public Dictionary<string, Dictionary<string, string>> FinishingDetails { get; set; } = new();
     public const string PackagingService = "برش و بسته‌بندی";

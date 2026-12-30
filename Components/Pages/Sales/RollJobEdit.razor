@@ -431,6 +431,14 @@
                                         }
                                     </div>
                                 }
+                                @if (spec.SelectedServices.Any(RequiresTooling))
+                                {
+                                    <div class="workflow-field">
+                                        <label for="roll-die-mold-count">@LocalizationService["JobBoardFieldDieMoldCount"]</label>
+                                        <input type="number" min="0" step="1" id="roll-die-mold-count" class="form-control"
+                                               @bind="spec.DieMoldCount" @bind:event="oninput" @bind:after="DraftChanged" />
+                                    </div>
+                                }
                             </div>
                         </div>
                     </div>
@@ -788,6 +796,7 @@
         else if (!selected)
         {
             spec.SelectedServices.Remove(service);
+            if (RequiresTooling(service) && !spec.SelectedServices.Any(RequiresTooling)) spec.DieMoldCount = null;
             spec.ToolingProviders.Remove(service);
             spec.FinishingDetails.Remove(service);
         }
@@ -947,6 +956,11 @@
             return;
         }
 
+        if (spec.DieMoldCount is < 0)
+        {
+            errorMessage = ToolingText("Die mold count cannot be negative.", "تعداد قالب نمی‌تواند منفی باشد.");
+            return;
+        }
         if (HasMissingToolingProvider())
         {
             errorMessage = ToolingText("Select a factory or customer tooling provider for each selected die / embossing service.", "برای هر خدمت قالب یا برجسته‌کاری انتخاب‌شده، تأمین‌کننده قالب (کارخانه یا مشتری) را مشخص کنید.");

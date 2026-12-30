@@ -43,6 +43,8 @@ public sealed class RollJobSpecification : IPrintMaterial
 
     // Service choices are stored as structured values for future costing rules.
     public List<string> SelectedServices { get; set; } = new();
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? DieMoldCount { get; set; }
     public Dictionary<string, string> ToolingProviders { get; set; } = new();
     public Dictionary<string, Dictionary<string, string>> FinishingDetails { get; set; } = new();
     public JobMaterialPlan MaterialPlan { get; set; } = new();

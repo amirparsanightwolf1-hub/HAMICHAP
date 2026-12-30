@@ -273,7 +273,7 @@
                                                                @onchange="args => ToggleService(service, args)" />
                                                         <span>@SheetServiceLabel(service)</span>
                                                     </label>
-                                                    @if (RequiresTooling(service) && spec.SelectedServices.Contains(service))
+                                                    @if (service != DieService && RequiresTooling(service) && spec.SelectedServices.Contains(service))
                                                         {
                                                             <div class="mt-2 mb-2">
                                                                 <label class="form-label small" for="@("sheet-tooling-" + service)">@ToolingText("Who provides the die / mould?", "تأمین‌کننده قالب")</label>
@@ -330,6 +330,21 @@
                                     </section>
                                 }
                             </div>
+                            <fieldset class="sheet-die-molds">
+                                <legend><i class="bi bi-scissors" aria-hidden="true"></i> @LocalizationService["ProofDieMolds"]</legend>
+                                <div class="order-info-grid">
+                                    <label for="sheet-die-mold-count" class="form-label">@LocalizationService["JobBoardFieldDieMoldCount"]</label>
+                                    <input id="sheet-die-mold-count" class="form-control" type="number" min="0" step="1"
+                                           @bind="spec.DieMoldCount" @bind:event="oninput" @bind:after="DraftChanged" />
+                                    <label for="sheet-die-mold-provider" class="form-label">@LocalizationService["DieMoldProvider"]</label>
+                                    <select id="sheet-die-mold-provider" class="form-select" value="@GetToolingProvider(DieService)"
+                                            @onchange="args => SetToolingProvider(DieService, args)">
+                                        <option value="">@ToolingText("Select provider", "انتخاب تأمین‌کننده")</option>
+                                        <option value="Factory">@LocalizationService["JobBoardFactory"]</option>
+                                        <option value="Customer">@LocalizationService["Customer"]</option>
+                                    </select>
+                                </div>
+                            </fieldset>
                             <SheetPackagingDialog @ref="packagingDialog" Applied="ApplyPackaging" />
                         </div>
                     </div>
@@ -558,7 +573,7 @@
     {
         ["ServiceGroupUvCoating"] = new[] { "یووی موضعی", "یووی سیلندری" },
         ["ServiceGroupFoilStamping"] = new[] { "طلاکوب", "نقره‌کوب", "رنگ فویل" },
-        ["ServiceGroupEmbossingDie"] = new[] { "برجسته", "قالب" },
+        ["ServiceGroupEmbossingDie"] = new[] { "برجسته", DieService },
         ["ServiceGroupGluingCuttingPackaging"] = new[] { SheetGluing.Service, SheetJobSpecification.PackagingService }
     };
 
@@ -719,10 +734,13 @@
         DraftChanged();
     }
 
-    private static bool RequiresTooling(string service) => service is "برجسته" or "قالب";
+    private const string DieService = "قالب";
+    private static bool RequiresTooling(string service) => service is "برجسته" or DieService;
     private string ToolingText(string en, string fa) => LocalizationService.IsPersian ? fa : en;
     private string SheetServiceLabel(string service) => service switch
     {
+        DieService => LocalizationService["JobBoardStageDieCutting"],
+        "برجسته" => LocalizationService["JobBoardStageEmbossing"],
         SheetJobSpecification.PackagingService => LocalizationService["JobBoardStageCutPack"],
         SheetGluing.Service => LocalizationService["JobBoardStageBoxGluing"],
         "طلاکوب" => ToolingText("Gold foil", "طلاکوب (فویل طلایی)"),
@@ -736,7 +754,7 @@
     private void SetToolingProvider(string service, ChangeEventArgs args)
     {
         var provider = args.Value?.ToString();
-        if (spec.SelectedServices.Contains(service) && RequiresTooling(service) && (provider is "Factory" or "Customer"))
+        if ((service == DieService || spec.SelectedServices.Contains(service)) && RequiresTooling(service) && (provider is "Factory" or "Customer"))
             spec.ToolingProviders[service] = provider;
         else
             spec.ToolingProviders.Remove(service);
@@ -782,7 +800,7 @@
         else if (!selected)
         {
             spec.SelectedServices.Remove(service);
-            spec.ToolingProviders.Remove(service);
+            if (service != DieService || spec.DieMoldCount is not > 0) spec.ToolingProviders.Remove(service);
             spec.FinishingDetails.Remove(service);
         }
         DraftChanged();
@@ -964,6 +982,13 @@
         {
             errorMessage = ToolingText("Choose Lock bottom or Edge gluing for box gluing.",
                 "برای جعبه‌چسبانی، لاک باتم یا لب‌چسب را انتخاب کنید.");
+            return;
+        }
+
+        if (spec.DieMoldCount is < 0 || (spec.DieMoldCount is > 0 && GetToolingProvider(DieService) is not ("Factory" or "Customer")))
+        {
+            errorMessage = ToolingText("Enter a nonnegative die mold count and choose who supplies the molds.",
+                "تعداد قالب نمی‌تواند منفی باشد. تأمین‌کننده قالب‌ها را انتخاب کنید.");
             return;
         }
 

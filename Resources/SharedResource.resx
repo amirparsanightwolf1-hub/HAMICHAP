@@ -3870,6 +3870,18 @@
   <data name="JobBoardNewJob" xml:space="preserve"><value>New job</value></data>
   <data name="JobBoardNoProgress" xml:space="preserve"><value>Progress unavailable</value></data>
   <data name="JobBoardEmptyValue" xml:space="preserve"><value>Not recorded</value></data>
+  <data name="JobBoardFieldDieMoldCount" xml:space="preserve"><value>Die mold count</value></data>
+  <data name="DieMoldProvider" xml:space="preserve"><value>Die mold provider</value></data>
+  <data name="ProofDieMolds" xml:space="preserve"><value>Die molds</value></data>
+  <data name="ProofPlates" xml:space="preserve"><value>Printing plates</value></data>
+  <data name="ProofMode" xml:space="preserve"><value>Proof view</value></data>
+  <data name="ProofSelectedOnly" xml:space="preserve"><value>Selected only</value></data>
+  <data name="ProofShowAll" xml:space="preserve"><value>Show all options</value></data>
+  <data name="ProofDimensionsMaterial" xml:space="preserve"><value>Dimensions and material</value></data>
+  <data name="ProofTechnical" xml:space="preserve"><value>Technical specifications</value></data>
+  <data name="ProofProvider" xml:space="preserve"><value>Provider</value></data>
+  <data name="ProofQuantity" xml:space="preserve"><value>Quantity</value></data>
+  <data name="ProofServices" xml:space="preserve"><value>Services</value></data>
   <data name="JobBoardFieldPlateCount" xml:space="preserve"><value>Printing plate count</value></data>
   <data name="JobBoardFieldPrintRunSheets" xml:space="preserve"><value>Sheet count before cutting</value></data>
   <data name="JobBoardFieldSheetCount" xml:space="preserve"><value>Sheet count after cutting</value></data>

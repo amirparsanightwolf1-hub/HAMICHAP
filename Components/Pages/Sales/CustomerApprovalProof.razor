@@ -149,6 +149,19 @@
                 }
             </div>
         </section>
+        <div class="proof-mode no-print" role="group" aria-label="@LocalizationService["ProofMode"]">
+            <strong>@LocalizationService["ProofMode"]</strong>
+            <div>
+                <button type="button" disabled="@isPreparingPrint" aria-pressed="@(!showAll ? "true" : "false")" @onclick="() => showAll = false">
+                    <i class="bi bi-check2-square" aria-hidden="true"></i> @LocalizationService["ProofSelectedOnly"]
+                </button>
+                <button type="button" disabled="@isPreparingPrint" aria-pressed="@(showAll ? "true" : "false")" @onclick="() => showAll = true">
+                    <i class="bi bi-grid" aria-hidden="true"></i> @LocalizationService["ProofShowAll"]
+                </button>
+            </div>
+        </div>
+        var visibleSides = PrintSides().Where(s => showAll || s.HasInk).ToArray();
+        var visibleServices = VisibleServiceGroups().ToArray();
         <article class="proof-sheet @(request.JobType == SalesJobType.Sheet ? "sheet-proof" : "")" dir="@(LocalizationService.IsPersian ? "rtl" : "ltr")" data-request-number="@request.RequestNumber">
             <header class="proof-card-header">
                 <div class="d-flex align-items-center gap-3">
@@ -211,13 +224,13 @@
                         </div>
                     </div>
 
-                    @if (request.JobType == SalesJobType.Roll)
+                    @if (request.JobType == SalesJobType.Roll && (showAll || !string.IsNullOrWhiteSpace(rollOrientation)))
                     {
                         <div class="proof-panel proof-orientations-panel">
-                            <div class="proof-panel-title">@LocalizationService["RollOrientationProofAllChoices"]</div>
+                            <div class="proof-panel-title">@LocalizationService[showAll ? "RollOrientationProofAllChoices" : "RollOrientationUnwindDirection"]</div>
                             <div class="proof-panel-body">
                                 <div class="proof-roll-orientation proof-roll-orientation-grid">
-                                    @foreach (var choice in RollOrientationChoices.All)
+                                    @foreach (var choice in RollOrientationChoices.All.Where(c => showAll || c.Value == rollOrientation))
                                     {
                                         var isSelected = rollOrientation == choice.Value;
                                         <div class="proof-roll-choice @(isSelected ? "is-selected" : "")"
@@ -274,10 +287,6 @@
                                 <strong class="proof-kv-value">@Empty(JobTitle)</strong>
                             </div>
                             <div class="proof-kv">
-                                <span class="proof-kv-label">@LocalizationService["JobType"]</span>
-                                <strong class="proof-kv-value">@LocalizationService[request.JobType == SalesJobType.Roll ? "RollLabel" : "SheetProduct"]</strong>
-                            </div>
-                            <div class="proof-kv">
                                 <span class="proof-kv-label">@LocalizationService["Date"]</span>
                                 <strong class="proof-kv-value">@request.RequestDate.ToString("yyyy/MM/dd")</strong>
                             </div>
@@ -285,39 +294,22 @@
                     </div>
 
                     <div class="proof-panel proof-dimensions-panel">
-                        <div class="proof-panel-title">@LocalizationService[request.JobType == SalesJobType.Sheet ? "SheetDimensionsAndCirculation" : "ProofDimensionsAndSizes"]</div>
-                        <div class="proof-panel-body">
-                            @if (request.JobType == SalesJobType.Roll)
-                            {
-                                <div class="proof-dimensions-grid">
-                                    @foreach (var dimension in rollDimensions)
-                                    {
-                                        <div class="proof-kv proof-dimension-item">
-                                            <span class="proof-kv-label">@dimension.Key</span>
-                                            <strong class="proof-kv-value">@dimension.Value</strong>
-                                        </div>
-                                    }
-                                </div>
-                            }
-                            else
+                        <div class="proof-panel-title">@LocalizationService["ProofDimensionsMaterial"]</div>
+                        <div class="proof-panel-body proof-facts">
+                            @foreach (var item in dimensions)
                             {
                                 <div class="proof-kv">
-                                    <span class="proof-kv-label">@LocalizationService["SheetDimensionsCm"]</span>
-                                    <strong class="proof-kv-value" dir="ltr">@sheetDimensions</strong>
-                                </div>
-                                <div class="proof-kv">
-                                    <span class="proof-kv-label">@LocalizationService["CirculationCount"]</span>
-                                    <strong class="proof-kv-value">@circulationCount</strong>
+                                    <span class="proof-kv-label">@item.Key</span>
+                                    <strong class="proof-kv-value"><bdi>@item.Value</bdi></strong>
                                 </div>
                             }
                         </div>
                     </div>
 
-                    <div class="proof-panel">
-                        <div class="proof-panel-title">@T("Technical specifications", "دستور چاپ")</div>
+                    <div class="proof-panel proof-technical-panel">
+                        <div class="proof-panel-title">@LocalizationService["ProofTechnical"]</div>
                         <div class="proof-panel-body">
-                            @if (request.JobType == SalesJobType.Roll)
-                            {
+                            <div class="proof-facts">
                                 @foreach (var item in technicalDetails)
                                 {
                                     <div class="proof-kv">
@@ -325,44 +317,46 @@
                                         <strong class="proof-kv-value">@item.Value</strong>
                                     </div>
                                 }
-                            }
-                            else
-                            {
-                                <div class="proof-technical-grid">
-                                    @foreach (var item in technicalDetails)
-                                    {
-                                        <div class="proof-kv">
-                                            <span class="proof-kv-label">@item.Key</span>
-                                            <strong class="proof-kv-value">@item.Value</strong>
-                                        </div>
-                                    }
-                                </div>
-                            }
+                            </div>
+                            <div class="proof-tools">
+                                @foreach (var tool in tooling)
+                                {
+                                    <section>
+                                        <h3>@LocalizationService[tool.Title]</h3>
+                                        @foreach (var item in tool.Fields)
+                                        {
+                                            <div class="proof-kv">
+                                                <span class="proof-kv-label">@item.Key</span>
+                                                <strong class="proof-kv-value">@item.Value</strong>
+                                            </div>
+                                        }
+                                    </section>
+                                }
+                            </div>
                         </div>
                     </div>
 
-                    <div class="proof-panel">
-                        <div class="proof-panel-title">
-                            @(request.JobType == SalesJobType.Roll ? LocalizationService["RollPrintingColors"] : LocalizationService["PrintingColorsFrontBack"])
-                        </div>
-                        <div class="proof-panel-body">
-                            <div class="proof-two-col @(request.JobType == SalesJobType.Roll ? "proof-roll-single-side" : "")">
-                                @foreach (var side in PrintSides())
-                                {
-                                    <div class="proof-ink-side">
-                                        <div class="proof-muted mb-1">@LocalizationService[side.Title]</div>
-                                        <div class="proof-cmyk-grid">
-                                            @foreach (var color in CmykColors)
-                                            {
-                                                <div class="proof-cmyk-chip @(side.Process.Contains(color.Key) ? "active" : "")">
-                                                    <div class="proof-cmyk-swatch" style="@($"background:{color.Value};color:{CmykTextColor(color.Key)}")">@color.Key</div>
-                                                    <div class="proof-cmyk-name">@LocalizationService[color.ValueName]</div>
-                                                </div>
-                                            }
-                                        </div>
-                                        @if (side.Spots.Count > 0)
-                                        {
-                                            <div class="proof-pantone-list mt-2">
+                    @if (visibleSides.Length > 0 || (IsDelamRelamSelected && !string.IsNullOrWhiteSpace(delamRelamColor)))
+                    {
+                        <div class="proof-panel proof-inks">
+                            <div class="proof-panel-title">@LocalizationService["Colors"]</div>
+                            <div class="proof-panel-body">
+                                <div class="proof-two-col @(visibleSides.Length == 1 ? "proof-roll-single-side" : "")">
+                                    @foreach (var side in visibleSides)
+                                    {
+                                        <div class="proof-ink-side">
+                                            <div class="proof-muted mb-1">@LocalizationService[side.Title]</div>
+                                            <div class="proof-cmyk-grid">
+                                                @foreach (var color in CmykColors.Where(c => showAll || side.Process.Contains(c.Key)))
+                                                {
+                                                    var active = side.Process.Contains(color.Key);
+                                                    <div class="proof-cmyk-chip @(active ? "active" : "is-not-selected")">
+                                                        <div class="proof-cmyk-swatch" style="@($"background:{color.Value};color:{CmykTextColor(color.Key)}")">@color.Key</div>
+                                                        <div class="proof-cmyk-name">@(active ? "✓ " : "")@LocalizationService[color.ValueName]</div>
+                                                    </div>
+                                                }
+                                            </div>
+                                            <div class="proof-pantone-list">
                                                 @foreach (var spot in side.Spots)
                                                 {
                                                     <div class="proof-pantone-chip">
@@ -373,142 +367,88 @@
                                                         </strong>
                                                     </div>
                                                 }
-                                            </div>
-                                        }
-                                        @if (!string.IsNullOrWhiteSpace(side.LegacyNotes))
-                                        {
-                                            <div class="small mt-1">@side.LegacyNotes</div>
-                                        }
-                                    </div>
-                                }
-                            </div>
-                            @if (request.JobType == SalesJobType.Roll)
-                            {
-                                @if (IsDelamRelamSelected)
-                                {
-                                    <div class="proof-pantone-chip mt-2">
-                                        <strong>@LocalizationService["ServiceDelamRelam"]</strong>
-                                        <span>@T("Colour:", "رنگ:") @(!string.IsNullOrWhiteSpace(delamRelamColor) ? delamRelamColor : T("Not specified", "مشخص نشده"))</span>
-                                    </div>
-                                }
-                            }
-                            @if (frontSpots.Count + backSpots.Count > 0)
-                            {
-                                <div class="proof-muted mt-1">@LocalizationService["RollPantoneProofDisclaimer"]</div>
-                            }
-                            <div class="proof-muted mt-2">@LocalizationService["HighlightedTilesExplain"]</div>
-                        </div>
-                    </div>
-
-                    @if (request.JobType == SalesJobType.Roll)
-                    {
-                        <div class="proof-panel proof-uv-panel">
-                            <div class="proof-panel-title">@LocalizationService["ServiceGroupUvCoating"]</div>
-                            <div class="proof-panel-body">
-                                <div class="proof-service-list">
-                                    @foreach (var uv in RollFinishingServices.Groups.First(x => x.TitleKey == "ServiceGroupUvCoating").Services)
-                                    {
-                                        var selected = IsServiceSelected(uv.Value);
-                                        <div class="proof-service @(selected ? "is-selected" : "is-not-selected")">
-                                            <span class="proof-service-indicator">@(selected ? "✓" : "")</span>
-                                            <span>@LocalizationService[uv.LabelKey]</span>
-                                        </div>
-                                    }
-                                </div>
-                            </div>
-                        </div>
-                        <div class="proof-panel">
-                            <div class="proof-panel-title">@LocalizationService["SelectedServices"]</div>
-                            <div class="proof-panel-body">
-                                <div class="proof-service-groups">
-                                    @foreach (var group in RollFinishingServices.Groups.Where(x => x.TitleKey != "ServiceGroupUvCoating"))
-                                    {
-                                        <section>
-                                            <div class="proof-service-group-title">@LocalizationService[group.TitleKey]</div>
-                                            <div class="proof-service-list">
-                                                @foreach (var service in group.Services)
+                                                @if (showAll)
                                                 {
-                                                    var selected = IsServiceSelected(service.Value);
-                                                    <div class="proof-service @(selected ? "is-selected" : "is-not-selected")">
-                                                        <span class="proof-service-indicator">@(selected ? "✓" : "")</span>
-                                                        <span>@LocalizationService[service.LabelKey]</span>
-                                                    </div>
-                                                    @if (selected && group.TitleKey == "ServiceGroupFoilStamping")
+                                                    @foreach (var ink in MetallicInks.Where(i => !side.Spots.Any(s => s.Kind == i.Kind)))
                                                     {
-                                                        var foilMeltType = GetRollFinishingDetail(service.Value, "FoilMeltType");
-                                                        var foilColour = GetRollFinishingDetail(service.Value, "FoilColour");
-                                                        var customFoilColour = GetRollFinishingDetail(service.Value, "FoilColourCustom");
-                                                        var foilColourSwatch = FoilColourSwatch(foilColour);
-                                                        <div class="small mt-1 ms-4">
-                                                            <div>
-                                                                <strong>@T("Foil melt:", "نوع ذوب فویل:")</strong>
-                                                                <span>@FoilMeltTypeDisplay(foilMeltType)</span>
-                                                            </div>
-                                                            @if (service.Value == "رنگ فویل" || !string.IsNullOrWhiteSpace(foilColour))
-                                                            {
-                                                                <div class="d-flex align-items-center gap-2 mt-1">
-                                                                    @if (!string.IsNullOrWhiteSpace(foilColourSwatch))
-                                                                    {
-                                                                        <span aria-hidden="true" style="@($"display:inline-block;width:14px;height:14px;border:1px solid #888;border-radius:50%;vertical-align:middle;background:{foilColourSwatch};")"></span>
-                                                                    }
-                                                                    <strong>@T("Foil colour:", "رنگ فویل:")</strong>
-                                                                    <span>@FoilColourDisplay(foilColour, customFoilColour)</span>
-                                                                </div>
-                                                            }
+                                                        <div class="proof-pantone-chip is-not-selected">
+                                                            <span class="proof-pantone-swatch" style="@($"background-color:{ink.Hex}")"></span>
+                                                            @SpotLabel(ink)
                                                         </div>
                                                     }
                                                 }
                                             </div>
-                                        </section>
+                                            @if (!string.IsNullOrWhiteSpace(side.LegacyNotes))
+                                            {
+                                                <div class="small mt-1">@side.LegacyNotes</div>
+                                            }
+                                        </div>
                                     }
                                 </div>
-                            </div>
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="proof-panel">
-                            <div class="proof-panel-title">@LocalizationService["SelectedServices"]</div>
-                            <div class="proof-panel-body">
-                                <div class="proof-service-groups">
-                                    @foreach (var group in SheetServiceGroups)
-                                    {
-                                        <section>
-                                            <div class="proof-service-group-title">@LocalizationService[group.TitleKey]</div>
-                                            <div class="proof-service-list">
-                                                @foreach (var service in group.Services)
-                                                {
-                                                    var selected = IsServiceSelected(service.Value);
-                                                    <div class="proof-service @(selected ? "is-selected" : "is-not-selected")">
-                                                        <span class="proof-service-indicator">@(selected ? "✓" : "")</span>
-                                                        <span>@(group.TitleKey == "ServiceGroupLamination" ? LocalizationService[service.LabelKey] : SheetServiceLabel(service.Value))</span>
-                                                    </div>
-                                                    @if (selected && group.TitleKey == "ServiceGroupFoilStamping")
-                                                    {
-                                                        var foilColour = GetSheetFoilColour(service.Value);
-                                                        var customFoilColour = GetSheetFinishingDetail(service.Value, "FoilColourCustom");
-                                                        var foilColourSwatch = FoilColourSwatch(foilColour);
-                                                        @if (!string.IsNullOrWhiteSpace(foilColour))
-                                                        {
-                                                            <div class="small mt-1 ms-4 d-flex align-items-center gap-2">
-                                                                @if (!string.IsNullOrWhiteSpace(foilColourSwatch))
-                                                                {
-                                                                    <span aria-hidden="true" style="@($"display:inline-block;width:14px;height:14px;border:1px solid #888;border-radius:50%;vertical-align:middle;background:{foilColourSwatch};")"></span>
-                                                                }
-                                                                <strong>@T("Foil colour:", "رنگ فویل:")</strong>
-                                                                <span>@FoilColourDisplay(foilColour, customFoilColour)</span>
-                                                            </div>
-                                                        }
-                                                    }
-                                                }
-                                            </div>
-                                        </section>
-                                    }
-                                </div>
+                                @if (IsDelamRelamSelected && !string.IsNullOrWhiteSpace(delamRelamColor))
+                                {
+                                    <div class="proof-pantone-chip mt-2">
+                                        <strong>@LocalizationService["ServiceDelamRelam"]</strong>
+                                        <span>@delamRelamColor</span>
+                                    </div>
+                                }
+                                @if (frontSpots.Count + backSpots.Count > 0)
+                                {
+                                    <div class="proof-muted mt-1">@LocalizationService["RollPantoneProofDisclaimer"]</div>
+                                }
+                                @if (showAll)
+                                {
+                                    <div class="proof-muted mt-1">@LocalizationService["HighlightedTilesExplain"]</div>
+                                }
                             </div>
                         </div>
                     }
 
+                    @if (visibleServices.Length > 0)
+                    {
+                        <div class="proof-panel proof-finishing">
+                            <div class="proof-panel-title">@LocalizationService[showAll ? "ProofServices" : "SelectedServices"]</div>
+                            <div class="proof-panel-body proof-service-groups">
+                                @foreach (var group in visibleServices)
+                                {
+                                    <section>
+                                        <div class="proof-service-group-title">@LocalizationService[group.TitleKey]</div>
+                                        <div class="proof-service-list">
+                                            @foreach (var service in group.Services)
+                                            {
+                                                var selected = IsServiceSelected(service.Value);
+                                                <div class="proof-service @(selected ? "is-selected" : "is-not-selected")">
+                                                    <span class="proof-service-indicator">@(selected ? "✓" : "")</span>
+                                                    <div>
+                                                        <span>@ServiceLabel(service)</span>
+                                                        @if (selected && group.TitleKey == "ServiceGroupFoilStamping")
+                                                        {
+                                                            var colour = FoilColour(service.Value);
+                                                            var melt = FinishingDetail(service.Value, "FoilMeltType");
+                                                            @if (!string.IsNullOrWhiteSpace(melt))
+                                                            {
+                                                                <div class="proof-muted">@FoilMeltTypeDisplay(melt)</div>
+                                                            }
+                                                            @if (!string.IsNullOrWhiteSpace(colour))
+                                                            {
+                                                                <div class="proof-foil-option">
+                                                                    @if (FoilColourSwatch(colour) is { } swatch)
+                                                                    {
+                                                                        <span class="proof-pantone-swatch" style="@($"background:{swatch}")"></span>
+                                                                    }
+                                                                    @FoilColourDisplay(colour, FinishingDetail(service.Value, "FoilColourCustom"))
+                                                                </div>
+                                                            }
+                                                        }
+                                                    </div>
+                                                </div>
+                                            }
+                                        </div>
+                                    </section>
+                                }
+                            </div>
+                        </div>
+                    }
                 </section>
             </div>
 
@@ -550,8 +490,12 @@
     private List<RollPantoneColor> backSpots = new();
     private string mixedFrontColors = "";
     private string mixedBackColors = "";
-    private string finishType = "";
-    private string plateProvider = "";
+    private bool showAll;
+    private static readonly RollPantoneColor[] MetallicInks =
+    [
+        new() { Kind = SpotInk.Gold, Hex = "#C9A242" },
+        new() { Kind = SpotInk.Silver, Hex = "#A9B2BD" }
+    ];
     private List<JobArtworkFile> artworkFiles = new();
     private IEnumerable<JobArtworkFile> CorelDrawSources => artworkFiles.Where(art => JobArtworkFile.IsCorelDraw(art.RelativePath));
     private bool CorelDrawProofArtworkMissing => CorelDrawSources.Any() &&
@@ -565,9 +509,9 @@
     };
     private string JobTitle = "";
     private string PrintingNotes = "";
-    private List<KeyValuePair<string, string>> rollDimensions = new();
-    private string sheetDimensions = "";
-    private string circulationCount = "";
+    private sealed record ProofTool(string Title, List<KeyValuePair<string, string>> Fields);
+    private List<ProofTool> tooling = new();
+    private List<KeyValuePair<string, string>> dimensions = new();
     private List<KeyValuePair<string, string>> technicalDetails = new();
     private List<string> selectedServices = new();
     private Dictionary<string, Dictionary<string, string>> rollFinishingDetails = new();
@@ -584,53 +528,77 @@
         new("ServiceGroupLamination", SheetCellophane.All.Select(x => (x.Service, x.LabelKey)).ToArray()),
         new("ServiceGroupUvCoating", new[]
         {
-            ("یووی موضعی", "یووی موضعی"),
-            ("یووی سیلندری", "یووی سیلندری")
+            ("یووی موضعی", "JobBoardStageSpotUv"),
+            ("یووی سیلندری", "JobBoardStageCylinderUv")
         }),
         new("ServiceGroupFoilStamping", new[]
         {
-            ("طلاکوب", "طلاکوب"),
-            ("نقره‌کوب", "نقره‌کوب"),
-            ("رنگ فویل", "رنگ فویل")
+            ("طلاکوب", "JobBoardStageGoldFoil"),
+            ("نقره‌کوب", "JobBoardStageSilverFoil"),
+            ("رنگ فویل", "JobBoardStageColorFoil")
         }),
         new("ServiceGroupEmbossingDie", new[]
         {
-            ("برجسته", "برجسته"),
-            ("قالب", "قالب")
+            ("برجسته", "JobBoardStageEmbossing"),
+            ("قالب", "JobBoardStageDieCutting")
         }),
         new("ServiceGroupGluingCuttingPackaging", new[]
         {
             (SheetGluing.Service, "JobBoardStageBoxGluing"),
-            ("برش و بسته‌بندی", "برش و بسته‌بندی")
+            ("برش و بسته‌بندی", "JobBoardStageCutPack")
         })
     };
+
+    private static readonly ProofServiceGroup[] RollServiceGroups = RollFinishingServices.Groups
+        .Select(group => new ProofServiceGroup(group.TitleKey, group.Services.Select(s => (s.Value, s.LabelKey)).ToArray()))
+        .Append(new ProofServiceGroup("AdditionalServices",
+        [
+            (RollFinishingServices.DelamRelamServiceValue, "ServiceDelamRelam"),
+            ("HandGluing", "HandGluing"),
+            ("MachineGluing", "MachineGluing")
+        ])).ToArray();
 
     private bool IsServiceSelected(string storedValue) =>
         selectedServices.Contains(storedValue, StringComparer.OrdinalIgnoreCase);
 
-    private bool IsDelamRelamSelected =>
-        IsServiceSelected(RollFinishingServices.DelamRelamServiceValue) ||
-        IsServiceSelected(RollFinishingServices.LegacyDelamRelamServiceValue);
+    private bool IsDelamRelamSelected => IsServiceSelected(RollFinishingServices.DelamRelamServiceValue);
 
-    private string SheetServiceLabel(string service) => service switch
+    private IEnumerable<ProofServiceGroup> VisibleServiceGroups()
     {
-        SheetGluing.Service => IsServiceSelected(service) && SheetGluing.LabelKey(SheetGluing.ReadType(sheetFinishingDetails)) is { } key
-            ? $"{LocalizationService["JobBoardStageBoxGluing"]} – {LocalizationService[key]}"
-            : LocalizationService["JobBoardStageBoxGluing"],
-        "طلاکوب" => T("Gold foil", "طلاکوب (فویل طلایی)"),
-        "نقره‌کوب" => T("Silver foil", "نقره‌کوب (فویل نقره‌ای)"),
-        "رنگ فویل" => T("Foil colour", "رنگ فویل"),
-        _ => service
-    };
+        var groups = request?.JobType == SalesJobType.Roll ? RollServiceGroups : SheetServiceGroups;
+        var remaining = new HashSet<string>(selectedServices, StringComparer.OrdinalIgnoreCase);
+        foreach (var group in groups)
+        {
+            remaining.ExceptWith(group.Services.Select(s => s.Value));
+            var services = showAll ? group.Services : group.Services.Where(s => IsServiceSelected(s.Value)).ToArray();
+            if (services.Length > 0) yield return new(group.TitleKey, services);
+        }
+        // Keep custom and older stored service names visible even after catalog changes.
+        var other = remaining.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => (s, "")).ToArray();
+        if (other.Length > 0) yield return new("AdditionalServices", other);
+    }
 
-    private string GetSheetFinishingDetail(string service, string key) =>
-        sheetFinishingDetails.TryGetValue(service, out var details) && details.TryGetValue(key, out var value)
-            ? value
-            : "";
+    private string ServiceLabel((string Value, string LabelKey) service) =>
+        service.Value == SheetGluing.Service || service.LabelKey == ""
+            ? SheetServiceLabel(service.Value) : LocalizationService[service.LabelKey];
 
-    private string GetSheetFoilColour(string service)
+    private string SheetServiceLabel(string service)
     {
-        var selectedColour = GetSheetFinishingDetail(service, "FoilColour");
+        if (service != SheetGluing.Service) return service;
+        var label = LocalizationService["JobBoardStageBoxGluing"];
+        return IsServiceSelected(service) && SheetGluing.LabelKey(SheetGluing.ReadType(sheetFinishingDetails)) is { } key
+            ? $"{label} – {LocalizationService[key]}" : label;
+    }
+
+    private string FinishingDetail(string service, string key)
+    {
+        var all = request?.JobType == SalesJobType.Roll ? rollFinishingDetails : sheetFinishingDetails;
+        return all.TryGetValue(service, out var details) && details.TryGetValue(key, out var value) ? value : "";
+    }
+
+    private string FoilColour(string service)
+    {
+        var selectedColour = FinishingDetail(service, "FoilColour");
         if (!string.IsNullOrWhiteSpace(selectedColour)) return selectedColour;
         return service switch
         {
@@ -639,11 +607,6 @@
             _ => ""
         };
     }
-
-    private string GetRollFinishingDetail(string service, string key) =>
-        rollFinishingDetails.TryGetValue(service, out var details) && details.TryGetValue(key, out var value)
-            ? value
-            : "";
 
     private string FoilMeltTypeDisplay(string meltType) => meltType switch
     {
@@ -699,9 +662,14 @@
             canCancelProofJob = canRecordProof && !await Db.Quotations.AsNoTracking().AnyAsync(q => q.SalesRequestId == RequestId || q.Lines.Any(x => x.SourceRequestId == RequestId));
             proofState = await ProofService.ReadAsync(RequestId);
             displayedFingerprint = SalesProofService.Fingerprint(request);
+            using var document = JsonDocument.Parse(request.JobSpecificationJson ?? "{}");
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) throw new JsonException();
+            LoadCmykSelections(root);
+            delamRelamColor = "";
             if (request.JobType == SalesJobType.Roll)
             {
-                var spec = JsonSerializer.Deserialize<RollJobSpecification>(request.JobSpecificationJson ?? "{}") ?? new();
+                var spec = root.Deserialize<RollJobSpecification>() ?? new();
                 JobTitle = spec.JobTitle; PrintingNotes = spec.PrintingNotes;
                 artworkPath = spec.ArtworkRelativePath; artworkFileName = spec.ArtworkOriginalFileName;
                 artworkFiles = spec.ArtworkFiles ?? new();
@@ -710,26 +678,27 @@
                 rollOrientation = spec.RollOrientation ?? "";
                 frontSpots = spec.PantoneColors ?? new();
                 delamRelamColor = spec.DelamRelamColor ?? "";
-                LoadCmykSelections(request.JobSpecificationJson);
-                rollDimensions = new()
-                {
-                    new(LocalizationService["LabelPull"], Fmt(spec.LabelPull) + " mm"),
-                    new(LocalizationService["LabelWidth"], Fmt(spec.LabelWidth) + " mm"),
-                    new(LocalizationService["Gap"], Fmt(spec.GapBetweenLabels) + " mm")
-                };
-                technicalDetails = new() {
-                    new(LocalizationService["Colors"], spec.ColorCount?.ToString() ?? "—"),
-                    new(LocalizationService["RollDiameter"], spec.RollDiameter.HasValue ? Fmt(spec.RollDiameter) + " mm" : "—"),
-                    new(LocalizationService["LabelQuantity"], spec.LabelQuantity?.ToString("N0") ?? "—"),
-                    new(LocalizationService["HandGluing"], spec.HandGluing ? LocalizationService["Yes"] : LocalizationService["No"]), new(LocalizationService["MachineGluing"], spec.MachineGluing ? LocalizationService["Yes"] : LocalizationService["No"])
-                };
-                AddMaterialDetails(spec);
                 selectedServices = spec.SelectedServices ?? new();
+                if (selectedServices.Remove(RollFinishingServices.LegacyDelamRelamServiceValue) && !IsDelamRelamSelected)
+                    selectedServices.Add(RollFinishingServices.DelamRelamServiceValue);
+                if (spec.HandGluing) selectedServices.Add("HandGluing");
+                if (spec.MachineGluing) selectedServices.Add("MachineGluing");
+
+                AddMaterialDetails(spec);
+                dimensions.Add(new(LocalizationService["LabelPull"], Millimeters(spec.LabelPull)));
+                dimensions.Add(new(LocalizationService["LabelWidth"], Millimeters(spec.LabelWidth)));
+                dimensions.Add(new(LocalizationService["Gap"], Millimeters(spec.GapBetweenLabels)));
+                dimensions.Add(new(LocalizationService["RollDiameter"], Millimeters(spec.RollDiameter)));
+
+                root.TryGetProperty("WorkflowFields", out var workflow);
+                var supply = ReadField(workflow, "PlateSupply");
+                var plateCount = PlateCount(spec.PrintingPlateCountOverride, spec.Zinc, ReadField(workflow, "PlateCount"), spec.ColorCount);
+                AddTechnicalDetails(root, spec.LabelQuantity, plateCount, supply, spec.DieMoldCount, spec.ToolingProviders);
                 rollFinishingDetails = spec.FinishingDetails ?? new();
             }
             else
             {
-                var spec = JsonSerializer.Deserialize<SheetJobSpecification>(request.JobSpecificationJson ?? "{}") ?? new();
+                var spec = root.Deserialize<SheetJobSpecification>() ?? new();
                 JobTitle = spec.JobTitle; PrintingNotes = spec.PrintingNotes;
                 artworkPath = spec.ArtworkRelativePath; artworkFileName = spec.ArtworkOriginalFileName;
                 artworkFiles = spec.ArtworkFiles ?? new();
@@ -737,33 +706,32 @@
                     artworkFiles.Add(new JobArtworkFile { RelativePath = artworkPath, OriginalFileName = artworkFileName });
                 // Older jobs may have finished measurements without an explicit cut flag.
                 var useFinishedSize = spec.SheetsAreCut != false && spec.CutLengthCm is > 0 && spec.CutWidthCm is > 0;
-                sheetDimensions = useFinishedSize
-                    ? $"{Fmt(spec.CutLengthCm)} × {Fmt(spec.CutWidthCm)}"
-                    : $"{Fmt(spec.BeforeCutLengthCm)} × {Fmt(spec.BeforeCutWidthCm)}";
+                AddMaterialDetails(spec);
+                dimensions.Add(new(LocalizationService[useFinishedSize ? "BeforeCutDimensions" : "SheetDimensionsCm"],
+                    SheetSize(spec.BeforeCutLengthCm, spec.BeforeCutWidthCm)));
+                if (useFinishedSize)
+                    dimensions.Add(new(LocalizationService["AfterCutDimensions"], SheetSize(spec.CutLengthCm, spec.CutWidthCm)));
+
                 // Match the ordered quantity used by SheetJobEdit.
                 var orderedQuantity = spec.SheetsAreCut != false && spec.SheetCount is > 0
                     ? spec.SheetCount
                     : spec.PrintRunSheets;
-                circulationCount = orderedQuantity?.ToString("N0") ?? "—";
-                LoadCmykSelections(request.JobSpecificationJson);
                 spec.LoadSpotColors();
                 frontSpots = spec.FrontPantoneSwatches;
                 backSpots = spec.BackPantoneSwatches;
                 mixedFrontColors = spec.MixedFrontColors ?? "";
                 mixedBackColors = spec.MixedBackColors ?? "";
-                finishType = ReadJsonStringProperty(request.JobSpecificationJson, "FinishType");
-                plateProvider = ReadJsonStringProperty(request.JobSpecificationJson, "PlateProvider");
-                technicalDetails = new() {
-                    new(LocalizationService["ZincPlate"], Empty(spec.Zinc)),
-                    new(LocalizationService["Die"], string.IsNullOrWhiteSpace(spec.Die)
-                        ? spec.SelectedServices.Contains("قالب") ? LocalizationService["Yes"] : "—"
-                        : spec.Die),
-                    new(LocalizationService["Cliche"], Empty(spec.Cliche)),
-                    new(LocalizationService["FinishType"], LocalizeFinishType(finishType)),
-                    new(LocalizationService["PlateProvider"], LocalizePlateProvider(plateProvider))
-                };
-                AddMaterialDetails(spec);
+                if (root.TryGetProperty("HasBackColors", out var back) && back.ValueKind == JsonValueKind.False)
+                {
+                    backCmyk.Clear();
+                    backSpots = new();
+                    mixedBackColors = "";
+                }
                 selectedServices = spec.SelectedServices ?? new();
+                var plateCount = PlateCount(spec.PrintingPlateCountOverride, spec.Zinc);
+                AddTechnicalDetails(root, orderedQuantity, plateCount, "", spec.DieMoldCount, spec.ToolingProviders);
+                if (!string.IsNullOrWhiteSpace(spec.Cliche)) tooling[0].Fields.Add(new(LocalizationService["Cliche"], spec.Cliche));
+                if (!string.IsNullOrWhiteSpace(spec.Die)) tooling[1].Fields.Add(new(LocalizationService["Die"], spec.Die));
                 sheetFinishingDetails = spec.FinishingDetails ?? new();
             }
         }
@@ -773,75 +741,125 @@
 
     private void AddMaterialDetails(IPrintMaterial spec)
     {
-        if (spec.Grammage is int gsm)
-            technicalDetails.Insert(0, new(LocalizationService["Grammage"], $"{gsm} g/m²"));
+        dimensions =
+        [
+            new(LocalizationService["JobType"], LocalizationService[spec is RollJobSpecification ? "RollLabel" : "SheetProduct"]),
+            new(LocalizationService["Material"], Empty(PrintMaterials.Describe(spec, LocalizationService))),
+            new(LocalizationService["Grammage"], spec.Grammage is int gsm ? $"{gsm} g/m²" : "—")
+        ];
         if (spec.MaterialThicknessMicron is decimal thickness)
-            technicalDetails.Insert(0, new(LocalizationService["MaterialThickness"], $"{thickness} µm"));
-        technicalDetails.Insert(0, new(LocalizationService["Material"], Empty(PrintMaterials.Describe(spec, LocalizationService))));
+            dimensions.Add(new(LocalizationService["MaterialThickness"], $"{thickness} µm"));
     }
 
-    private void LoadCmykSelections(string? json)
+    private static string Millimeters(decimal? value) => value.HasValue ? $"{Fmt(value)} mm" : "—";
+    private static string SheetSize(decimal? length, decimal? width) =>
+        length.HasValue || width.HasValue ? $"{Fmt(length)} × {Fmt(width)} cm" : "—";
+
+    private string PlateCount(int? countOverride, string zinc, string legacy = "", int? colorCount = null)
+    {
+        if (countOverride.HasValue) return countOverride.Value.ToString();
+        if (!string.IsNullOrWhiteSpace(zinc)) return zinc;
+        if (!string.IsNullOrWhiteSpace(legacy)) return legacy;
+        var inks = PrintSides().Sum(side => side.Process.Count + side.Spots.Count);
+        return colorCount?.ToString() ?? (inks > 0 ? inks.ToString() : "—");
+    }
+
+    private void AddTechnicalDetails(JsonElement root, int? quantity, string plateCount, string supply,
+        int? moldCount, Dictionary<string, string>? providers)
+    {
+        technicalDetails = [new(LocalizationService["CirculationCount"], quantity?.ToString("N0") ?? "—")];
+        var finish = ReadField(root, "FinishType");
+        if (!string.IsNullOrWhiteSpace(finish))
+            technicalDetails.Add(new(LocalizationService["FinishType"], LocalizeFinishType(finish)));
+
+        if (string.IsNullOrWhiteSpace(supply)) supply = ReadField(root, "PlateProvider");
+        tooling =
+        [
+            new("ProofPlates", [
+                new(LocalizationService["ProofQuantity"], plateCount),
+                new(LocalizationService["ProofProvider"], LocalizeProvider(supply))
+            ]),
+            new("ProofDieMolds", [
+                new(LocalizationService["ProofQuantity"], moldCount?.ToString() ?? "—"),
+                .. DieProviders(providers)
+            ])
+        ];
+    }
+
+    private IEnumerable<KeyValuePair<string, string>> DieProviders(Dictionary<string, string>? providers)
+    {
+        var groups = request?.JobType == SalesJobType.Roll ? RollServiceGroups : SheetServiceGroups;
+        var dies = groups.First(group => group.TitleKey == "ServiceGroupEmbossingDie").Services
+            .Where(s => IsServiceSelected(s.Value) || (s.Value == "قالب" && providers?.ContainsKey(s.Value) == true))
+            .Select(s => (Name: ServiceLabel(s), Provider: LocalizeProvider(providers?.GetValueOrDefault(s.Value))))
+            .ToArray();
+
+        if (dies.Length == 0 || dies.All(d => d.Provider == dies[0].Provider))
+        {
+            yield return new(LocalizationService["ProofProvider"], dies.Length == 0 ? "—" : dies[0].Provider);
+            yield break;
+        }
+        foreach (var die in dies)
+            yield return new($"{LocalizationService["ProofProvider"]} · {die.Name}", die.Provider);
+    }
+
+    private void LoadCmykSelections(JsonElement root)
     {
         frontCmyk.Clear();
         backCmyk.Clear();
-        if (string.IsNullOrWhiteSpace(json)) return;
-
-        try
+        foreach (var property in root.EnumerateObject())
         {
-            using var document = JsonDocument.Parse(json);
-            var root = document.RootElement;
-            foreach (var property in root.EnumerateObject())
+            var name = property.Name.Replace("_", "").Replace("-", "").ToLowerInvariant();
+            var target = name.Contains("front") ? frontCmyk
+                : name.Contains("back") ? backCmyk
+                : null;
+            if (target is null) continue;
+
+            // The C suffix on a coated Pantone reference does not indicate cyan.
+            if (name.Contains("pantone") || name.Contains("mixed")) continue;
+            var isCmykField = name.Contains("cmyk") || name.Contains("printcolor") ||
+                              name.Contains("printingcolor") || name.Contains("color");
+            if (!isCmykField) continue;
+
+            if (property.Value.ValueKind == JsonValueKind.Array)
             {
-                var name = property.Name.Replace("_", "").Replace("-", "").ToLowerInvariant();
-                var target = name.Contains("front") ? frontCmyk
-                    : name.Contains("back") ? backCmyk
-                    : null;
-                if (target is null) continue;
-
-                // The C suffix on a coated Pantone reference does not indicate cyan.
-                if (name.Contains("pantone") || name.Contains("mixed")) continue;
-                var isCmykField = name.Contains("cmyk") || name.Contains("printcolor") ||
-                                  name.Contains("printingcolor") || name.Contains("color");
-                if (!isCmykField) continue;
-
-                if (property.Value.ValueKind == JsonValueKind.Array)
+                foreach (var item in property.Value.EnumerateArray())
+                    AddCmykValue(target, item.ToString());
+            }
+            else if (property.Value.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var item in property.Value.EnumerateObject())
                 {
-                    foreach (var item in property.Value.EnumerateArray())
-                        AddCmykValue(target, item.ToString());
-                }
-                else if (property.Value.ValueKind == JsonValueKind.Object)
-                {
-                    foreach (var item in property.Value.EnumerateObject())
-                    {
-                        if (item.Value.ValueKind == JsonValueKind.True)
-                            AddCmykValue(target, item.Name);
-                        else if (item.Value.ValueKind == JsonValueKind.String)
-                            AddCmykValue(target, item.Value.GetString());
-                    }
-                }
-                else if (property.Value.ValueKind == JsonValueKind.String)
-                {
-                    foreach (var value in (property.Value.GetString() ?? "").Split(',', ';', ' ', '|'))
-                        AddCmykValue(target, value);
+                    if (item.Value.ValueKind == JsonValueKind.True)
+                        AddCmykValue(target, item.Name);
+                    else if (item.Value.ValueKind == JsonValueKind.String)
+                        AddCmykValue(target, item.Value.GetString());
                 }
             }
+            else if (property.Value.ValueKind == JsonValueKind.String)
+            {
+                foreach (var value in (property.Value.GetString() ?? "").Split(',', ';', ' ', '|'))
+                    AddCmykValue(target, value);
+            }
         }
-        catch (JsonException) { }
     }
 
     private static void AddCmykValue(HashSet<string> target, string? value)
     {
         var normalized = value?.Trim().ToUpperInvariant();
-        if (normalized is "C" or "M" or "Y" or "K")
-            target.Add(normalized);
-        else if (normalized is not null)
+        normalized = normalized switch
         {
-            foreach (var letter in normalized.Where(ch => ch is 'C' or 'M' or 'Y' or 'K'))
-                target.Add(letter.ToString());
-        }
+            "CYAN" => "C", "MAGENTA" => "M", "YELLOW" => "Y", "BLACK" => "K",
+            _ => normalized
+        };
+        if (normalized is not null && normalized.All(ch => ch is 'C' or 'M' or 'Y' or 'K'))
+            foreach (var letter in normalized) target.Add(letter.ToString());
     }
 
-    private record PrintSide(string Title, HashSet<string> Process, List<RollPantoneColor> Spots, string LegacyNotes);
+    private record PrintSide(string Title, HashSet<string> Process, List<RollPantoneColor> Spots, string LegacyNotes)
+    {
+        public bool HasInk => Process.Count > 0 || Spots.Count > 0 || !string.IsNullOrWhiteSpace(LegacyNotes);
+    }
 
     private IEnumerable<PrintSide> PrintSides()
     {
@@ -863,29 +881,17 @@
 
     private static string CmykTextColor(string key) => key == "Y" ? "#242424" : "#FFFFFF";
 
-    private static string ReadJsonStringProperty(string? json, string propertyName)
-    {
-        if (string.IsNullOrWhiteSpace(json)) return "";
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            return document.RootElement.TryGetProperty(propertyName, out var value) &&
-                   value.ValueKind == JsonValueKind.String
-                ? value.GetString() ?? ""
-                : "";
-        }
-        catch (JsonException)
-        {
-            return "";
-        }
-    }
+    private static string ReadField(JsonElement root, string propertyName) =>
+        root.ValueKind == JsonValueKind.Object && root.TryGetProperty(propertyName, out var value)
+            && value.ValueKind is JsonValueKind.String or JsonValueKind.Number ? value.ToString() : "";
 
     private string LocalizeFinishType(string? value) =>
         SheetFinishChoices.LocalizationKey(value) is { } key ? LocalizationService[key] : Empty(value);
 
-    private string LocalizePlateProvider(string? value) => value switch
+    private string LocalizeProvider(string? value) => value switch
     {
         "Press" => LocalizationService["PlateProviderPress"],
+        "Factory" => LocalizationService["JobBoardFactory"],
         "Customer" => LocalizationService["PlateProviderCustomer"],
         _ => Empty(value)
     };

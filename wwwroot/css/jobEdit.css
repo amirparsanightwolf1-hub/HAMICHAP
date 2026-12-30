@@ -1998,3 +1998,21 @@
     #roll-orientation .orientation-option:nth-child(3) { animation-delay: .13s; }
     #roll-orientation .orientation-option:nth-child(4) { animation-delay: .17s; }
 }
+
+.job-edit-page .sheet-die-molds {
+    margin-top: 16px;
+    padding: 10px 16px 16px;
+    border: 1px solid var(--je-accent-border);
+    border-radius: 12px;
+    background: var(--je-accent-soft);
+}
+
+.job-edit-page .sheet-die-molds legend {
+    float: none;
+    width: auto;
+    margin: 0;
+    padding-inline: 6px;
+    font-size: .88rem;
+    font-weight: 750;
+    color: var(--je-accent-strong);
+}

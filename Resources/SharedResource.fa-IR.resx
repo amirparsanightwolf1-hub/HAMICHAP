@@ -4981,6 +4981,18 @@
   <data name="JobBoardNewJob" xml:space="preserve"><value>کار جدید</value></data>
   <data name="JobBoardNoProgress" xml:space="preserve"><value>پیشرفت در دسترس نیست</value></data>
   <data name="JobBoardEmptyValue" xml:space="preserve"><value>ثبت نشده</value></data>
+  <data name="JobBoardFieldDieMoldCount" xml:space="preserve"><value>تعداد قالب</value></data>
+  <data name="DieMoldProvider" xml:space="preserve"><value>تأمین‌کننده قالب</value></data>
+  <data name="ProofDieMolds" xml:space="preserve"><value>قالب‌ها</value></data>
+  <data name="ProofPlates" xml:space="preserve"><value>زینک‌ها</value></data>
+  <data name="ProofMode" xml:space="preserve"><value>نوع نمایش پروف</value></data>
+  <data name="ProofSelectedOnly" xml:space="preserve"><value>فقط انتخاب‌شده‌ها</value></data>
+  <data name="ProofShowAll" xml:space="preserve"><value>همه گزینه‌ها</value></data>
+  <data name="ProofDimensionsMaterial" xml:space="preserve"><value>ابعاد و جنس</value></data>
+  <data name="ProofTechnical" xml:space="preserve"><value>مشخصات فنی</value></data>
+  <data name="ProofProvider" xml:space="preserve"><value>تأمین‌کننده</value></data>
+  <data name="ProofQuantity" xml:space="preserve"><value>تعداد</value></data>
+  <data name="ProofServices" xml:space="preserve"><value>خدمات</value></data>
   <data name="JobBoardFieldPlateCount" xml:space="preserve"><value>تعداد زینک</value></data>
   <data name="JobBoardFieldPrintRunSheets" xml:space="preserve"><value>تعداد شیت قبل از برش</value></data>
   <data name="JobBoardFieldSheetCount" xml:space="preserve"><value>تعداد شیت بعد از برش</value></data>
