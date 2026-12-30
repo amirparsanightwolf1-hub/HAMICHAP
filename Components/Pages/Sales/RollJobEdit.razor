@@ -170,27 +170,11 @@
                                     <input id="roll-gap" type="number" step="any" class="form-control" @bind="spec.GapBetweenLabels" @bind:event="oninput" @bind:after="DraftChanged" />
                                 </div>
                                 <div class="label-specification-field">
-                                    <label for="roll-material"><i class="bi bi-layers app-field-icon" aria-hidden="true"></i> @LocalizationService["PaperTypeMaterial"]</label>
-                                    <div>
-                                        <input id="roll-material" class="form-control" list="roll-paper-types" @bind="spec.PaperType" @bind:event="oninput" @bind:after="DraftChanged" placeholder="@LocalizationService["SelectOrEnterMaterial"]" />
-                                        <datalist id="roll-paper-types">
-                                            <option value="گلاسه"></option>
-                                            <option value="نیمه گلاسه"></option>
-                                            <option value="متالایز"></option>
-                                            <option value="PVC"></option>
-                                            <option value="حرارتی"></option>
-                                            <option value="کاغذی"></option>
-                                            <option value="شفاف"></option>
-                                            <option value="صدفی"></option>
-                                        </datalist>
-                                        <small class="text-muted">@LocalizationService["SelectStandardOrEnterMaterial"]</small>
-                                    </div>
-                                </div>
-                                <div class="label-specification-field">
                                     <label for="roll-diameter"><i class="bi bi-disc app-field-icon" aria-hidden="true"></i> @LocalizationService["RollDiameter"]</label>
                                     <input id="roll-diameter" type="number" step="any" class="form-control" @bind="spec.RollDiameter" @bind:event="oninput" @bind:after="DraftChanged" />
                                 </div>
                             </div>
+                            <JobMaterialPicker @key="spec" Job="spec" Changed="DraftChanged" />
                         </div>
                     </div>
 

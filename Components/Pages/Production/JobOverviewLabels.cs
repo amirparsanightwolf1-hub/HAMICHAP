@@ -18,7 +18,7 @@ internal static class JobOverviewLabels
         ["PantoneColors"] = "RollPantoneColors",
         ["Referrer"] = "Referrer",
         ["RequiredItems"] = "RequiredItems",
-        ["PaperType"] = "PaperType",
+        ["PaperType"] = "Material",
         ["Zinc"] = "JobBoardFieldPlateCount",
         ["PlateCount"] = "JobBoardFieldPlateCount",
         ["PrintRunSheets"] = "JobBoardFieldPrintRunSheets",
@@ -146,6 +146,7 @@ internal static class JobOverviewLabels
         {
             ("PlateProvider", "Customer") => "PlateProviderCustomer",
             ("PlateProvider", "Press") => "PlateProviderPress",
+            ("MaterialFamily", "Paper" or "PVC" or "Metallic" or "Other") => "PrintMaterial" + text,
             ("FinishType", _) => SheetFinishChoices.LocalizationKey(text),
             ("ToolingProviders" or "ToolingProvider" or "ScreenProvider", "Customer") => "Customer",
             ("ToolingProviders" or "ToolingProvider" or "ScreenProvider", "Factory") => "JobBoardFactory",

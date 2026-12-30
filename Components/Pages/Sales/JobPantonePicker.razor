@@ -42,7 +42,7 @@
         @if (!Input.Special)
         {
             <label>
-                @T("Stock", "نوع کاغذ")
+                @T("Pantone guide", "راهنمای پنتون")
                 <select class="form-select" id="@(IdPrefix + "-stock")" @bind="Input.Stock" @bind:after="StockChanged">
                     <option value="C">@T("Coated (C)", "پوشش‌دار (C)")</option>
                     <option value="U">@T("Uncoated (U)", "بدون پوشش (U)")</option>

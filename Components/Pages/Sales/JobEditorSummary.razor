@@ -34,8 +34,12 @@
                 </div>
             </dl>
             <dl class="job-summary-facts">
-                <div><dt>@L["Material"]</dt><dd>@Display(Sheet?.PaperType ?? Roll?.PaperType)</dd></div>
-                @if (Sheet?.Grammage is int gsm)
+                <div><dt>@L["Material"]</dt><dd>@Display(Material is null ? null : PrintMaterials.Describe(Material, L))</dd></div>
+                @if (Material?.MaterialThicknessMicron is decimal thickness)
+                {
+                    <div><dt>@L["MaterialThickness"]</dt><dd dir="ltr">@thickness µm</dd></div>
+                }
+                @if (Material?.Grammage is int gsm)
                 {
                     <div><dt>@L["Grammage"]</dt><dd dir="ltr">@gsm g/m²</dd></div>
                 }
@@ -72,6 +76,7 @@
     [Parameter] public int ColorCount { get; set; }
     [Parameter] public string? Services { get; set; }
 
+    private IPrintMaterial? Material => (IPrintMaterial?)Sheet ?? Roll;
     private bool expanded;
     private static string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
     private int? Quantity => Sheet is null ? Roll?.LabelQuantity

@@ -84,6 +84,23 @@ restoredPack.PackagingInstructions = "   ";
 Check(restoredPack.PackagingInstructions == "" && !restoredPack.FinishingDetails.ContainsKey(SheetJobSpecification.PackagingService)
       && restoredPack.SelectedServices.Contains(SheetJobSpecification.PackagingService), "Clear instructions without removing packaging");
 
+foreach (var family in new[] { "Paper", "PVC", "Metallic", "Other" })
+{
+    var sheet = new SheetJobSpecification { MaterialFamily = family, PaperType = "Grade 01", MaterialThicknessMicron = 82.5m,
+        PrintRunSheets = 100, BeforeCutLengthCm = 50, BeforeCutWidthCm = 40 };
+    var roll = new RollJobSpecification { MaterialFamily = family, PaperType = "Grade 02", MaterialThicknessMicron = 55 };
+    ((IPrintMaterial)roll).Grammage = 90;
+    var sheetCopy = System.Text.Json.JsonSerializer.Deserialize<SheetJobSpecification>(System.Text.Json.JsonSerializer.Serialize(sheet))!;
+    var rollCopy = System.Text.Json.JsonSerializer.Deserialize<RollJobSpecification>(System.Text.Json.JsonSerializer.Serialize(roll))!;
+    sheetCopy.MaterialPlan.Calculate(sheetCopy);
+    Check(sheetCopy.MaterialFamily == family && sheetCopy.PaperType == "Grade 01" && sheetCopy.MaterialThicknessMicron == 82.5m &&
+          sheetCopy.MaterialPlan.AreaSquareMetres > 0 && sheetCopy.MaterialPlan.WeightKg is null &&
+          rollCopy.MaterialFamily == family && rollCopy.PaperType == "Grade 02" && rollCopy.MaterialThicknessMicron == 55 &&
+          rollCopy.MaterialPlan.RollGrammage == 90, $"{family} stock saves on sheets and rolls with thickness separate from weight");
+}
+var oldStock = System.Text.Json.JsonSerializer.Deserialize<SheetJobSpecification>("""{"PaperType":"گلاسه","Grammage":150}""")!;
+Check(oldStock.PaperType == "گلاسه" && oldStock.Grammage == 150 && oldStock.MaterialFamily is null, "Legacy paper stock stays intact");
+
 var coatedRed = PantoneCatalog.Find("186");
 Check(coatedRed is { Code: "PANTONE 186 C", Hex: "#C8102E" } &&
       PantoneCatalog.Find("Pantone 186c") == coatedRed && PantoneCatalog.Find("۱۸۶") == coatedRed, "Coated reference and shorthand agree");

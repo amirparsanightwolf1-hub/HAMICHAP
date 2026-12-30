@@ -1888,7 +1888,7 @@
     <value>کار شیت</value>
   </data>
   <data name="SheetJobSubtitle" xml:space="preserve">
-    <value>مشخصات چاپ، خدمات تکمیلی و مواد اولیه شیت</value>
+    <value>چاپ شیت روی کاغذ، پی‌وی‌سی و متالایز</value>
   </data>
   <data name="BackToRequest" xml:space="preserve">
     <value>بازگشت به درخواست</value>
@@ -1918,13 +1918,13 @@
     <value>اقلام مورد نیاز</value>
   </data>
   <data name="PaperType" xml:space="preserve">
-    <value>نوع کاغذ</value>
+    <value>نوع متریال</value>
   </data>
   <data name="SelectOrType" xml:space="preserve">
     <value>انتخاب کنید یا تایپ کنید</value>
   </data>
   <data name="PaperTypeHelp" xml:space="preserve">
-    <value>می‌توانید گزینه استاندارد را انتخاب کنید یا نوع دیگری وارد کنید.</value>
+    <value>یکی از گزینه‌ها را انتخاب کنید یا جنس دیگری وارد کنید.</value>
   </data>
   <data name="Zinc" xml:space="preserve">
     <value>زینک</value>
@@ -2284,7 +2284,7 @@
     <value>مشخصات سفارش شیت</value>
   </data>
   <data name="RollJobSubtitle" xml:space="preserve">
-    <value>مشخصات لیبل و خدمات انتخاب‌شده</value>
+    <value>چاپ لیبل رول روی کاغذ، پی‌وی‌سی و متالایز</value>
   </data>
   <data name="ArtworkFilesRequired" xml:space="preserve">
     <value>فایل نمونه</value>
@@ -2341,7 +2341,7 @@
     <value>فاصله بین دو لیبل</value>
   </data>
   <data name="PaperTypeMaterial" xml:space="preserve">
-    <value>نوع کاغذ / متریال</value>
+    <value>نوع متریال</value>
   </data>
   <data name="SelectOrEnterMaterial" xml:space="preserve">
     <value>انتخاب کنید یا تایپ کنید</value>
@@ -4870,7 +4870,7 @@
   <data name="CirculationCount" xml:space="preserve"><value>تیراژ</value></data>
   <data name="SheetDimensionsAndCirculation" xml:space="preserve"><value>ابعاد و تیراژ</value></data>
   <data name="ProofPaperDimensionsAndSizes" xml:space="preserve">
-    <value>ابعاد و اندازه‌های کاغذ</value>
+    <value>ابعاد و اندازه‌های شیت</value>
   </data>
   <data name="JobOverviewViewMode" xml:space="preserve">
     <value>چیدمان نمای کلی سفارش‌های تولید</value>
@@ -5004,6 +5004,14 @@
   <data name="JobBoardFieldDimensionUnit" xml:space="preserve"><value>واحد ابعاد</value></data>
   <data name="JobBoardFieldLanes" xml:space="preserve"><value>تعداد مسیرها</value></data>
   <data name="JobBoardFieldWebWidthMm" xml:space="preserve"><value>عرض رول (میلی‌متر)</value></data>
+  <data name="PrintMaterialPaper" xml:space="preserve"><value>کاغذ</value></data>
+  <data name="PrintMaterialPVC" xml:space="preserve"><value>پی‌وی‌سی (PVC)</value></data>
+  <data name="PrintMaterialMetallic" xml:space="preserve"><value>متالایز</value></data>
+  <data name="PrintMaterialOther" xml:space="preserve"><value>سایر</value></data>
+  <data name="MaterialGrade" xml:space="preserve"><value>نام یا گرید متریال</value></data>
+  <data name="MaterialThickness" xml:space="preserve"><value>ضخامت</value></data>
+  <data name="JobBoardFieldMaterialFamily" xml:space="preserve"><value>جنس چاپی</value></data>
+  <data name="JobBoardFieldMaterialThicknessMicron" xml:space="preserve"><value>ضخامت متریال (میکرون)</value></data>
   <data name="JobBoardFieldRollGrammage" xml:space="preserve"><value>گرماژ رول</value></data>
   <data name="JobBoardFieldLabelsPerFinishedRoll" xml:space="preserve"><value>تعداد لیبل در هر رول نهایی</value></data>
   <data name="JobBoardFieldFinishedQuantity" xml:space="preserve"><value>تعداد نهایی</value></data>

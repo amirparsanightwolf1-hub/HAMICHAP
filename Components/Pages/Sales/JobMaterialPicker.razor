@@ -1,0 +1,79 @@
+@using HamiChap_MES_ERP.Models.Sales
+@using HamiChap_MES_ERP.Services
+@inject LocalizationService L
+
+<fieldset class="job-material">
+    <legend><i class="bi bi-layers app-field-icon" aria-hidden="true"></i> @L["JobBoardFieldMaterialFamily"]</legend>
+    <div class="job-material-options">
+        @foreach (var family in PrintMaterials.Families)
+        {
+            <label>
+                <input type="radio" name="@(Prefix + "-material-family")" value="@family"
+                       checked="@(Family == family)" @onchange="() => ChooseAsync(family)" />
+                <span class="material-sample" data-stock="@family" aria-hidden="true"></span>
+                @L["PrintMaterial" + family]
+            </label>
+        }
+    </div>
+    <div class="job-material-fields">
+        <label>
+            @L["MaterialGrade"]
+            <input id="@(Prefix + "-material")" class="form-control" list="@(Prefix + "-materials")"
+                   placeholder="@L["SelectOrEnterMaterial"]" @bind="Job.PaperType" @bind:event="oninput" @bind:after="ChangedAsync" />
+            <datalist id="@(Prefix + "-materials")">
+                @foreach (var option in Suggestions)
+                {
+                    <option value="@option"></option>
+                }
+            </datalist>
+        </label>
+        <label>
+            @L["MaterialThickness"] (µm)
+            <input id="@(Prefix + "-thickness")" type="number" step="any" min="0" class="form-control"
+                   @bind="Job.MaterialThicknessMicron" @bind:event="oninput" @bind:after="ChangedAsync" />
+        </label>
+        <label>
+            @L["Grammage"] (g/m²)
+            <input id="@(Prefix + "-grammage")" type="number" step="1" min="1" class="form-control"
+                   @bind="Job.Grammage" @bind:event="oninput" @bind:after="ChangedAsync" />
+        </label>
+    </div>
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public IPrintMaterial Job { get; set; } = default!;
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private string Prefix => Job is RollJobSpecification ? "roll" : "sheet";
+    private string? Family => PrintMaterials.Family(Job);
+    private Task ChangedAsync() => Changed.InvokeAsync();
+
+    private string[] Suggestions => (Family, L.IsPersian) switch
+    {
+        ("PVC", true) => ["شفاف", "سفید", "مات", "براق"],
+        ("PVC", false) => ["Clear", "White", "Matte", "Gloss"],
+        ("Metallic", true) => ["نقره‌ای", "طلایی", "برس‌خورده", "آینه‌ای"],
+        ("Metallic", false) => ["Silver", "Gold", "Brushed", "Mirror"],
+        ("Paper", true) => ["گلاسه", "نیمه گلاسه", "تحریر", "ایندربرد", "پشت طوسی", "کرافت", "کارتن", "کاغذ اختصاصی", "حرارتی", "کاغذی"],
+        ("Paper", false) => ["Gloss coated", "Semi-gloss", "Uncoated", "Ivory board", "Greyback board", "Kraft", "Cardboard", "Thermal paper"],
+        (_, true) => ["شفاف", "صدفی", "حرارتی", "گلاسه", "متالایز", "PVC"],
+        _ => ["Clear film", "Pearlescent film", "Thermal paper", "PVC", "Metallic"]
+    };
+
+    // Keep edits reversible while switching stocks, but save only the active material.
+    private readonly Dictionary<string, (string Grade, decimal? Thickness, int? Weight)> previous = new();
+
+    private async Task ChooseAsync(string family)
+    {
+        if (Family is { } current)
+        {
+            previous[current] = (Job.PaperType, Job.MaterialThicknessMicron, Job.Grammage);
+            var restored = previous.GetValueOrDefault(family);
+            Job.PaperType = restored.Grade ?? "";
+            Job.MaterialThicknessMicron = restored.Thickness;
+            Job.Grammage = restored.Weight;
+        }
+        Job.MaterialFamily = family;
+        await ChangedAsync();
+    }
+}

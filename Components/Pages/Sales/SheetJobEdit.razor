@@ -192,27 +192,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="order-info-grid mt-3">
-                                <label for="sheet-material" class="form-label"><i class="bi bi-layers app-field-icon" aria-hidden="true"></i> @LocalizationService["PaperType"]</label>
-                                <div>
-                                    <input id="sheet-material" class="form-control" list="sheet-paper-types" @bind="spec.PaperType" @bind:event="oninput" @bind:after="DraftChanged" placeholder="@LocalizationService["SelectOrType"]" />
-                                    <datalist id="sheet-paper-types">
-                                        <option value="گلاسه"></option>
-                                        <option value="تحریر"></option>
-                                        <option value="ایندربرد"></option>
-                                        <option value="پشت طوسی"></option>
-                                        <option value="کرافت"></option>
-                                        <option value="کارتن"></option>
-                                        <option value="متالایز"></option>
-                                        <option value="کاغذ اختصاصی"></option>
-                                    </datalist>
-                                    <small class="text-muted">@LocalizationService["PaperTypeHelp"]</small>
-                                </div>
-
-                                <label for="sheet-grammage" class="form-label"><i class="bi bi-speedometer2 app-field-icon" aria-hidden="true"></i> @LocalizationService["Grammage"]</label>
-                                <input id="sheet-grammage" type="number" step="any" class="form-control" @bind="spec.Grammage" @bind:event="oninput" @bind:after="DraftChanged" />
-
-                            </div>
+                            <JobMaterialPicker @key="spec" Job="spec" Changed="DraftChanged" />
                         </div>
                     </div>
 

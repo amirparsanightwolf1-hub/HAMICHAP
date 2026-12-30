@@ -1830,7 +1830,7 @@
     <value>Sheet Job</value>
   </data>
 	<data name="SheetJobSubtitle" xml:space="preserve">
-    <value>Sheet printing, finishing, and material specifications</value>
+    <value>Sheet printing on paper, PVC and metallic stock</value>
   </data>
 	<data name="BackToRequest" xml:space="preserve">
     <value>Back to request</value>
@@ -1860,13 +1860,13 @@
     <value>Required items</value>
   </data>
 	<data name="PaperType" xml:space="preserve">
-    <value>Paper type</value>
+    <value>Material type</value>
   </data>
 	<data name="SelectOrType" xml:space="preserve">
     <value>Select or type</value>
   </data>
 	<data name="PaperTypeHelp" xml:space="preserve">
-    <value>Choose a standard option or type another paper type.</value>
+    <value>Choose a standard option or enter another material.</value>
   </data>
 	<data name="Zinc" xml:space="preserve">
     <value>Printing plate</value>
@@ -2226,7 +2226,7 @@
     <value>Sheet job specifications</value>
   </data>
 	<data name="RollJobSubtitle" xml:space="preserve">
-    <value>Label specifications and selected services</value>
+    <value>Roll labels on paper, PVC and metallic stock</value>
   </data>
 	<data name="ArtworkFilesRequired" xml:space="preserve">
     <value>Artwork file</value>
@@ -2283,7 +2283,7 @@
     <value>Gap between labels</value>
   </data>
 	<data name="PaperTypeMaterial" xml:space="preserve">
-    <value>Paper / material type</value>
+    <value>Material type</value>
   </data>
 	<data name="SelectOrEnterMaterial" xml:space="preserve">
     <value>Select or type a material</value>
@@ -3759,7 +3759,7 @@
   <data name="CirculationCount" xml:space="preserve"><value>Circulation count</value></data>
   <data name="SheetDimensionsAndCirculation" xml:space="preserve"><value>Dimensions and circulation</value></data>
   <data name="ProofPaperDimensionsAndSizes" xml:space="preserve">
-    <value>Paper dimensions and sizes</value>
+    <value>Sheet dimensions and sizes</value>
   </data>
   <data name="JobOverviewViewMode" xml:space="preserve">
     <value>Job overview layout</value>
@@ -3893,6 +3893,14 @@
   <data name="JobBoardFieldDimensionUnit" xml:space="preserve"><value>Dimension unit</value></data>
   <data name="JobBoardFieldLanes" xml:space="preserve"><value>Lanes</value></data>
   <data name="JobBoardFieldWebWidthMm" xml:space="preserve"><value>Web width (mm)</value></data>
+  <data name="PrintMaterialPaper" xml:space="preserve"><value>Paper</value></data>
+  <data name="PrintMaterialPVC" xml:space="preserve"><value>PVC</value></data>
+  <data name="PrintMaterialMetallic" xml:space="preserve"><value>Metallic</value></data>
+  <data name="PrintMaterialOther" xml:space="preserve"><value>Other</value></data>
+  <data name="MaterialGrade" xml:space="preserve"><value>Material name or grade</value></data>
+  <data name="MaterialThickness" xml:space="preserve"><value>Thickness</value></data>
+  <data name="JobBoardFieldMaterialFamily" xml:space="preserve"><value>Print material</value></data>
+  <data name="JobBoardFieldMaterialThicknessMicron" xml:space="preserve"><value>Material thickness (µm)</value></data>
   <data name="JobBoardFieldRollGrammage" xml:space="preserve"><value>Roll grammage</value></data>
   <data name="JobBoardFieldLabelsPerFinishedRoll" xml:space="preserve"><value>Labels per finished roll</value></data>
   <data name="JobBoardFieldFinishedQuantity" xml:space="preserve"><value>Finished quantity</value></data>

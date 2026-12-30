@@ -1,6 +1,6 @@
 namespace HamiChap_MES_ERP.Models.Sales;
 
-public sealed class RollJobSpecification
+public sealed class RollJobSpecification : IPrintMaterial
 {
     public string JobTitle { get; set; } = "";
 
@@ -18,7 +18,16 @@ public sealed class RollJobSpecification
     public decimal? LabelWidth { get; set; }
     public decimal? GapBetweenLabels { get; set; }
     public int? LabelQuantity { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? MaterialFamily { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? MaterialThicknessMicron { get; set; }
     public string PaperType { get; set; } = "";
+    int? IPrintMaterial.Grammage
+    {
+        get => MaterialPlan?.RollGrammage;
+        set => MaterialPlan.RollGrammage = value;
+    }
     public int? ColorCount { get; set; }
     public string Zinc { get; set; } = "";
     // Null follows the selected process and spot colors; a number is a manual override.

@@ -1,6 +1,6 @@
 namespace HamiChap_MES_ERP.Models.Sales;
 
-public sealed class SheetJobSpecification
+public sealed class SheetJobSpecification : IPrintMaterial
 {
     public string JobTitle { get; set; } = "";
 
@@ -16,6 +16,10 @@ public sealed class SheetJobSpecification
     public List<JobArtworkFile> ArtworkFiles { get; set; } = new();
     public string Referrer { get; set; } = "";
     public string RequiredItems { get; set; } = "";
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? MaterialFamily { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? MaterialThicknessMicron { get; set; }
     public string PaperType { get; set; } = "";
     public string Zinc { get; set; } = "";
     // Null follows the selected process and spot colors; a number is a manual override.

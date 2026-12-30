@@ -718,11 +718,12 @@
                     new(LocalizationService["Gap"], Fmt(spec.GapBetweenLabels) + " mm")
                 };
                 technicalDetails = new() {
-                    new(LocalizationService["Material"], Empty(spec.PaperType)), new(LocalizationService["Colors"], spec.ColorCount?.ToString() ?? "—"),
+                    new(LocalizationService["Colors"], spec.ColorCount?.ToString() ?? "—"),
                     new(LocalizationService["RollDiameter"], spec.RollDiameter.HasValue ? Fmt(spec.RollDiameter) + " mm" : "—"),
                     new(LocalizationService["LabelQuantity"], spec.LabelQuantity?.ToString("N0") ?? "—"),
                     new(LocalizationService["HandGluing"], spec.HandGluing ? LocalizationService["Yes"] : LocalizationService["No"]), new(LocalizationService["MachineGluing"], spec.MachineGluing ? LocalizationService["Yes"] : LocalizationService["No"])
                 };
+                AddMaterialDetails(spec);
                 selectedServices = spec.SelectedServices ?? new();
                 rollFinishingDetails = spec.FinishingDetails ?? new();
             }
@@ -753,8 +754,6 @@
                 finishType = ReadJsonStringProperty(request.JobSpecificationJson, "FinishType");
                 plateProvider = ReadJsonStringProperty(request.JobSpecificationJson, "PlateProvider");
                 technicalDetails = new() {
-                    new(LocalizationService["Paper"], Empty(spec.PaperType)),
-                    new(LocalizationService["Grammage"], spec.Grammage.HasValue ? spec.Grammage + " gsm" : "—"),
                     new(LocalizationService["ZincPlate"], Empty(spec.Zinc)),
                     new(LocalizationService["Die"], string.IsNullOrWhiteSpace(spec.Die)
                         ? spec.SelectedServices.Contains("قالب") ? LocalizationService["Yes"] : "—"
@@ -763,6 +762,7 @@
                     new(LocalizationService["FinishType"], LocalizeFinishType(finishType)),
                     new(LocalizationService["PlateProvider"], LocalizePlateProvider(plateProvider))
                 };
+                AddMaterialDetails(spec);
                 selectedServices = spec.SelectedServices ?? new();
                 sheetFinishingDetails = spec.FinishingDetails ?? new();
             }
@@ -770,6 +770,16 @@
         catch (JsonException) { errorMessage = LocalizationService["SavedJobSpecificationsUnreadable"]; }
         isLoading = false;
     }
+
+    private void AddMaterialDetails(IPrintMaterial spec)
+    {
+        if (spec.Grammage is int gsm)
+            technicalDetails.Insert(0, new(LocalizationService["Grammage"], $"{gsm} g/m²"));
+        if (spec.MaterialThicknessMicron is decimal thickness)
+            technicalDetails.Insert(0, new(LocalizationService["MaterialThickness"], $"{thickness} µm"));
+        technicalDetails.Insert(0, new(LocalizationService["Material"], Empty(PrintMaterials.Describe(spec, LocalizationService))));
+    }
+
     private void LoadCmykSelections(string? json)
     {
         frontCmyk.Clear();
