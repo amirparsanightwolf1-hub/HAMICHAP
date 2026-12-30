@@ -5065,7 +5065,7 @@
   <data name="JobBoardFieldToolingStatus" xml:space="preserve"><value>وضعیت قالب یا کلیشه</value></data>
   <data name="JobBoardFieldScreenProvider" xml:space="preserve"><value>تأمین‌کننده شابلون</value></data>
   <data name="JobBoardFieldGluingType" xml:space="preserve"><value>نوع چسبانی</value></data>
-  <data name="JobBoardValueLockBottom" xml:space="preserve"><value>ته‌قفل</value></data>
+  <data name="JobBoardValueLockBottom" xml:space="preserve"><value>لاک باتم</value></data>
   <data name="JobBoardValueEdgeGluing" xml:space="preserve"><value>لب‌چسب</value></data>
   <data name="JobBoardFieldGluingMethod" xml:space="preserve"><value>روش چسبانی</value></data>
   <data name="JobBoardValueFront" xml:space="preserve"><value>رو</value></data>
