@@ -3924,11 +3924,12 @@
   <data name="JobBoardStageRollLamination" xml:space="preserve"><value>Roll lamination</value></data>
   <data name="JobBoardStageRollSlitting" xml:space="preserve"><value>Roll die cutting / slitting</value></data>
   <data name="JobBoardStageRollFoil" xml:space="preserve"><value>Roll foil stamping</value></data>
-  <data name="JobBoardStageWaterMatte" xml:space="preserve"><value>Water-based matte lamination</value></data>
-  <data name="JobBoardStageWaterGloss" xml:space="preserve"><value>Water-based gloss lamination</value></data>
-  <data name="JobBoardStageThermalMatte" xml:space="preserve"><value>Thermal matte lamination</value></data>
-  <data name="JobBoardStageThermalGloss" xml:space="preserve"><value>Thermal gloss lamination</value></data>
-  <data name="JobBoardStageThermalMetal" xml:space="preserve"><value>Thermal metallic lamination</value></data>
+  <data name="JobBoardStageWaterMatte" xml:space="preserve"><value>Water-based opaque cellophane</value></data>
+  <data name="JobBoardStageWaterGloss" xml:space="preserve"><value>Water-based clear cellophane</value></data>
+  <data name="JobBoardStageWaterMetal" xml:space="preserve"><value>Water-based metallic cellophane</value></data>
+  <data name="JobBoardStageThermalMatte" xml:space="preserve"><value>Thermal opaque cellophane</value></data>
+  <data name="JobBoardStageThermalGloss" xml:space="preserve"><value>Thermal clear cellophane</value></data>
+  <data name="JobBoardStageThermalMetal" xml:space="preserve"><value>Thermal metallic cellophane</value></data>
   <data name="JobBoardStageSpotUv" xml:space="preserve"><value>Spot UV</value></data>
   <data name="JobBoardStageCylinderUv" xml:space="preserve"><value>Cylinder UV</value></data>
   <data name="JobBoardStageGoldFoil" xml:space="preserve"><value>Gold foil stamping</value></data>

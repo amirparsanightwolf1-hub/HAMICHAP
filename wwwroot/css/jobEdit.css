@@ -1574,6 +1574,53 @@
     background: white;
     border-color: var(--je-line);
 }
+/* Keep cellophane questions stacked in the compact service grid. */
+.sheet-cellophane .sheet-film-row {
+    border-inline-start: 2px solid var(--je-accent-border);
+    padding-inline: 8px 2px;
+    padding-block: 2px;
+}
+.sheet-cellophane .sheet-film-row + .sheet-film-row { margin-block-start: 12px; }
+.sheet-cellophane legend {
+    float: none;
+    width: auto;
+    font-size: .75rem;
+    font-weight: 650;
+    color: var(--je-accent-strong);
+    margin-block-end: 5px;
+}
+.sheet-film-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 2px;
+}
+.sheet-cellophane .job-edit-service-chip:has(:checked) {
+    background: var(--je-accent-soft);
+    color: var(--je-accent-strong);
+    border-color: var(--je-accent);
+}
+.sheet-cellophane .job-edit-service-chip:has(:focus-visible) {
+    outline: 2px solid var(--je-accent);
+    outline-offset: 1px;
+}
+.sheet-cellophane .job-edit-service-chip:has(:disabled:not(:checked)) {
+    opacity: .6;
+    cursor: default;
+}
+.sheet-cellophane .sheet-film-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 0;
+    background: transparent;
+    color: var(--je-accent-strong);
+    font-size: .75rem;
+    font-weight: 600;
+    padding: 6px 2px;
+}
+.sheet-film-action:enabled:hover { text-decoration: underline; }
+.sheet-cellophane:has(:checked),
 .job-edit-roll :is(.workflow-field, .job-edit-service-group):has(:checked) {
     border-color: var(--je-accent-border);
     background: color-mix(in srgb, var(--je-accent) 4%, white);

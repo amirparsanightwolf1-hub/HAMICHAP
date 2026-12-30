@@ -1,0 +1,151 @@
+@using HamiChap_MES_ERP.Models.Sales
+@using HamiChap_MES_ERP.Services
+@inject LocalizationService L
+
+@{
+    var selected = Spec.SelectedServices.Select(SheetCellophane.Find).OfType<SheetCellophane>().ToList();
+    var enabled = selected.Count > 0 || PendingBase is not null;
+    var rowCount = selected.Count + (PendingBase is null ? 0 : 1);
+}
+<section class="job-edit-service-group sheet-cellophane">
+    <div class="job-edit-service-group-title">
+        <strong>@L["ServiceGroupLamination"]</strong>
+        <span class="job-edit-service-count">@selected.Count / @SheetCellophane.All.Count</span>
+    </div>
+    <label class="job-edit-service-chip @(enabled ? "is-selected" : "")">
+        <input id="sheet-cellophane" class="form-check-input" type="checkbox" checked="@enabled"
+               aria-controls="sheet-cellophane-options" @onchange="Toggle" />
+        @T("Cellophane", "سلفون")
+    </label>
+    <div id="sheet-cellophane-options" class="job-edit-reveal" inert="@(!enabled)" aria-hidden="@(enabled ? "false" : "true")">
+        <div class="job-edit-reveal-clip">
+            @for (var index = 0; index < Math.Max(1, rowCount); index++)
+            {
+                var current = selected.ElementAtOrDefault(index);
+                var filmBase = current?.Base ?? PendingBase;
+                var hasBase = !string.IsNullOrEmpty(filmBase);
+                var id = $"sheet-film-{index}";
+                <div class="sheet-film-row">
+                    <fieldset>
+                        <legend>@T("Which base?", "نوع پایه؟")</legend>
+                        <div class="sheet-film-options">
+                            @foreach (var method in Bases)
+                            {
+                                <label class="job-edit-service-chip">
+                                    <input type="radio" class="form-check-input" name="@(id + "-base")" value="@method"
+                                           checked="@(filmBase == method)" disabled="@BaseUnavailable(current, method)"
+                                           aria-controls="@(id + "-options")" @onchange="() => ChooseBase(current, method)" />
+                                    @if (method == "Water")
+                                    {
+                                        <i class="bi bi-droplet" aria-hidden="true"></i>@T("Water-based", "پایه‌آب")
+                                    }
+                                    else
+                                    {
+                                        <i class="bi bi-thermometer-half" aria-hidden="true"></i>@T("Thermal", "حرارتی")
+                                    }
+                                </label>
+                            }
+                        </div>
+                    </fieldset>
+                    <div class="job-edit-reveal" id="@(id + "-options")" inert="@(!hasBase)" aria-hidden="@(hasBase ? "false" : "true")">
+                        <div class="job-edit-reveal-clip">
+                            <fieldset>
+                                <legend>@T("Which finish?", "نوع سلفون؟")</legend>
+                                <div class="sheet-film-options">
+                                    @foreach (var option in SheetCellophane.All.Where(x => x.Base == filmBase))
+                                    {
+                                        <label class="job-edit-service-chip">
+                                            <input type="radio" class="form-check-input" name="@(id + "-finish")" value="@option.Finish"
+                                                   checked="@(current == option)" disabled="@(current != option && IsSelected(option))"
+                                                   @onchange="() => Choose(current, option)" />
+                                            @FinishLabel(option.Finish)
+                                        </label>
+                                    }
+                                </div>
+                            </fieldset>
+                            @if (current is not null)
+                            {
+                                <JobFinishingDetails Group="ServiceGroupLamination" Service="@current.Service" IdPrefix="@id"
+                                                     Details="Spec.FinishingDetails" Changed="() => PendingBaseChanged.InvokeAsync(PendingBase)" />
+                            }
+                        </div>
+                    </div>
+                    @if (rowCount > 1)
+                    {
+                        <button type="button" class="sheet-film-action" @onclick="() => Remove(current)">
+                            <i class="bi bi-dash-circle" aria-hidden="true"></i> @T("Remove", "حذف")
+                        </button>
+                    }
+                </div>
+            }
+            @if (selected.Count > 0 && selected.Count < SheetCellophane.All.Count && PendingBase is null)
+            {
+                <button type="button" class="sheet-film-action" @onclick="() => PendingBaseChanged.InvokeAsync(string.Empty)">
+                    <i class="bi bi-plus-circle" aria-hidden="true"></i> @T("Add another type", "افزودن نوع دیگر")
+                </button>
+            }
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public SheetJobSpecification Spec { get; set; } = default!;
+    [Parameter] public string? PendingBase { get; set; }
+    [Parameter] public EventCallback<string?> PendingBaseChanged { get; set; }
+
+    private static readonly string[] Bases = ["Water", "Thermal"];
+    private string T(string en, string fa) => L.IsPersian ? fa : en;
+    private string FinishLabel(string finish) => finish switch
+    {
+        "Opaque" => T("Opaque", "مات"),
+        "Clear" => T("Clear", "براق"),
+        "Metallic" => T("Metallic", "متالایز"),
+        _ => finish
+    };
+
+    private bool IsSelected(SheetCellophane film) => Spec.SelectedServices.Contains(film.Service);
+
+    private bool BaseUnavailable(SheetCellophane? current, string method) =>
+        !SheetCellophane.All.Any(x => x.Base == method && (current is null || current.Finish == x.Finish)
+            && (x == current || !IsSelected(x)));
+
+    private Task ChooseBase(SheetCellophane? current, string method) =>
+        current is null ? PendingBaseChanged.InvokeAsync(method)
+            : Choose(current, SheetCellophane.All.First(x => x.Base == method && x.Finish == current.Finish));
+
+    private Task Choose(SheetCellophane? current, SheetCellophane next)
+    {
+        if (IsSelected(next)) return Task.CompletedTask;
+        if (current is null)
+        {
+            Spec.SelectedServices.Add(next.Service);
+            return PendingBaseChanged.InvokeAsync(null);
+        }
+
+        // Keep the side and thickness attached to the same entry when its type changes.
+        Spec.SelectedServices[Spec.SelectedServices.IndexOf(current.Service)] = next.Service;
+        if (Spec.FinishingDetails.Remove(current.Service, out var details))
+            Spec.FinishingDetails[next.Service] = details;
+        return PendingBaseChanged.InvokeAsync(PendingBase);
+    }
+
+    private void Clear(SheetCellophane film)
+    {
+        Spec.SelectedServices.Remove(film.Service);
+        Spec.FinishingDetails.Remove(film.Service);
+    }
+
+    private Task Remove(SheetCellophane? current)
+    {
+        if (current is null) return PendingBaseChanged.InvokeAsync(null);
+        Clear(current);
+        return PendingBaseChanged.InvokeAsync(PendingBase);
+    }
+
+    private Task Toggle(ChangeEventArgs args)
+    {
+        if (args.Value is true) return PendingBaseChanged.InvokeAsync(string.Empty);
+        foreach (var film in SheetCellophane.All) Clear(film);
+        return PendingBaseChanged.InvokeAsync(null);
+    }
+}

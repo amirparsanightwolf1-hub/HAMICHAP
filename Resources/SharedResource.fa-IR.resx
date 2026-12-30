@@ -5037,6 +5037,7 @@
   <data name="JobBoardStageRollFoil" xml:space="preserve"><value>فویل‌کوبی رول</value></data>
   <data name="JobBoardStageWaterMatte" xml:space="preserve"><value>سلفون پایه‌آب مات</value></data>
   <data name="JobBoardStageWaterGloss" xml:space="preserve"><value>سلفون پایه‌آب براق</value></data>
+  <data name="JobBoardStageWaterMetal" xml:space="preserve"><value>سلفون پایه‌آب متالایز</value></data>
   <data name="JobBoardStageThermalMatte" xml:space="preserve"><value>سلفون حرارتی مات</value></data>
   <data name="JobBoardStageThermalGloss" xml:space="preserve"><value>سلفون حرارتی براق</value></data>
   <data name="JobBoardStageThermalMetal" xml:space="preserve"><value>سلفون حرارتی متالایز</value></data>

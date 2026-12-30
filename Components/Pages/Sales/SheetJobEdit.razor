@@ -272,6 +272,8 @@
 
                             </div>
                             <div class="job-edit-service-grid">
+                                <SheetCellophanePicker Spec="spec" @bind-PendingBase="pendingCellophaneBase"
+                                                   @bind-PendingBase:after="DraftChanged" />
                                 @foreach (var group in ServiceGroups)
                                 {
                                     <section class="job-edit-service-group" @key="group.Key">
@@ -515,6 +517,8 @@
         DraftChanged();
     }
     private void RefreshPlateCount() => spec.Zinc = (spec.PrintingPlateCountOverride ?? PlateCount).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    // Null means no unfinished selection. Empty means the base is still undecided.
+    private string? pendingCellophaneBase;
     private string finishType = string.Empty;
     private string plateProvider = string.Empty;
 
@@ -536,7 +540,6 @@
 
     private static readonly Dictionary<string, string[]> ServiceGroups = new()
     {
-        ["ServiceGroupLamination"] = new[] { "سلفون واتربیس مات", "سلفون واتربیس براق", "سلفون حرارتی مات", "سلفون حرارتی براق", "سلفون حرارتی متالایز" },
         ["ServiceGroupUvCoating"] = new[] { "یووی موضعی", "یووی سیلندری" },
         ["ServiceGroupFoilStamping"] = new[] { "طلاکوب", "نقره‌کوب", "رنگ فویل" },
         ["ServiceGroupEmbossingDie"] = new[] { "برجسته", "قالب" },
@@ -661,6 +664,7 @@
         hasBackColors = savedJson["HasBackColors"]?.GetValue<bool>() ?? HasBackDetails;
         foreach (var color in frontPantoneColors.Concat(backPantoneColors)) color.EnsureCmyk();
         RefreshPlateCount();
+        pendingCellophaneBase = savedJson["PendingCellophaneBase"]?.GetValue<string>();
         finishType = savedJson["FinishType"]?.GetValue<string>() ?? string.Empty;
         plateProvider = savedJson["PlateProvider"]?.GetValue<string>() ?? string.Empty;
     }
@@ -706,7 +710,7 @@
         "طلاکوب" => ToolingText("Gold foil", "طلاکوب (فویل طلایی)"),
         "نقره‌کوب" => ToolingText("Silver foil", "نقره‌کوب (فویل نقره‌ای)"),
         "رنگ فویل" => ToolingText("Foil colour", "رنگ فویل"),
-        _ => service
+        _ => SheetCellophane.Find(service) is { } film ? LocalizationService[film.LabelKey] : service
     };
     private string GetToolingProvider(string service) =>
         spec.ToolingProviders.TryGetValue(service, out var provider) ? provider : "";
@@ -777,6 +781,8 @@
                 backCmykColors.OrderBy(c => c).Select(c => (JsonNode?)JsonValue.Create(c)).ToArray());
             savedSpec[nameof(spec.BackPantoneColors)] = string.Join(", ", backPantoneColors.Select(c => c.Code));
         }
+        if (!forSave && pendingCellophaneBase is not null)
+            savedSpec["PendingCellophaneBase"] = pendingCellophaneBase;
         savedSpec["FinishType"] = finishType;
         savedSpec["PlateProvider"] = plateProvider;
         return savedSpec;
@@ -908,6 +914,13 @@
     {
         if (isSaving || ArtworkReceiving) { errorMessage = ArtworkBusyMessage; return; }
         if (request is not { } opened || !canEditSpecifications) return;
+
+        if (pendingCellophaneBase is not null)
+        {
+            errorMessage = ToolingText("Choose a base and finish for the cellophane, or remove it.",
+                "پایه و نوع سلفون را انتخاب کنید یا سلفون را حذف کنید.");
+            return;
+        }
 
         if (HasMissingToolingProvider())
         {

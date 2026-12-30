@@ -65,11 +65,6 @@ internal static class JobOverviewLabels
         ["Roll lamination"] = "JobBoardStageRollLamination",
         ["Roll die cutting / slitting"] = "JobBoardStageRollSlitting",
         ["Roll foil stamping"] = "JobBoardStageRollFoil",
-        ["سلفون واتربیس مات"] = "JobBoardStageWaterMatte",
-        ["سلفون واتربیس براق"] = "JobBoardStageWaterGloss",
-        ["سلفون حرارتی مات"] = "JobBoardStageThermalMatte",
-        ["سلفون حرارتی براق"] = "JobBoardStageThermalGloss",
-        ["سلفون حرارتی متالایز"] = "JobBoardStageThermalMetal",
         ["یووی موضعی"] = "JobBoardStageSpotUv",
         ["یووی سیلندری"] = "JobBoardStageCylinderUv",
         ["طلاکوب"] = "JobBoardStageGoldFoil",
@@ -106,7 +101,9 @@ internal static class JobOverviewLabels
     }
 
     public static string Stage(LocalizationService localization, string name) =>
-        Stages.TryGetValue(name, out var key) || RollFinishingLabels.TryGetValue(name, out key) ? localization[key] : name;
+        Stages.TryGetValue(name, out var key) || RollFinishingLabels.TryGetValue(name, out key)
+            ? localization[key]
+            : SheetCellophane.Find(name) is { } film ? localization[film.LabelKey] : name;
 
     public static string State(LocalizationService localization, StageState state) => state switch
     {

@@ -42,6 +42,19 @@ foreach (var finish in SheetFinishChoices.All.Select(f => f.Value).Concat(["Hybr
         $"{finish} has a label and routes to cylinder coating");
 }
 
+foreach (var method in new[] { "Water", "Thermal" })
+{
+    var films = SheetCellophane.All.Where(x => x.Base == method).ToArray();
+    Check(films.Select(x => x.Finish).SequenceEqual(["Opaque", "Clear", "Metallic"]),
+        $"{method} cellophane offers all three finishes");
+    foreach (var film in films)
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(new SheetJobSpecification { SelectedServices = [film.Service] });
+        Check(SheetCellophane.Find(film.Service) == film && ProductionJobRouting.FromJob(SalesJobType.Sheet, json)
+            .Any(stage => stage.Name == $"WENCHUN | {film.Service}"), $"{method} {film.Finish} routes to lamination");
+    }
+}
+
 var coatedRed = PantoneCatalog.Find("186");
 Check(coatedRed is { Code: "PANTONE 186 C", Hex: "#C8102E" } &&
       PantoneCatalog.Find("Pantone 186c") == coatedRed && PantoneCatalog.Find("۱۸۶") == coatedRed, "Coated reference and shorthand agree");

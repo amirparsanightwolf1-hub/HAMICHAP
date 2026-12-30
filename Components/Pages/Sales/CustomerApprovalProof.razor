@@ -481,7 +481,7 @@
                                                     var selected = IsServiceSelected(service.Value);
                                                     <div class="proof-service @(selected ? "is-selected" : "is-not-selected")">
                                                         <span class="proof-service-indicator">@(selected ? "✓" : "")</span>
-                                                        <span>@SheetServiceLabel(service.Value)</span>
+                                                        <span>@(group.TitleKey == "ServiceGroupLamination" ? LocalizationService[service.LabelKey] : SheetServiceLabel(service.Value))</span>
                                                     </div>
                                                     @if (selected && group.TitleKey == "ServiceGroupFoilStamping")
                                                     {
@@ -581,14 +581,7 @@
 
     private static readonly ProofServiceGroup[] SheetServiceGroups =
     {
-        new("ServiceGroupLamination", new[]
-        {
-            ("سلفون واتربیس مات", "سلفون واتربیس مات"),
-            ("سلفون واتربیس براق", "سلفون واتربیس براق"),
-            ("سلفون حرارتی مات", "سلفون حرارتی مات"),
-            ("سلفون حرارتی براق", "سلفون حرارتی براق"),
-            ("سلفون حرارتی متالایز", "سلفون حرارتی متالایز")
-        }),
+        new("ServiceGroupLamination", SheetCellophane.All.Select(x => (x.Service, x.LabelKey)).ToArray()),
         new("ServiceGroupUvCoating", new[]
         {
             ("یووی موضعی", "یووی موضعی"),
