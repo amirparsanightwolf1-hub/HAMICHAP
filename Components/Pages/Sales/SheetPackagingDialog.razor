@@ -1,0 +1,52 @@
+@using HamiChap_MES_ERP.Services
+@inject LocalizationService L
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<dialog @ref="dialog" class="sheet-pack-dialog" aria-labelledby="sheet-pack-title">
+    <form method="dialog">
+        <header>
+            <span class="job-edit-section-icon"><i class="bi bi-box-seam" aria-hidden="true"></i></span>
+            <h2 id="sheet-pack-title">@L["JobBoardFieldPackagingInstructions"]</h2>
+            <button type="submit" class="btn-close" aria-label="@T("Close", "بستن")"></button>
+        </header>
+        <div class="sheet-pack-body">
+            <label for="sheet-pack-notes" class="form-label">@T("How should we pack this job for the customer?", "مشتری خواسته این سفارش چطور بسته‌بندی شود؟")</label>
+            <textarea id="sheet-pack-notes" class="form-control" rows="5" dir="auto" autofocus
+                      placeholder="@T("For example, wrap in bundles of 50. Pack 10 bundles per carton and label each carton with the order number.", "مثلاً هر ۵۰ عدد را یک بسته کنید. در هر کارتن ۱۰ بسته بگذارید و شماره سفارش را روی کارتن بنویسید.")"></textarea>
+        </div>
+        <footer>
+            <button type="submit" class="btn btn-outline-secondary">@T("Cancel", "انصراف")</button>
+            <button type="button" class="btn btn-primary" @onclick="ApplyAsync">
+                <i class="bi bi-check2" aria-hidden="true"></i> @T("Apply instructions", "ثبت دستور بسته‌بندی")
+            </button>
+        </footer>
+    </form>
+</dialog>
+
+@code {
+    [Parameter] public EventCallback<string> Applied { get; set; }
+    private ElementReference dialog;
+    private IJSObjectReference? module;
+    private string T(string en, string fa) => L.IsPersian ? fa : en;
+
+    public async Task OpenAsync(string instructions)
+    {
+        module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/sheetPackaging.js");
+        await module.InvokeVoidAsync("openPackaging", dialog, instructions);
+    }
+
+    private async Task ApplyAsync()
+    {
+        if (module is null) return;
+        var text = await module.InvokeAsync<string>("applyPackaging", dialog);
+        await Applied.InvokeAsync(text);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (module is null) return;
+        try { await module.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+}

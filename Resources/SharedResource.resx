@@ -3953,6 +3953,7 @@
   <data name="JobBoardFieldToolingProvider" xml:space="preserve"><value>Tooling provider</value></data>
   <data name="JobBoardFieldToolingStatus" xml:space="preserve"><value>Tooling status</value></data>
   <data name="JobBoardFieldScreenProvider" xml:space="preserve"><value>Screen provider</value></data>
+  <data name="JobBoardFieldPackagingInstructions" xml:space="preserve"><value>Packing instructions</value></data>
   <data name="JobBoardFieldGluingType" xml:space="preserve"><value>Gluing type</value></data>
   <data name="JobBoardValueLockBottom" xml:space="preserve"><value>Lock bottom</value></data>
   <data name="JobBoardValueEdgeGluing" xml:space="preserve"><value>Edge gluing</value></data>

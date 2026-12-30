@@ -72,6 +72,18 @@ foreach (var type in new[] { "LockBottom", "EdgeGluing" })
           $"{type} saves as machine gluing and routes to the folder-gluer");
 }
 
+var packed = new SheetJobSpecification { SelectedServices = [SheetJobSpecification.PackagingService] };
+const string packingNotes = "Wrap 50 per bundle.\nهر کارتن ۱۰ بسته";
+packed.PackagingInstructions = packingNotes;
+var packedJson = System.Text.Json.JsonSerializer.Serialize(packed);
+var restoredPack = System.Text.Json.JsonSerializer.Deserialize<SheetJobSpecification>(packedJson)!;
+Check(restoredPack.PackagingInstructions == packingNotes &&
+      ProductionJobRouting.FromJob(SalesJobType.Sheet, packedJson).Any(stage => stage.MachineCodes.Contains("POLAR")),
+      "Sheet packaging preserves multiline instructions and cutting route");
+restoredPack.PackagingInstructions = "   ";
+Check(restoredPack.PackagingInstructions == "" && !restoredPack.FinishingDetails.ContainsKey(SheetJobSpecification.PackagingService)
+      && restoredPack.SelectedServices.Contains(SheetJobSpecification.PackagingService), "Clear instructions without removing packaging");
+
 var coatedRed = PantoneCatalog.Find("186");
 Check(coatedRed is { Code: "PANTONE 186 C", Hex: "#C8102E" } &&
       PantoneCatalog.Find("Pantone 186c") == coatedRed && PantoneCatalog.Find("۱۸۶") == coatedRed, "Coated reference and shorthand agree");

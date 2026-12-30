@@ -322,6 +322,24 @@
                                                             </div>
                                                         </fieldset>
                                                     }
+                                                    else if (service == SheetJobSpecification.PackagingService && spec.SelectedServices.Contains(service))
+                                                    {
+                                                        <div class="sheet-pack-summary job-finishing-fields">
+                                                            @if (!string.IsNullOrEmpty(spec.PackagingInstructions))
+                                                            {
+                                                                <p dir="auto">@spec.PackagingInstructions</p>
+                                                            }
+                                                            @if (canEditSpecifications)
+                                                            {
+                                                                <button type="button" class="sheet-pack-edit" aria-haspopup="dialog" @onclick="EditPackagingAsync">
+                                                                    <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                                                                    @(string.IsNullOrEmpty(spec.PackagingInstructions)
+                                                                        ? ToolingText("Add packing instructions", "افزودن دستور بسته‌بندی")
+                                                                        : ToolingText("Edit packing instructions", "ویرایش دستور بسته‌بندی"))
+                                                                </button>
+                                                            }
+                                                        </div>
+                                                    }
                                                     else if (spec.SelectedServices.Contains(service))
                                                     {
                                                         <JobFinishingDetails Group="@group.Key" Service="@service" IdPrefix="@("sheet-finish-" + service)" Details="spec.FinishingDetails" Changed="DraftChanged" />
@@ -332,6 +350,7 @@
                                     </section>
                                 }
                             </div>
+                            <SheetPackagingDialog @ref="packagingDialog" Applied="ApplyPackaging" />
                         </div>
                     </div>
                 </fieldset>
@@ -560,7 +579,7 @@
         ["ServiceGroupUvCoating"] = new[] { "یووی موضعی", "یووی سیلندری" },
         ["ServiceGroupFoilStamping"] = new[] { "طلاکوب", "نقره‌کوب", "رنگ فویل" },
         ["ServiceGroupEmbossingDie"] = new[] { "برجسته", "قالب" },
-        ["ServiceGroupGluingCuttingPackaging"] = new[] { SheetGluing.Service, "برش و بسته‌بندی" }
+        ["ServiceGroupGluingCuttingPackaging"] = new[] { SheetGluing.Service, SheetJobSpecification.PackagingService }
     };
 
     protected override async Task OnParametersSetAsync()
@@ -724,6 +743,7 @@
     private string ToolingText(string en, string fa) => LocalizationService.IsPersian ? fa : en;
     private string SheetServiceLabel(string service) => service switch
     {
+        SheetJobSpecification.PackagingService => LocalizationService["JobBoardStageCutPack"],
         SheetGluing.Service => LocalizationService["JobBoardStageBoxGluing"],
         "طلاکوب" => ToolingText("Gold foil", "طلاکوب (فویل طلایی)"),
         "نقره‌کوب" => ToolingText("Silver foil", "نقره‌کوب (فویل نقره‌ای)"),
@@ -764,7 +784,17 @@
             (!details.TryGetValue("FoilColourCustom", out var customColour) || string.IsNullOrWhiteSpace(customColour));
     }
 
-    private void ToggleService(string service, ChangeEventArgs args)
+    private SheetPackagingDialog packagingDialog = default!;
+
+    private Task EditPackagingAsync() => packagingDialog.OpenAsync(spec.PackagingInstructions);
+
+    private void ApplyPackaging(string instructions)
+    {
+        spec.PackagingInstructions = instructions;
+        DraftChanged();
+    }
+
+    private async Task ToggleService(string service, ChangeEventArgs args)
     {
         var selected = args.Value is bool value && value;
         if (selected && !spec.SelectedServices.Contains(service))
@@ -776,6 +806,8 @@
             spec.FinishingDetails.Remove(service);
         }
         DraftChanged();
+        if (selected && service == SheetJobSpecification.PackagingService)
+            await EditPackagingAsync();
     }
 
     private JsonObject BuildSpecificationJson(bool forSave = false)

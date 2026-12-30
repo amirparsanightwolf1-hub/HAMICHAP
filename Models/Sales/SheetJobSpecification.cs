@@ -65,5 +65,23 @@ public sealed class SheetJobSpecification
     public List<string> SelectedServices { get; set; } = new();
     public Dictionary<string, string> ToolingProviders { get; set; } = new();
     public Dictionary<string, Dictionary<string, string>> FinishingDetails { get; set; } = new();
+    public const string PackagingService = "برش و بسته‌بندی";
+
+    // Keep instructions in the same service record that production reads.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string PackagingInstructions
+    {
+        get => FinishingDetails.GetValueOrDefault(PackagingService)?.GetValueOrDefault(nameof(PackagingInstructions)) ?? "";
+        set
+        {
+            if (!SelectedServices.Contains(PackagingService)) return;
+            if (!FinishingDetails.TryGetValue(PackagingService, out var details))
+                FinishingDetails[PackagingService] = details = new();
+            if (string.IsNullOrWhiteSpace(value)) details.Remove(nameof(PackagingInstructions));
+            else details[nameof(PackagingInstructions)] = value.Trim();
+            if (details.Count == 0) FinishingDetails.Remove(PackagingService);
+        }
+    }
+
     public JobMaterialPlan MaterialPlan { get; set; } = new();
 }

@@ -73,7 +73,7 @@ internal static class JobOverviewLabels
         ["برجسته"] = "JobBoardStageEmbossing",
         ["قالب"] = "JobBoardStageDieCutting",
         [SheetGluing.Service] = "JobBoardStageBoxGluing",
-        ["برش و بسته‌بندی"] = "JobBoardStageCutPack",
+        [SheetJobSpecification.PackagingService] = "JobBoardStageCutPack",
         [RollFinishingServices.DelamRelamServiceValue] = "ServiceDelamRelam",
         [RollFinishingServices.LegacyDelamRelamServiceValue] = "ServiceDelamRelam"
     };
