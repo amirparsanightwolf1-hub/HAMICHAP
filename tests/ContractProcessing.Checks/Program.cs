@@ -55,6 +55,23 @@ foreach (var method in new[] { "Water", "Thermal" })
     }
 }
 
+var gluedBox = new SheetJobSpecification
+{
+    SelectedServices = [SheetGluing.Service],
+    FinishingDetails = { [SheetGluing.Service] = new() { ["GluingMethod"] = "Manual" } }
+};
+Check(SheetGluing.ReadType(gluedBox.FinishingDetails) is null, "Legacy gluing method does not imply a box type");
+foreach (var type in new[] { "LockBottom", "EdgeGluing" })
+{
+    SheetGluing.SetType(gluedBox, type);
+    var json = System.Text.Json.JsonSerializer.Serialize(gluedBox);
+    var restored = System.Text.Json.JsonSerializer.Deserialize<SheetJobSpecification>(json)!;
+    Check(SheetGluing.ReadType(restored.FinishingDetails) == type &&
+          restored.FinishingDetails[SheetGluing.Service]["GluingMethod"] == "Machine" &&
+          ProductionJobRouting.FromJob(SalesJobType.Sheet, json).Count(stage => stage.MachineCodes.Contains("FOLDER-GLUER")) == 1,
+          $"{type} saves as machine gluing and routes to the folder-gluer");
+}
+
 var coatedRed = PantoneCatalog.Find("186");
 Check(coatedRed is { Code: "PANTONE 186 C", Hex: "#C8102E" } &&
       PantoneCatalog.Find("Pantone 186c") == coatedRed && PantoneCatalog.Find("۱۸۶") == coatedRed, "Coated reference and shorthand agree");

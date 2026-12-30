@@ -305,7 +305,24 @@
                                                                 </select>
                                                             </div>
                                                         }
-                                                    @if (spec.SelectedServices.Contains(service))
+                                                    @if (service == SheetGluing.Service && spec.SelectedServices.Contains(service))
+                                                    {
+                                                        <fieldset class="job-finishing-fields sheet-gluing mt-2">
+                                                            <legend class="form-label small">@LocalizationService["JobBoardFieldGluingType"] *</legend>
+                                                            <div class="job-edit-service-choices">
+                                                                @foreach (var type in SheetGluing.Types)
+                                                                {
+                                                                    <label class="job-edit-service-chip">
+                                                                        <input type="radio" class="form-check-input" name="sheet-gluing-type" required
+                                                                               value="@type" checked="@(GluingType == type)"
+                                                                               @onchange="() => SetGluingType(type)" />
+                                                                        @LocalizationService[SheetGluing.LabelKey(type)!]
+                                                                    </label>
+                                                                }
+                                                            </div>
+                                                        </fieldset>
+                                                    }
+                                                    else if (spec.SelectedServices.Contains(service))
                                                     {
                                                         <JobFinishingDetails Group="@group.Key" Service="@service" IdPrefix="@("sheet-finish-" + service)" Details="spec.FinishingDetails" Changed="DraftChanged" />
                                                     }
@@ -543,7 +560,7 @@
         ["ServiceGroupUvCoating"] = new[] { "یووی موضعی", "یووی سیلندری" },
         ["ServiceGroupFoilStamping"] = new[] { "طلاکوب", "نقره‌کوب", "رنگ فویل" },
         ["ServiceGroupEmbossingDie"] = new[] { "برجسته", "قالب" },
-        ["ServiceGroupGluingCuttingPackaging"] = new[] { "جعبه‌چسبانی", "برش و بسته‌بندی" }
+        ["ServiceGroupGluingCuttingPackaging"] = new[] { SheetGluing.Service, "برش و بسته‌بندی" }
     };
 
     protected override async Task OnParametersSetAsync()
@@ -707,6 +724,7 @@
     private string ToolingText(string en, string fa) => LocalizationService.IsPersian ? fa : en;
     private string SheetServiceLabel(string service) => service switch
     {
+        SheetGluing.Service => LocalizationService["JobBoardStageBoxGluing"],
         "طلاکوب" => ToolingText("Gold foil", "طلاکوب (فویل طلایی)"),
         "نقره‌کوب" => ToolingText("Silver foil", "نقره‌کوب (فویل نقره‌ای)"),
         "رنگ فویل" => ToolingText("Foil colour", "رنگ فویل"),
@@ -727,6 +745,14 @@
 
     private bool HasMissingToolingProvider() => spec.SelectedServices.Any(service =>
         RequiresTooling(service) && GetToolingProvider(service) is not ("Factory" or "Customer"));
+
+    private string? GluingType => SheetGluing.ReadType(spec.FinishingDetails);
+
+    private void SetGluingType(string type)
+    {
+        SheetGluing.SetType(spec, type);
+        DraftChanged();
+    }
 
     private bool HasMissingFoilColour()
     {
@@ -922,6 +948,13 @@
             return;
         }
 
+        if (spec.SelectedServices.Contains(SheetGluing.Service) && SheetGluing.LabelKey(GluingType) is null)
+        {
+            errorMessage = ToolingText("Choose Lock bottom or Edge gluing for box gluing.",
+                "برای جعبه‌چسبانی، ته‌قفل یا لب‌چسب را انتخاب کنید.");
+            return;
+        }
+
         if (HasMissingToolingProvider())
         {
             errorMessage = ToolingText("Select a factory or customer tooling provider for each selected die / embossing service.", "برای هر خدمت قالب یا برجسته‌کاری انتخاب‌شده، تأمین‌کننده قالب (کارخانه یا مشتری) را مشخص کنید.");
@@ -1083,7 +1116,10 @@
         : customers.FirstOrDefault(c => c.Id == selectedCustomerId)?.Name
             ?? (request?.CustomerId == selectedCustomerId ? request.Customer?.Name : null);
 
-    private string SelectedServiceNames => string.Join(LocalizationService.IsPersian ? "، " : ", ", spec.SelectedServices.Select(SheetServiceLabel));
+    private string SelectedServiceNames => string.Join(LocalizationService.IsPersian ? "، " : ", ", spec.SelectedServices.Select(service =>
+        service == SheetGluing.Service && SheetGluing.LabelKey(GluingType) is { } key
+            ? $"{SheetServiceLabel(service)} – {LocalizationService[key]}"
+            : SheetServiceLabel(service)));
 
     private void BackToRequest() =>
         Navigation.NavigateTo("/sales/requests");

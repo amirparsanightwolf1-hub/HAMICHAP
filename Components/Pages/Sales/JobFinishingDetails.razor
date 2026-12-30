@@ -67,8 +67,6 @@
                 fields.Add(new("ScreenProvider","Screen provider","تأمین‌کننده شابلون",Providers));
             if (Group == "ServiceGroupEmbossingDie" && Service is ("قالب" or "برجسته" or "قالب روتاری" or "قالب تخت"))
                 fields.Add(new("ToolingStatus","Die / mould status","وضعیت قالب",Tooling));
-            if (Service == "جعبه‌چسبانی")
-                fields.Add(new("GluingMethod","Gluing method","روش چسبانی",[new("Manual","Manual","دستی"),new("Machine","Machine","ماشینی")]));
             return fields;
         }
     }

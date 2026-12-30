@@ -72,7 +72,7 @@ internal static class JobOverviewLabels
         ["رنگ فویل"] = "JobBoardStageColorFoil",
         ["برجسته"] = "JobBoardStageEmbossing",
         ["قالب"] = "JobBoardStageDieCutting",
-        ["جعبه‌چسبانی"] = "JobBoardStageBoxGluing",
+        [SheetGluing.Service] = "JobBoardStageBoxGluing",
         ["برش و بسته‌بندی"] = "JobBoardStageCutPack",
         [RollFinishingServices.DelamRelamServiceValue] = "ServiceDelamRelam",
         [RollFinishingServices.LegacyDelamRelamServiceValue] = "ServiceDelamRelam"
@@ -153,6 +153,7 @@ internal static class JobOverviewLabels
             ("FoilColour", "Gold" or "Silver" or "Copper" or "Holographic" or "Other") => "JobBoardValue" + text,
             ("FoilMeltType", "HotMelt" or "ColdMelt") => "JobBoardValue" + text,
             ("ToolingStatus", "New" or "Existing") => "JobBoardValue" + text,
+            (SheetGluing.TypeKey, _) => SheetGluing.LabelKey(text),
             ("GluingMethod", "Manual" or "Machine") => "JobBoardValue" + text,
             ("FilmThicknessMicron", "Other") => "JobBoardValueOther",
             _ => null

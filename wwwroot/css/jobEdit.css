@@ -1581,7 +1581,7 @@
     padding-block: 2px;
 }
 .sheet-cellophane .sheet-film-row + .sheet-film-row { margin-block-start: 12px; }
-.sheet-cellophane legend {
+:is(.sheet-cellophane, .sheet-gluing) legend {
     float: none;
     width: auto;
     font-size: .75rem;
@@ -1589,22 +1589,23 @@
     color: var(--je-accent-strong);
     margin-block-end: 5px;
 }
+.sheet-gluing .job-edit-service-choices { padding: 3px; }
 .sheet-film-options {
     display: flex;
     flex-wrap: wrap;
     gap: 5px;
     padding: 2px;
 }
-.sheet-cellophane .job-edit-service-chip:has(:checked) {
+:is(.sheet-cellophane, .sheet-gluing) .job-edit-service-chip:has(:checked) {
     background: var(--je-accent-soft);
     color: var(--je-accent-strong);
     border-color: var(--je-accent);
 }
-.sheet-cellophane .job-edit-service-chip:has(:focus-visible) {
+:is(.sheet-cellophane, .sheet-gluing) .job-edit-service-chip:has(:focus-visible) {
     outline: 2px solid var(--je-accent);
     outline-offset: 1px;
 }
-.sheet-cellophane .job-edit-service-chip:has(:disabled:not(:checked)) {
+:is(.sheet-cellophane, .sheet-gluing) .job-edit-service-chip:has(:disabled:not(:checked)) {
     opacity: .6;
     cursor: default;
 }

@@ -600,7 +600,7 @@
         }),
         new("ServiceGroupGluingCuttingPackaging", new[]
         {
-            ("جعبه‌چسبانی", "جعبه‌چسبانی"),
+            (SheetGluing.Service, "JobBoardStageBoxGluing"),
             ("برش و بسته‌بندی", "برش و بسته‌بندی")
         })
     };
@@ -614,6 +614,9 @@
 
     private string SheetServiceLabel(string service) => service switch
     {
+        SheetGluing.Service => IsServiceSelected(service) && SheetGluing.LabelKey(SheetGluing.ReadType(sheetFinishingDetails)) is { } key
+            ? $"{LocalizationService["JobBoardStageBoxGluing"]} – {LocalizationService[key]}"
+            : LocalizationService["JobBoardStageBoxGluing"],
         "طلاکوب" => T("Gold foil", "طلاکوب (فویل طلایی)"),
         "نقره‌کوب" => T("Silver foil", "نقره‌کوب (فویل نقره‌ای)"),
         "رنگ فویل" => T("Foil colour", "رنگ فویل"),
