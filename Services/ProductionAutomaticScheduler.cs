@@ -56,7 +56,7 @@ public static class ProductionAutomaticScheduler
         var cursor = windowStart;
         foreach (var step in steps.OrderBy(x => x.Sequence))
         {
-            if (step.PlannedHours <= 0)
+            if (step.PlannedHours <= 0 || ProductionPlanningTime.OperationMinutes(step.PlannedHours) <= PaperPrinting.FixedMinutes(step.Name))
             {
                 error = "Estimated duration is missing for " + step.Name;
                 return false;

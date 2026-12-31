@@ -4,8 +4,7 @@
 @using System.Globalization
 @using static HamiChap_MES_ERP.Components.Pages.Production.Orders.ProductionCalendarPeriod
 @using System.Security.Claims
-@using System.Security.Cryptography
-@using System.Text
+@using static HamiChap_MES_ERP.Services.ProductionRouteBooking
 @using HamiChap_MES_ERP.Data
 @using HamiChap_MES_ERP.Models.Production
 @using HamiChap_MES_ERP.Models.Sales.Enums
@@ -233,6 +232,11 @@
                                         {
                                             <div class="small text-muted">@FormatDateTime(step.OutsourcedPlannedStart) – @FormatDateTime(step.OutsourcedPlannedEnd)</div>
                                         }
+                                    }
+                                    @if (!step.IsOutsourced && PaperPrinting.FixedMinutes(step.Name) > 0)
+                                    {
+                                        <PaperPressBreakdown RunMinutes="@PaperPrinting.FromTotal(step.Name, ProductionPlanningTime.OperationMinutes(step.PlannedHours))"
+                                                             Cleanup="@(step.Name == PaperPrinting.PrintAndClean)" />
                                     }
                                     <div class="small text-muted">@L["EstimatedHours"]: @DurationLabel(OperationMinutes(step))</div>
                                     @if (step.IsOutsourced && canEdit && step.Status is not (ProductionOperationStatus.Completed or ProductionOperationStatus.Cancelled))
@@ -477,25 +481,6 @@
     private Dictionary<long, int> editedMachines = new();
     private Dictionary<long, bool> editedOutsourcing = new();
 
-    private static DateTime? DeliveryDeadline(ProductionOrder order)
-    {
-        // A date-only promise allows work through the end of that day.
-        var dates = new List<DateTime>();
-        if (order.SalesOrder?.DeliveryDate is DateTime delivery) dates.Add(delivery);
-        var quote = order.SalesOrder?.Quotation;
-        if (quote?.SalesRequest?.RequestedDeliveryDate is DateTime requested) dates.Add(requested);
-        if (quote != null)
-            dates.AddRange(quote.Lines.Where(x => x.SourceRequest?.RequestedDeliveryDate != null)
-                .Select(x => x.SourceRequest!.RequestedDeliveryDate!.Value));
-        if (dates.Count == 0) return null;
-        return dates.Select(x => x.TimeOfDay == TimeSpan.Zero ? x.Date.AddDays(1) : x).Min();
-    }
-
-    private static bool IsQueueStatus(ProductionOrder order) =>
-        order.Status is ProductionOrderStatus.Planned or ProductionOrderStatus.MaterialChecking or
-            ProductionOrderStatus.WaitingForMaterial or ProductionOrderStatus.ReadyToStart
-        && order.ActualStartDate == null && order.SalesOrder?.Status != SalesOrderStatus.Cancelled;
-
     private static bool CanMoveJob(ProductionOrder order, IEnumerable<ProductionOperation> steps,
         IEnumerable<ProductionSchedule> bookings) =>
         IsQueueStatus(order) &&
@@ -538,27 +523,6 @@
         canEdit && !queueBusy && order.PlannedStartDate.HasValue && CanMoveJob(order) && IsSequenceConfirmed(order);
 
     private string CalendarChipClass => calendar.View == CalendarView.Month ? "month-order-chip" : "timeline-order";
-
-    private static string OperationSequenceSignature(int totalMinutes, IEnumerable<ProductionOperation> steps)
-    {
-        var canonical = totalMinutes.ToString(CultureInfo.InvariantCulture) + "\n" +
-            String.Join("\n", steps.OrderBy(x => x.Sequence).ThenBy(x => x.Id).Select(x =>
-                String.Join("|", x.Id.ToString(CultureInfo.InvariantCulture),
-                    x.Sequence.ToString(CultureInfo.InvariantCulture),
-                    Convert.ToBase64String(Encoding.UTF8.GetBytes(x.Name.Trim())),
-                    x.WorkCenterId?.ToString(CultureInfo.InvariantCulture) ?? "",
-                    x.PlannedHours.ToString("G29", CultureInfo.InvariantCulture),
-                    x.IsOutsourced ? "External" : "Internal")));
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
-    }
-
-    private static void InvalidateSequenceConfirmation(ProductionOrder order)
-    {
-        order.OperationsSequenceConfirmedAt = null;
-        order.OperationsSequenceConfirmedBy = null;
-        order.OperationsSequenceSignature = null;
-    }
-
 
     private ProductionOperation? SelectedOperation =>
         operations.FirstOrDefault(x => x.Id == selectedOperationId);
@@ -691,34 +655,7 @@
             if (proposed.Count == 0)
                 continue;
 
-            // Initial estimates are editable suggestions, not an approved budget.
-            var minutes = ProductionPlanningTime.AllocateOperationMinutes(
-                Math.Max(order.EstimatedDurationMinutes, proposed.Count), proposed.Select(_ => 1m).ToArray());
-
-            for (var i = 0; i < proposed.Count; i++)
-            {
-                var proposal = proposed[i];
-                int? workCenterId = null;
-                if (proposal.MachineCodes.Length == 1)
-                {
-                    var machine = availableMachines.FirstOrDefault(x =>
-                        x.Code.Equals(proposal.MachineCodes[0], StringComparison.OrdinalIgnoreCase));
-                    if (machine != null)
-                        workCenterId = await EnsureMachineWorkCenterAsync(db, machine);
-                }
-
-                db.ProductionOperations.Add(new ProductionOperation
-                {
-                    ProductionOrderId = order.Id,
-                    Sequence = i + 1,
-                    Name = proposal.Name,
-                    PlannedHours = Math.Round(minutes[i] / 60m, 6),
-                    WorkCenterId = workCenterId,
-                    Status = ProductionOperationStatus.Pending
-                });
-            }
-            order.OperationsRouteInitialized = true;
-            InvalidateSequenceConfirmation(order);
+            await ImportAsync(db, order, proposed, availableMachines);
             populated.Add(order.Id);
         }
         await db.SaveChangesAsync();
@@ -912,17 +849,6 @@
     private void SetOutsourcingChoice(long id, bool value) => editedOutsourcing[id] = value;
     private void SetMachineChoice(long id, string? value) =>
         editedMachines[id] = int.TryParse(value, out var result) ? result : 0;
-
-    private async Task<int> EnsureMachineWorkCenterAsync(ApplicationDbContext db, Machine machine)
-    {
-        var code = "MC-" + machine.Code;
-        var center = await db.ProductionWorkCenters.FirstOrDefaultAsync(x => x.Code == code);
-        if (center != null) return center.Id;
-        center = new ProductionWorkCenter { Code = code, Name = machine.Name, IsActive = true };
-        db.ProductionWorkCenters.Add(center);
-        await db.SaveChangesAsync();
-        return center.Id;
-    }
 
     // Planned bookings are provisional and replaced by the next manager-approved
     // automatic schedule; released/running/completed work is never silently changed.
@@ -1389,9 +1315,7 @@
             foreach (var entry in plans)
             {
                 ProductionAutomaticScheduler.ApplyPlacements(db, entry.Steps, entry.Plan);
-                entry.Order.OperationsSequenceSignature = OperationSequenceSignature(entry.Order.EstimatedDurationMinutes, entry.Steps);
-                entry.Order.OperationsSequenceConfirmedAt = DateTime.UtcNow;
-                entry.Order.OperationsSequenceConfirmedBy = approver;
+                Confirm(entry.Order, entry.Steps, approver);
             }
             await db.SaveChangesAsync();
             await tx.CommitAsync();
@@ -1535,7 +1459,8 @@
         var name = OperationNameChoice(step).Trim();
         if (!Decimal.TryParse(OperationHoursChoice(step), NumberStyles.Number,
             CultureInfo.InvariantCulture, out var hours) ||
-            hours <= 0 || String.IsNullOrWhiteSpace(name))
+            hours <= 0 || String.IsNullOrWhiteSpace(name) ||
+            ProductionPlanningTime.OperationMinutes(hours) <= PaperPrinting.FixedMinutes(name))
         {
             ShowError(L["InvalidStepDuration"]);
             return;

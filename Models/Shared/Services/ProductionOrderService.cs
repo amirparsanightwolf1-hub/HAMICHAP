@@ -113,6 +113,12 @@ public sealed class ProductionOrderService(IDbContextFactory<ApplicationDbContex
                 "No remaining quantity requires production.");
         }
 
+        var source = await db.Quotations.AsNoTracking()
+            .Where(q => q.Id == salesOrder.QuotationId)
+            .Select(q => q.SalesRequest).FirstOrDefaultAsync();
+        productionOrder.EstimatedDurationMinutes = ProductionJobRouting.InitialMinutes(
+            productionOrder.EstimatedDurationMinutes, ProductionJobRouting.PaperRoute(source));
+
         db.ProductionOrders.Add(productionOrder);
 
         await db.SaveChangesAsync();

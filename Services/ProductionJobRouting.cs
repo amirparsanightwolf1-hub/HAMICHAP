@@ -12,7 +12,42 @@ namespace HamiChap_MES_ERP.Services;
 /// </summary>
 public static class ProductionJobRouting
 {
-    public sealed record SuggestedStage(string Name, string[] MachineCodes);
+    public sealed record SuggestedStage(string Name, string[] MachineCodes, int? RunMinutes = null);
+
+    // Keep the existing starting estimate for non-press work and replace the press share
+    // with setup, wash, the job-specific run estimate and any cleanup.
+    public static int InitialMinutes(int defaultMinutes, IReadOnlyList<SuggestedStage> stages)
+    {
+        if (!stages.Any(s => PaperPrinting.FixedMinutes(s.Name) > 0)) return defaultMinutes;
+        var shares = ProductionPlanningTime.AllocateOperationMinutes(Math.Max(defaultMinutes, stages.Count),
+            stages.Select(_ => 1m).ToArray());
+        return stages.Select((s, i) => PaperPrinting.FixedMinutes(s.Name) + (s.RunMinutes ?? shares[i])).Sum();
+    }
+
+    public static int[] Allocate(int total, IReadOnlyList<SuggestedStage> stages)
+    {
+        var minutes = stages.Select(s => PaperPrinting.FixedMinutes(s.Name) + s.RunMinutes.GetValueOrDefault()).ToArray();
+        var flexible = Enumerable.Range(0, stages.Count).Where(i => !stages[i].RunMinutes.HasValue).ToArray();
+        var remaining = Math.Max(flexible.Length, total - minutes.Sum());
+        var shares = ProductionPlanningTime.AllocateOperationMinutes(remaining, flexible.Select(_ => 1m).ToArray());
+        for (var i = 0; i < flexible.Length; i++) minutes[flexible[i]] += shares[i];
+        return minutes;
+    }
+
+    public static IReadOnlyList<SuggestedStage> PaperRoute(SalesRequest? request)
+    {
+        if (request?.JobType != SalesJobType.Sheet) return [];
+        try
+        {
+            var route = FromJob(request.JobType, request.JobSpecificationJson);
+            return route.Any(s => PaperPrinting.FixedMinutes(s.Name) > 0) ? route : [];
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            // Import on the schedule page reports unreadable specifications for review.
+            return [];
+        }
+    }
 
     public static IReadOnlyList<SuggestedStage> FromJob(SalesJobType type, string? json)
     {
@@ -30,24 +65,51 @@ public static class ProductionJobRouting
         if (type == SalesJobType.Sheet)
         {
             var sheet = JsonSerializer.Deserialize<SheetJobSpecification>(json) ?? new();
-            if (sheet.BeforeCutLengthCm.HasValue || sheet.BeforeCutWidthCm.HasValue ||
-                sheet.CutLengthCm.HasValue || sheet.CutWidthCm.HasValue)
-                Add("POLAR | Sheet cutting", "POLAR");
-
-            // Sheet jobs normally require offset printing; the manager may remove
-            // this proposed operation for finishing-only requests.
-            Add("HEIDELBERG | Sheet offset printing", "HEIDELBERG");
-
-            foreach (var service in sheet.SelectedServices ?? new List<string>())
-                AddFinishing(service, true, Add);
-
-            if (!String.IsNullOrWhiteSpace(sheet.Die))
-                Add("SBL | Die cutting", "SBL");
-
             var finish = ReadString(root, "FinishType");
-            if (finish.Contains("varnish", StringComparison.OrdinalIgnoreCase) ||
-                finish.Contains("hybrid", StringComparison.OrdinalIgnoreCase))
-                Add("HEIDELBERG | Cylinder coating", "HEIDELBERG");
+            var coating = finish.Contains("varnish", StringComparison.OrdinalIgnoreCase) ||
+                          finish.Contains("hybrid", StringComparison.OrdinalIgnoreCase);
+            var services = sheet.SelectedServices ?? [];
+            if (PaperPrinting.IsPaper(sheet))
+            {
+                var cut = sheet.RequiresSheetCut;
+                var cutStage = sheet.PaperCutStage;
+                var hasBack = !root.TryGetProperty("HasBackColors", out var back) || back.ValueKind != JsonValueKind.False;
+                var clean = PaperPrinting.NeedsCleanup(sheet, finish, hasBack);
+
+                if (cut && cutStage is not (PaperPrinting.BeforeLamination or PaperPrinting.AfterLamination))
+                    Add("POLAR | Sheet cutting", "POLAR");
+
+                // Varnish is inline. One continuous booking prevents another job from
+                // taking the press between preparation, the run and cleanup.
+                var print = clean ? PaperPrinting.PrintAndClean : PaperPrinting.Print;
+                stages.Add(new(print, Candidates(print), sheet.PaperPrintMinutes is > 0 ? sheet.PaperPrintMinutes : null));
+                if (finish.Contains("hybrid", StringComparison.OrdinalIgnoreCase))
+                    Add("HEIDELBERG | Cylinder coating", "HEIDELBERG");
+
+                if (cut && cutStage == PaperPrinting.BeforeLamination)
+                    Add("POLAR | Sheet cutting", "POLAR");
+                foreach (var service in services.Where(IsLamination))
+                    AddFinishing(service, true, Add);
+                if (cut && cutStage == PaperPrinting.AfterLamination)
+                    Add("POLAR | Sheet cutting", "POLAR");
+                foreach (var service in services.Where(s => !IsLamination(s)))
+                    AddFinishing(service, true, Add);
+                if (!string.IsNullOrWhiteSpace(sheet.Die) && !services.Contains("قالب"))
+                    Add("SBL | Die cutting", "SBL");
+            }
+            else
+            {
+                if (sheet.BeforeCutLengthCm.HasValue || sheet.BeforeCutWidthCm.HasValue ||
+                    sheet.CutLengthCm.HasValue || sheet.CutWidthCm.HasValue)
+                    Add("POLAR | Sheet cutting", "POLAR");
+                Add("HEIDELBERG | Sheet offset printing", "HEIDELBERG");
+                foreach (var service in services)
+                    AddFinishing(service, true, Add);
+                if (!String.IsNullOrWhiteSpace(sheet.Die))
+                    Add("SBL | Die cutting", "SBL");
+                if (coating)
+                    Add("HEIDELBERG | Cylinder coating", "HEIDELBERG");
+            }
             if (finish.Contains("screen", StringComparison.OrdinalIgnoreCase) ||
                 finish.Contains("سیلک", StringComparison.OrdinalIgnoreCase))
                 Add("SAKURAI | Screen printing", "SAKURAI");
@@ -94,12 +156,15 @@ public static class ProductionJobRouting
         };
     }
 
+    private static bool IsLamination(string service) =>
+        !string.IsNullOrWhiteSpace(service) && (service.Contains("سلفون") || service.Contains("لمینیت") ||
+            service.Contains("laminat", StringComparison.OrdinalIgnoreCase));
+
     private static void AddFinishing(string service, bool sheet,
         Action<string, string[]> add)
     {
         if (String.IsNullOrWhiteSpace(service)) return;
-        if (service.Contains("سلفون") || service.Contains("لمینیت") ||
-            service.Contains("laminat", StringComparison.OrdinalIgnoreCase))
+        if (IsLamination(service))
             add("WENCHUN | " + service, new[] { "WENCHUN" });
         else if (service.Contains("یووی") || service.Contains("UV", StringComparison.OrdinalIgnoreCase))
             add("UV | " + service, new[] { "TOPS-102", "HEIDELBERG" });

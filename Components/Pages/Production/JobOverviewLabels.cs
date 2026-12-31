@@ -55,6 +55,8 @@ internal static class JobOverviewLabels
 
     private static readonly IReadOnlyDictionary<string, string> Stages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
+        ["Paper printing"] = "JobBoardStagePaperPrinting",
+        ["Paper printing and cleanup"] = "JobBoardStagePaperPrintClean",
         ["Sheet cutting"] = "JobBoardStageSheetCutting",
         ["Sheet offset printing"] = "JobBoardStageSheetPrinting",
         ["Die cutting"] = "JobBoardStageDieCutting",
@@ -144,6 +146,7 @@ internal static class JobOverviewLabels
     {
         var resource = (field, text) switch
         {
+            ("PaperCutStage", PaperPrinting.BeforePrinting or PaperPrinting.BeforeLamination or PaperPrinting.AfterLamination) => "Paper" + text,
             ("PlateProvider", "Customer") => "PlateProviderCustomer",
             ("PlateProvider", "Press") => "PlateProviderPress",
             ("MaterialFamily", "Paper" or "PVC" or "Metallic" or "Other") => "PrintMaterial" + text,

@@ -58,6 +58,14 @@ public sealed class SheetJobSpecification : IPrintMaterial
     // Older specifications derive this choice from their saved cut details.
     public bool? SheetsAreCut { get; set; }
 
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? PaperCutStage { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? PaperPrintMinutes { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool RequiresSheetCut => SheetsAreCut ?? (CutLengthCm.HasValue || CutWidthCm.HasValue || SheetCount.HasValue);
+
     // Finished dimensions after cutting (existing fields retained for compatibility).
     public decimal? CutLengthCm { get; set; }
     public decimal? CutWidthCm { get; set; }

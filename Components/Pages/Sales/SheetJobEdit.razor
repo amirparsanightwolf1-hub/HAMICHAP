@@ -193,6 +193,27 @@
                                 </div>
                             </div>
                             <JobMaterialPicker @key="spec" Job="spec" Changed="DraftChanged" />
+                            @if (PaperPrinting.IsPaper(spec))
+                            {
+                                <div class="order-info-grid mt-3">
+                                    <label class="form-label" for="paper-run-minutes">@LocalizationService["JobBoardFieldPaperPrintMinutes"]</label>
+                                    <input id="paper-run-minutes" type="number" min="1" step="1" class="form-control"
+                                           placeholder="@LocalizationService["PaperTimeFromPlan"]" aria-describedby="paper-run-help"
+                                           @bind="spec.PaperPrintMinutes" @bind:event="oninput" @bind:after="DraftChanged" />
+                                    @if (SheetsAreCut)
+                                    {
+                                        <label class="form-label" for="paper-cut-stage">@LocalizationService["JobBoardFieldPaperCutStage"]</label>
+                                        <select id="paper-cut-stage" class="form-select" @bind="PaperCutStage" @bind:after="DraftChanged">
+                                            <option value="@PaperPrinting.BeforePrinting">@LocalizationService["PaperBeforePrinting"]</option>
+                                            <option value="@PaperPrinting.BeforeLamination">@LocalizationService["PaperBeforeLamination"]</option>
+                                            <option value="@PaperPrinting.AfterLamination">@LocalizationService["PaperAfterLamination"]</option>
+                                        </select>
+                                    }
+                                </div>
+                                <small id="paper-run-help" class="text-muted d-block mt-2">@LocalizationService["PaperRunHelp"]</small>
+                                <PaperPressBreakdown Expanded="true" RunMinutes="@spec.PaperPrintMinutes"
+                                                     Cleanup="@PaperPrinting.NeedsCleanup(spec, finishType, hasBackColors)" />
+                            }
                         </div>
                     </div>
 
@@ -504,9 +525,14 @@
     private bool isCreatingCustomer;
     private Customer newCustomerProfile = new() { CustomerType = CustomerType.Natural };
     private SheetJobSpecification spec = new();
+    private string PaperCutStage
+    {
+        get => spec.PaperCutStage ?? PaperPrinting.BeforePrinting;
+        set => spec.PaperCutStage = value;
+    }
     private bool SheetsAreCut
     {
-        get => spec.SheetsAreCut ?? (spec.CutLengthCm.HasValue || spec.CutWidthCm.HasValue || spec.SheetCount.HasValue);
+        get => spec.RequiresSheetCut;
         set => spec.SheetsAreCut = value;
     }
     private bool isLoading = true;
@@ -813,6 +839,14 @@
         var savedSpec = JsonSerializer.SerializeToNode(spec)!.AsObject();
         var sheetsAreCut = SheetsAreCut;
         savedSpec[nameof(SheetJobSpecification.SheetsAreCut)] = sheetsAreCut;
+        if (forSave)
+        {
+            if (!PaperPrinting.IsPaper(spec)) savedSpec.Remove(nameof(spec.PaperPrintMinutes));
+            if (PaperPrinting.IsPaper(spec) && sheetsAreCut)
+                savedSpec[nameof(spec.PaperCutStage)] = PaperCutStage;
+            else
+                savedSpec.Remove(nameof(spec.PaperCutStage));
+        }
         if (forSave && !sheetsAreCut)
         {
             savedSpec[nameof(SheetJobSpecification.CutLengthCm)] = null;
@@ -982,6 +1016,12 @@
         {
             errorMessage = ToolingText("Choose Lock bottom or Edge gluing for box gluing.",
                 "برای جعبه‌چسبانی، لاک باتم یا لب‌چسب را انتخاب کنید.");
+            return;
+        }
+
+        if (PaperPrinting.IsPaper(spec) && spec.PaperPrintMinutes is <= 0)
+        {
+            errorMessage = LocalizationService["PaperRunPositive"];
             return;
         }
 

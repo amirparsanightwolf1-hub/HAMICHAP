@@ -55,6 +55,62 @@ foreach (var method in new[] { "Water", "Thermal" })
     }
 }
 
+{
+    IReadOnlyList<ProductionJobRouting.SuggestedStage> Sheet(string json) =>
+        ProductionJobRouting.FromJob(SalesJobType.Sheet, json);
+    var plain = Sheet("""{"MaterialFamily":"Paper","PaperPrintMinutes":45,"BeforeCutLengthCm":100,"SheetsAreCut":false}""");
+    Check(PaperPrinting.Preparation.Select(x => x.Minutes).SequenceEqual([10, 15, 10, 20]) &&
+        plain is [{ Name: PaperPrinting.Print, MachineCodes: ["HEIDELBERG"] }] &&
+        ProductionJobRouting.InitialMinutes(60, plain) == 130 && ProductionJobRouting.Allocate(130, plain).Single() == 130,
+        "Uncut paper reserves a single Heidelberg slot for 55 minutes setup, 30 wash and 45 printing");
+    foreach (var json in new[] {
+        """{"MaterialFamily":"Paper","FinishType":"Opaque varnish Iranian","PaperPrintMinutes":45}""",
+        """{"MaterialFamily":"Paper","FrontPantoneSwatches":[{"Kind":"Pantone","Code":"179 C"}],"PaperPrintMinutes":45}""",
+        """{"PaperType":"گلاسه","BackPantoneColors":"300 U","PaperPrintMinutes":45}""",
+        """{"MaterialFamily":"Paper","FrontPantoneColors":"186 C","FinishType":"Clear varnish Foreign","PaperPrintMinutes":45}"""
+    })
+    {
+        var route = Sheet(json);
+        Check(route is [{ Name: PaperPrinting.PrintAndClean }] && ProductionJobRouting.InitialMinutes(60, route) == 160 &&
+              ProductionJobRouting.Allocate(60, route).Single() == 160 && PaperPrinting.FromTotal(route[0].Name, 160) == 45,
+              "Varnish runs inline and Pantone or varnish adds one 30-minute cleanup without compressing the run");
+    }
+    var inactiveBack = Sheet("""{"MaterialFamily":"Paper","HasBackColors":false,"BackPantoneColors":"186 C","FrontPantoneSwatches":[{"Kind":"Gold"}]}""");
+    Check(inactiveBack.Single().Name == PaperPrinting.Print && ProductionJobRouting.Allocate(145, inactiveBack).Single() == 145,
+        "A disabled back and non-Pantone ink do not add cleanup, and an unspecified run uses the plan");
+    foreach (var (cut, sequence) in new[] {
+        ("BeforePrinting", "POLAR HEIDELBERG WENCHUN"),
+        ("BeforeLamination", "HEIDELBERG POLAR WENCHUN"),
+        ("AfterLamination", "HEIDELBERG WENCHUN POLAR")
+    })
+    {
+        var paper = new SheetJobSpecification { MaterialFamily = "Paper", SheetsAreCut = true, PaperCutStage = cut,
+            PaperPrintMinutes = 45, SelectedServices = [SheetCellophane.All[0].Service] };
+        var route = Sheet(System.Text.Json.JsonSerializer.Serialize(paper));
+        var minutes = ProductionJobRouting.Allocate(190, route);
+        Check(string.Join(" ", route.Select(s => s.MachineCodes.Single())) == sequence &&
+              minutes.Sum() == 190 && minutes[route.ToList().FindIndex(s => s.Name == PaperPrinting.Print)] == 130,
+            $"Paper cut position {cut} keeps the press time independent of cutting and lamination");
+    }
+    foreach (var family in new[] { "PVC", "Metallic" })
+    {
+        var route = Sheet(System.Text.Json.JsonSerializer.Serialize(new { MaterialFamily = family, PaperPrintMinutes = 45, FinishType = "Clear varnish" }));
+        Check(route.Count == 2 && route.All(x => PaperPrinting.FixedMinutes(x.Name) == 0) &&
+              ProductionJobRouting.InitialMinutes(60, route) == 60, $"{family} keeps its existing route");
+    }
+    var start = new DateTime(2030, 6, 1, 12, 0, 0);
+    var order = new ProductionOrder { PlannedStartDate = start, PlannedEndDate = start.AddHours(5) };
+    var step = new ProductionOperation { Id = 55, Name = plain[0].Name, Sequence = 1, PlannedHours = 130m / 60 };
+    Machine[] presses = [new() { Id = 7, Code = "HEIDELBERG" }];
+    Check(ProductionAutomaticScheduler.TryBuild(order, [step], presses, [new(7, start.AddMinutes(15), start.AddMinutes(30))],
+        ProductionAutomaticScheduler.IsCompatible, out var booked, out _) && booked.Count == 1 &&
+        booked[0].Start == start.AddMinutes(30) && booked[0].End == start.AddMinutes(220),
+        "Heidelberg stays reserved from setup through run around lunch and conflicting work");
+    step.PlannedHours = 85m / 60;
+    Check(!ProductionAutomaticScheduler.TryBuild(order, [step], presses, [], ProductionAutomaticScheduler.IsCompatible, out _, out _),
+        "A press window without any printing time cannot be scheduled");
+}
+
 var gluedBox = new SheetJobSpecification
 {
     SelectedServices = [SheetGluing.Service],

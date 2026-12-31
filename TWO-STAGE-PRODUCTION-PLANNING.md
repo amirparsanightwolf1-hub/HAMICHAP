@@ -10,12 +10,38 @@
 
 On opening Machine Schedule, orders with no route imported yet are read from their source `SalesOrder → Quotation → SalesRequest` and the `JobSpecificationJson` saved by `SheetJobEdit.razor` or `RollJobEdit.razor`. The `ProductionJobRouting` service generates initial operation stages:
 
-- **Sheet**: Polar cutting when cutting dimensions are specified; Heidelberg offset printing as the default print stage; Wenchun lamination; Tops 102 / Heidelberg spot UV; Heidelberg varnish/cylinder coating; Sakurai screen printing where specified; SBL die-cutting; Folder-gluer for box assembly.
+- **Other sheet materials**: Polar cutting when cutting dimensions are specified; Heidelberg offset printing as the default print stage; Wenchun lamination; Tops 102 / Heidelberg spot UV; Heidelberg varnish/cylinder coating; Sakurai screen printing where specified; SBL die-cutting; Folder-gluer for box assembly.
 - **Roll**: Nilpeter 1 or 2 offset/flexo printing; Wenchun film/lamination; Folder-gluer when machine gluing is requested. Roll die-cutting, foil stamping and other finishing operations without a verified machine capability are flagged **REVIEW** for explicit manager machine selection.
 
 Each initial stage gets an estimated share of the CEO's production duration, giving the manager editable starting values. Initial suggestions are created **only once** per production order, protected by `OperationsRouteInitialized`: later changes from the manager to machine assignments, stage names, durations and order sequence are preserved, and removed stages do not reappear on refresh. A **Restore suggested stages from Sales** button is available only if the order has no stages. A manual **Add operation** section remains collapsed unless needed.
 
 For multi-machine capabilities (e.g. Nilpeter 1 or 2, Tops 102 or Heidelberg for spot UV), the scheduler chooses the **earliest-available compatible machine**. An automatic booking records the chosen machine on the schedule. Replanning checks availability again, including after a duration edit. A machine explicitly saved in the operation editor takes precedence. Jobs saved by older versions can have a fixed work center even if the original assignment was automatic. To let the planner choose again, select the automatic option in the operation editor and save. Unmapped stages cannot be scheduled until the manager chooses an active machine.
+
+## Paper sheet printing
+
+The paper sheet editor accepts a print run estimate in minutes. It includes inline varnish. If the estimate is blank, the planner uses the press share of the available variable time. New orders keep the existing estimates for cutting and other operations. Previously imported routes stay intact.
+
+For a print-ready Heidelberg, one continuous reservation covers these phases in order.
+
+| Phase | Productive minutes |
+| --- | ---: |
+| Cut lithography plates | 10 |
+| Load paper onto trolley | 15 |
+| Read plates | 10 |
+| Mount plates and test colors | 20 |
+| Wash press | 30 |
+| Print with any inline varnish | Job estimate |
+| Clean after Pantone on either printed side or varnish | 30 once when applicable |
+
+The fixed time is 85 minutes, or 115 with cleanup. The machine schedule and operator view show the breakdown. A window too short for the press work requires a revised estimate or a longer window.
+
+When paper cutting is enabled, the Polar can run before printing, between printing and lamination, or after lamination. The default is before printing. Without lamination, both later positions follow printing. Sheet dimensions alone do not add a paper cut. Cutting lithography plates is part of Heidelberg preparation. Final cutting and packing remains a separate service.
+
+### Booking at window approval
+
+For a single paper job, placing its production window on the planning calendar imports its route if necessary and books the whole sequence in one transaction. The same check runs when the planner resizes an unbooked window. The operator can use the resulting machine schedule without an extra manager click. The user setting the window is recorded on the sequence confirmation.
+
+Existing bookings, manually edited sequences and explicit machine choices are preserved. If equipment is unavailable, a deadline conflicts, or a route requires review, the calendar keeps the production window and explains why no new bookings were made. Choose a free window to retry. A duration below the minimum press time plus one minute per additional operation is rejected before saving. Previously imported routes without paper timing and quotations spanning multiple jobs require review.
 
 ## Manager-driven automatic scheduling
 
@@ -59,4 +85,4 @@ Do not merge the draft PR into main without explicit permission.
 - Try to change a stage that has a Released/Running/Completed booking. The system must block modification.
 - Test permissions, English/Persian localization, RTL, Jalali calendar, minute-level input and simultaneous scheduling sessions.
 
-**Validation status:** Source-level edits only. A .NET SDK, running SQL Server and an interactive browser were not available to run the build, migrations, concurrency tests or UI tests from this environment. Keep the PR in draft until verified.
+Run the contract checks with `dotnet run --project tests/ContractProcessing.Checks`. Test SQL Server concurrency separately with simultaneous calendar sessions.

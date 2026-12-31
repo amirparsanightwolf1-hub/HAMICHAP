@@ -1,0 +1,38 @@
+@using HamiChap_MES_ERP.Services
+@inject LocalizationService L
+
+<details class="paper-press" open="@Expanded" @onclick:stopPropagation="true">
+    <summary>
+        <span>@L["PaperPressTime"]</span>
+        <strong aria-live="polite">
+            @if (RunMinutes is > 0)
+            {
+                @Minutes(FixedTime + RunMinutes.Value)
+            }
+            else
+            {
+                @string.Format(L["PaperPlusRun"], FixedTime)
+            }
+        </strong>
+    </summary>
+    <ol>
+        @foreach (var phase in PaperPrinting.Preparation)
+        {
+            <li><span>@L[phase.Label]</span><b>@Minutes(phase.Minutes)</b></li>
+        }
+        <li><span>@L["PaperPressWash"]</span><b>@Minutes(PaperPrinting.WashMinutes)</b></li>
+        <li class="run"><span>@L["PaperRun"]</span><b>@(RunMinutes is > 0 ? Minutes(RunMinutes.Value) : L["PaperTimeFromPlan"])</b></li>
+        @if (Cleanup)
+        {
+            <li class="clean"><span>@L["PaperCleanup"]</span><b>@Minutes(PaperPrinting.CleanupMinutes)</b></li>
+        }
+    </ol>
+</details>
+
+@code {
+    [Parameter] public int? RunMinutes { get; set; }
+    [Parameter] public bool Cleanup { get; set; }
+    [Parameter] public bool Expanded { get; set; }
+    private int FixedTime => PaperPrinting.FixedMinutes(Cleanup ? PaperPrinting.PrintAndClean : PaperPrinting.Print);
+    private string Minutes(int value) => string.Format(L["PaperMinutes"], value);
+}

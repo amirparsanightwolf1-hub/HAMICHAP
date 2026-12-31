@@ -3936,6 +3936,30 @@
   <data name="JobBoardFieldYellow" xml:space="preserve"><value>Yellow</value></data>
   <data name="JobBoardFieldBlack" xml:space="preserve"><value>Black</value></data>
   <data name="JobBoardStageSheetCutting" xml:space="preserve"><value>Sheet cutting</value></data>
+  <data name="JobBoardFieldPaperCutStage" xml:space="preserve"><value>When to cut the paper</value></data>
+  <data name="PaperBeforePrinting" xml:space="preserve"><value>Before printing</value></data>
+  <data name="PaperBeforeLamination" xml:space="preserve"><value>After printing, before lamination</value></data>
+  <data name="PaperAfterLamination" xml:space="preserve"><value>After printing and lamination</value></data>
+  <data name="JobBoardFieldPaperPrintMinutes" xml:space="preserve"><value>Print run (minutes)</value></data>
+  <data name="PaperRunHelp" xml:space="preserve"><value>Estimate printing time for this job’s complexity, including inline varnish. Setup, washing and cleanup are added automatically.</value></data>
+  <data name="PaperRunPositive" xml:space="preserve"><value>Enter at least one minute for printing or leave it blank to use the production plan.</value></data>
+  <data name="PaperTimeFromPlan" xml:space="preserve"><value>Use production plan</value></data>
+  <data name="PaperPressTime" xml:space="preserve"><value>Heidelberg time</value></data>
+  <data name="PaperMinutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="PaperPlusRun" xml:space="preserve"><value>{0} min + print run</value></data>
+  <data name="PaperCutPlates" xml:space="preserve"><value>Cut lithography plates</value></data>
+  <data name="PaperLoadTrolley" xml:space="preserve"><value>Load paper onto trolley</value></data>
+  <data name="PaperReadPlates" xml:space="preserve"><value>Read plates</value></data>
+  <data name="PaperMountAndTest" xml:space="preserve"><value>Mount plates and test colors</value></data>
+  <data name="PaperPressWash" xml:space="preserve"><value>Wash press</value></data>
+  <data name="PaperRun" xml:space="preserve"><value>Print</value></data>
+  <data name="PaperCleanup" xml:space="preserve"><value>Clean after Pantone or varnish</value></data>
+  <data name="PaperReviewRoute" xml:space="preserve"><value>Window saved. No machines were booked. Check the operations and available machines in Machine Schedule.</value></data>
+  <data name="PaperNoSlot" xml:space="preserve"><value>Window saved. The full route could not fit before the production or delivery deadline. No machines were booked. Choose another window.</value></data>
+  <data name="PaperMachinesBooked" xml:space="preserve"><value>All operations scheduled and machines reserved.</value></data>
+  <data name="PaperPlanTooShort" xml:space="preserve"><value>Allow at least {0} minutes for the paper job, including press preparation and cleanup where required.</value></data>
+  <data name="JobBoardStagePaperPrinting" xml:space="preserve"><value>Paper printing</value></data>
+  <data name="JobBoardStagePaperPrintClean" xml:space="preserve"><value>Paper printing and cleanup</value></data>
   <data name="JobBoardStageSheetPrinting" xml:space="preserve"><value>Sheet offset printing</value></data>
   <data name="JobBoardStageDieCutting" xml:space="preserve"><value>Die cutting</value></data>
   <data name="JobBoardStageCoating" xml:space="preserve"><value>Cylinder coating</value></data>

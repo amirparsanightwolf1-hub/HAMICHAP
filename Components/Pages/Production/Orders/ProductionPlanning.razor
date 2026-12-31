@@ -4,6 +4,7 @@
 @using static HamiChap_MES_ERP.Components.Pages.Production.Orders.ProductionCalendarPeriod
 @using HamiChap_MES_ERP.Data
 @using HamiChap_MES_ERP.Services
+@using System.Security.Claims
 @using HamiChap_MES_ERP.Models.Production
 @using Microsoft.EntityFrameworkCore
 
@@ -224,6 +225,47 @@
         avoidNightShift = selectedOrder.AvoidNightShift;
     }
 
+    private bool CheckPaperDuration(ProductionOrder order, List<ProductionOperation> steps, int minutes, bool resize)
+    {
+        var route = ProductionJobRouting.PaperRoute(order.SalesOrder?.Quotation?.SalesRequest);
+        var hasPress = steps.Any(step => PaperPrinting.FixedMinutes(step.Name) > 0);
+        if (!hasPress && (steps.Count != 0 || order.OperationsRouteInitialized || route.Count == 0)) return true;
+
+        // Never scale an edited press reservation as if setup were proportional to the run.
+        var automatic = steps.Count == 0 ||
+            (steps.Select(x => x.Name).SequenceEqual(route.Select(x => x.Name)) &&
+             steps.Select(x => ProductionPlanningTime.OperationMinutes(x.PlannedHours))
+                .SequenceEqual(ProductionJobRouting.Allocate(order.EstimatedDurationMinutes, route)));
+        var allocation = automatic ? ProductionJobRouting.Allocate(minutes, route)
+            : steps.Select(x => ProductionPlanningTime.OperationMinutes(x.PlannedHours)).ToArray();
+        if (allocation.Sum() > minutes)
+        {
+            errorMessage = string.Format(L["PaperPlanTooShort"], allocation.Sum());
+            return false;
+        }
+        if (automatic && resize)
+            for (var i = 0; i < steps.Count; i++)
+                steps[i].PlannedHours = Math.Round(allocation[i] / 60m, 2);
+        return true;
+    }
+
+    private async Task<ProductionRouteBooking.Result> BookPaperAsync(ApplicationDbContext db, ProductionOrder order,
+        List<ProductionOperation> steps)
+    {
+        var user = (await Auth.GetAuthenticationStateAsync()).User;
+        var actor = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedAccessException(L["AccessDenied"]);
+        return await ProductionRouteBooking.BookPaperAsync(db, order, steps, actor, DateTime.Now);
+    }
+
+    private void ShowWindowResult(ProductionRouteBooking.Result result, string windowMessage)
+    {
+        if (result is ProductionRouteBooking.Result.ReviewRoute or ProductionRouteBooking.Result.NoSlot)
+            errorMessage = L[result == ProductionRouteBooking.Result.ReviewRoute ? "PaperReviewRoute" : "PaperNoSlot"];
+        else
+            successMessage = result == ProductionRouteBooking.Result.Booked
+                ? $"{windowMessage} {L["PaperMachinesBooked"]}" : windowMessage;
+    }
+
     private async Task SaveOrderSettings()
     {
         if (selectedOrderId is not long orderId || estimatedDurationHours < 0.25m || isSavingPlan) return;
@@ -237,7 +279,10 @@
 
             await using var db = await DbFactory.CreateDbContextAsync();
             await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
-            var entity = await db.ProductionOrders.FirstOrDefaultAsync(x => x.Id == orderId);
+            var entity = await db.ProductionOrders.Include(x => x.SalesOrder)
+                .ThenInclude(x => x.Quotation).ThenInclude(x => x.SalesRequest)
+                .Include(x => x.SalesOrder).ThenInclude(x => x.Quotation).ThenInclude(x => x.Lines)
+                .ThenInclude(x => x.SourceRequest).AsSplitQuery().FirstOrDefaultAsync(x => x.Id == orderId);
             if (entity == null) return;
 
             var minutes = (int)Math.Round(estimatedDurationHours * 60m, MidpointRounding.AwayFromZero);
@@ -252,7 +297,7 @@
                 return;
             }
 
-            var steps = await db.ProductionOperations.Where(x => x.ProductionOrderId == orderId)
+            var steps = await db.ProductionOperations.Include(x => x.WorkCenter).Where(x => x.ProductionOrderId == orderId)
                 .OrderBy(x => x.Sequence).ToListAsync();
             if (steps.Count > minutes)
             {
@@ -260,6 +305,7 @@
                 return;
             }
 
+            if (!CheckPaperDuration(entity, steps, minutes, resize: true)) return;
             entity.EstimatedDurationMinutes = minutes;
             entity.AvoidOvertime = avoidOvertime;
             entity.AvoidNightShift = avoidNightShift;
@@ -268,21 +314,23 @@
             {
                 var allocation = ProductionPlanningTime.AllocateOperationMinutes(minutes, steps.Select(x => x.PlannedHours).ToArray());
                 for (var i = 0; i < steps.Count; i++)
-                    steps[i].PlannedHours = Math.Round(allocation[i] / 60m, 6);
+                    steps[i].PlannedHours = Math.Round(allocation[i] / 60m, 2);
             }
 
+            var booking = ProductionRouteBooking.Result.Unchanged;
             if (entity.PlannedStartDate is DateTime previousStart)
             {
                 var start = ProductionPlanningTime.NextAllowedProductionMinute(previousStart, avoidOvertime, avoidNightShift);
                 entity.PlannedStartDate = start;
                 entity.PlannedEndDate = ProductionPlanningTime.CalculateEndDateTime(start, minutes, avoidOvertime, avoidNightShift);
+                booking = await BookPaperAsync(db, entity, steps);
             }
 
             await db.SaveChangesAsync();
             await transaction.CommitAsync();
             await ReloadQueueAsync();
             LoadSelectedOrderSettings();
-            successMessage = L["CEO duration, machine-step allocations and permitted shifts are consistent."];
+            ShowWindowResult(booking, L["CEO duration, machine-step allocations and permitted shifts are consistent."]);
         }
         catch (Exception ex) { errorMessage = ex.Message; }
         finally { isSavingPlan = false; }
@@ -377,7 +425,10 @@
 
             await using var db = await DbFactory.CreateDbContextAsync();
             await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
-            var entity = await db.ProductionOrders.FirstOrDefaultAsync(x => x.Id == orderId);
+            var entity = await db.ProductionOrders.Include(x => x.SalesOrder)
+                .ThenInclude(x => x.Quotation).ThenInclude(x => x.SalesRequest)
+                .Include(x => x.SalesOrder).ThenInclude(x => x.Quotation).ThenInclude(x => x.Lines)
+                .ThenInclude(x => x.SourceRequest).AsSplitQuery().FirstOrDefaultAsync(x => x.Id == orderId);
             if (entity == null) return;
 
             var duration = Math.Max(1, entity.EstimatedDurationMinutes);
@@ -391,21 +442,25 @@
             }
             var end = ProductionPlanningTime.CalculateEndDateTime(actualStart, duration, entity.AvoidOvertime, entity.AvoidNightShift);
 
-            if ((entity.PlannedStartDate != actualStart || entity.PlannedEndDate != end) &&
-                await HasBookingsAsync(db, orderId))
+            if (await HasBookingsAsync(db, orderId))
             {
+                if (entity.PlannedStartDate == actualStart && entity.PlannedEndDate == end) return;
                 errorMessage = L["This order has scheduled machine operations. Unschedule its machine steps before moving it on the CEO calendar."];
                 return;
             }
 
+            var steps = await db.ProductionOperations.Include(x => x.WorkCenter).Where(x => x.ProductionOrderId == orderId)
+                .OrderBy(x => x.Sequence).ToListAsync();
+            if (!CheckPaperDuration(entity, steps, duration, resize: false)) return;
             entity.PlannedStartDate = actualStart;
             entity.PlannedEndDate = end;
+            var booking = await BookPaperAsync(db, entity, steps);
             await db.SaveChangesAsync();
             await transaction.CommitAsync();
 
             await ReloadQueueAsync();
             LoadSelectedOrderSettings();
-            successMessage = $"{entity.OrderNumber} scheduled: {FormatJalaliDateTime(actualStart)} – {FormatJalaliDateTime(end)}. Break time is excluded.";
+            ShowWindowResult(booking, $"{entity.OrderNumber} · {FormatJalaliDateTime(actualStart)} – {FormatJalaliDateTime(end)}");
         }
         catch (Exception ex)
         {

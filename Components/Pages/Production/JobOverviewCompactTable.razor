@@ -417,9 +417,9 @@
     private static string SpecificationGroup(string key) => key.ToLowerInvariant() switch
     {
         "papertype" or "materialfamily" or "materialthicknessmicron" or "materialplan" or "grammage" or "rollgrammage" or "beforecutlengthcm" or "beforecutwidthcm" or
-        "cutlengthcm" or "cutwidthcm" or "sheetsarecut" or "sheetorientation" or "sheetcount" or "printrunsheets" or
+        "cutlengthcm" or "cutwidthcm" or "sheetsarecut" or "papercutstage" or "sheetorientation" or "sheetcount" or "printrunsheets" or
         "labelpull" or "labelwidth" or "gapbetweenlabels" or "labelquantity" or "rolldiameter" or "rollorientation" => "Materials",
-        "zinc" or "colorcount" or "printingplatecountoverride" or "plateprovider" or "printingnotes" or
+        "zinc" or "colorcount" or "printingplatecountoverride" or "plateprovider" or "printingnotes" or "paperprintminutes" or
         "pantonecolors" or "frontpantonecolors" or "backpantonecolors" or "frontpantoneswatches" or
         "backpantoneswatches" or "frontcmykcolors" or "backcmykcolors" or "mixedfrontcolors" or "mixedbackcolors" => "Printing",
         "hasinspector" or "hassample" or "requireditems" or "selectedservices" or "toolingproviders" or
