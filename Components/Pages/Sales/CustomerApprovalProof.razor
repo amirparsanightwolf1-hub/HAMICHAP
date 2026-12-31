@@ -890,6 +890,7 @@
 
     private string LocalizeProvider(string? value) => value switch
     {
+        "Archive" => LocalizationService["PaperArchive"],
         "Press" => LocalizationService["PlateProviderPress"],
         "Factory" => LocalizationService["JobBoardFactory"],
         "Customer" => LocalizationService["PlateProviderCustomer"],

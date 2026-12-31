@@ -236,7 +236,7 @@
                                     @if (!step.IsOutsourced && PaperPrinting.FixedMinutes(step.Name) > 0)
                                     {
                                         <PaperPressBreakdown RunMinutes="@PaperPrinting.FromTotal(step.Name, ProductionPlanningTime.OperationMinutes(step.PlannedHours))"
-                                                             Cleanup="@(step.Name == PaperPrinting.PrintAndClean)" />
+                                                             OperationName="@step.Name" />
                                     }
                                     <div class="small text-muted">@L["EstimatedHours"]: @DurationLabel(OperationMinutes(step))</div>
                                     @if (step.IsOutsourced && canEdit && step.Status is not (ProductionOperationStatus.Completed or ProductionOperationStatus.Cancelled))

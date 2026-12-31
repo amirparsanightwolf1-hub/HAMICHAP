@@ -3941,7 +3941,6 @@
   <data name="PaperBeforeLamination" xml:space="preserve"><value>After printing, before lamination</value></data>
   <data name="PaperAfterLamination" xml:space="preserve"><value>After printing and lamination</value></data>
   <data name="JobBoardFieldPaperPrintMinutes" xml:space="preserve"><value>Print run (minutes)</value></data>
-  <data name="PaperRunHelp" xml:space="preserve"><value>Estimate printing time for this job’s complexity, including inline varnish. Setup, washing and cleanup are added automatically.</value></data>
   <data name="PaperRunPositive" xml:space="preserve"><value>Enter at least one minute for printing or leave it blank to use the production plan.</value></data>
   <data name="PaperTimeFromPlan" xml:space="preserve"><value>Use production plan</value></data>
   <data name="PaperPressTime" xml:space="preserve"><value>Heidelberg time</value></data>
@@ -3957,6 +3956,15 @@
   <data name="PaperReviewRoute" xml:space="preserve"><value>Window saved. No machines were booked. Check the operations and available machines in Machine Schedule.</value></data>
   <data name="PaperNoSlot" xml:space="preserve"><value>Window saved. The full route could not fit before the production or delivery deadline. No machines were booked. Choose another window.</value></data>
   <data name="PaperMachinesBooked" xml:space="preserve"><value>All operations scheduled and machines reserved.</value></data>
+  <data name="SheetJobRequirements" xml:space="preserve"><value>Job requirements</value></data>
+  <data name="JobBoardFieldDesignRequired" xml:space="preserve"><value>Design required</value></data>
+  <data name="PaperArchive" xml:space="preserve"><value>From archive</value></data>
+  <data name="PaperInspectedTest" xml:space="preserve"><value>Mount plates and test colors with inspector</value></data>
+  <data name="JobBoardInspectedPrint" xml:space="preserve"><value>Paper printing with inspector</value></data>
+  <data name="JobBoardInspectedPrintClean" xml:space="preserve"><value>Paper printing with inspector and cleanup</value></data>
+  <data name="PaperDesign" xml:space="preserve"><value>Artwork design</value></data>
+  <data name="PaperLithography" xml:space="preserve"><value>Plate making</value></data>
+  <data name="PaperNewPlates" xml:space="preserve"><value>New plates made in-house</value></data>
   <data name="PaperPlanTooShort" xml:space="preserve"><value>Allow at least {0} minutes for the paper job, including press preparation and cleanup where required.</value></data>
   <data name="JobBoardStagePaperPrinting" xml:space="preserve"><value>Paper printing</value></data>
   <data name="JobBoardStagePaperPrintClean" xml:space="preserve"><value>Paper printing and cleanup</value></data>

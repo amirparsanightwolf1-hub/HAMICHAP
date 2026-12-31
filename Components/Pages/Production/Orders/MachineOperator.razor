@@ -107,7 +107,7 @@
                         @if (!step.IsOutsourced && PaperPrinting.FixedMinutes(step.Name) > 0)
                         {
                             <PaperPressBreakdown RunMinutes="@PaperPrinting.FromTotal(step.Name, ProductionPlanningTime.OperationMinutes(step.PlannedHours))"
-                                                 Cleanup="@(step.Name == PaperPrinting.PrintAndClean)" />
+                                                 OperationName="@step.Name" />
                         }
                         <div class="operator-timing">
                             <div><span>@L["PlannedStart"]</span><strong>@(booking?.PlannedStart.ToString("HH:mm") ?? "—")</strong></div>

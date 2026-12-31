@@ -5052,7 +5052,6 @@
   <data name="PaperBeforeLamination" xml:space="preserve"><value>پس از چاپ، پیش از سلفون‌کشی</value></data>
   <data name="PaperAfterLamination" xml:space="preserve"><value>پس از چاپ و سلفون‌کشی</value></data>
   <data name="JobBoardFieldPaperPrintMinutes" xml:space="preserve"><value>زمان چاپ (دقیقه)</value></data>
-  <data name="PaperRunHelp" xml:space="preserve"><value>زمان چاپ را با توجه به پیچیدگی کار و ورنی هم‌زمان با چاپ وارد کنید. زمان آماده‌سازی، شست‌وشو و نظافت خودکار اضافه می‌شود.</value></data>
   <data name="PaperRunPositive" xml:space="preserve"><value>زمان چاپ را دست‌کم یک دقیقه وارد کنید یا برای استفاده از برنامه تولید خالی بگذارید.</value></data>
   <data name="PaperTimeFromPlan" xml:space="preserve"><value>طبق برنامه تولید</value></data>
   <data name="PaperPressTime" xml:space="preserve"><value>زمان هایدلبرگ</value></data>
@@ -5068,6 +5067,15 @@
   <data name="PaperReviewRoute" xml:space="preserve"><value>بازه ذخیره شد. دستگاهی رزرو نشد. عملیات و دستگاه‌های در دسترس را در زمان‌بندی ماشین‌آلات بررسی کنید.</value></data>
   <data name="PaperNoSlot" xml:space="preserve"><value>بازه ذخیره شد. همه عملیات تا پایان بازه تولید یا موعد تحویل جا نمی‌شوند. دستگاهی رزرو نشد. بازه دیگری انتخاب کنید.</value></data>
   <data name="PaperMachinesBooked" xml:space="preserve"><value>همه عملیات زمان‌بندی و دستگاه‌ها رزرو شدند.</value></data>
+  <data name="SheetJobRequirements" xml:space="preserve"><value>نیازمندی‌های کار</value></data>
+  <data name="JobBoardFieldDesignRequired" xml:space="preserve"><value>نیاز به طراحی</value></data>
+  <data name="PaperArchive" xml:space="preserve"><value>از آرشیو</value></data>
+  <data name="PaperInspectedTest" xml:space="preserve"><value>بستن زینک‌ها و تست رنگ با ناظر</value></data>
+  <data name="JobBoardInspectedPrint" xml:space="preserve"><value>چاپ کاغذ با ناظر</value></data>
+  <data name="JobBoardInspectedPrintClean" xml:space="preserve"><value>چاپ کاغذ با ناظر و نظافت دستگاه</value></data>
+  <data name="PaperDesign" xml:space="preserve"><value>طراحی کار</value></data>
+  <data name="PaperLithography" xml:space="preserve"><value>لیتوگرافی زینک</value></data>
+  <data name="PaperNewPlates" xml:space="preserve"><value>چاپخانه — زینک جدید</value></data>
   <data name="PaperPlanTooShort" xml:space="preserve"><value>برای این کار کاغذی با احتساب آماده‌سازی و نظافت مورد نیاز، حداقل {0} دقیقه در نظر بگیرید.</value></data>
   <data name="JobBoardStagePaperPrinting" xml:space="preserve"><value>چاپ روی کاغذ</value></data>
   <data name="JobBoardStagePaperPrintClean" xml:space="preserve"><value>چاپ روی کاغذ و نظافت دستگاه</value></data>

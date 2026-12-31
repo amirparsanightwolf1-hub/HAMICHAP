@@ -21,6 +21,17 @@ For multi-machine capabilities (e.g. Nilpeter 1 or 2, Tops 102 or Heidelberg for
 
 The paper sheet editor accepts a print run estimate in minutes. It includes inline varnish. If the estimate is blank, the planner uses the press share of the available variable time. New orders keep the existing estimates for cutting and other operations. Previously imported routes stay intact.
 
+The sheet editor keeps the inspector and sample choices together and adds a design checkbox for paper. The existing plate provider and count determine whether the job requires plate making. The production schedule shows the time breakdown.
+
+Before the press run, the scheduler books the following work in order when applicable.
+
+| Resource | When booked | Productive minutes |
+| --- | --- | ---: |
+| Design team | Design required | 60 |
+| Lithography | New in-house plates | 10 per plate |
+
+Sales selects a plate provider before saving a paper job with a positive plate count. The entered plate count takes precedence over the calculated count. Archived and customer-supplied plates take zero lithography minutes. Design and plate making each have their own calendar, so Heidelberg can print another order during both steps.
+
 For a print-ready Heidelberg, one continuous reservation covers these phases in order.
 
 | Phase | Productive minutes |
@@ -28,12 +39,12 @@ For a print-ready Heidelberg, one continuous reservation covers these phases in 
 | Cut lithography plates | 10 |
 | Load paper onto trolley | 15 |
 | Read plates | 10 |
-| Mount plates and test colors | 20 |
+| Mount plates and test colors | 20 normally, 60 with an inspector |
 | Wash press | 30 |
 | Print with any inline varnish | Job estimate |
 | Clean after Pantone on either printed side or varnish | 30 once when applicable |
 
-The fixed time is 85 minutes, or 115 with cleanup. The machine schedule and operator view show the breakdown. A window too short for the press work requires a revised estimate or a longer window.
+Heidelberg needs 85 minutes plus the print run, or 125 minutes plus the run with an inspector. Cleanup adds 30 minutes in either case. The machine schedule and operator view show the breakdown. A window too short for the press work requires a revised estimate or a longer window.
 
 When paper cutting is enabled, the Polar can run before printing, between printing and lamination, or after lamination. The default is before printing. Without lamination, both later positions follow printing. Sheet dimensions alone do not add a paper cut. Cutting lithography plates is part of Heidelberg preparation. Final cutting and packing remains a separate service.
 
@@ -41,7 +52,7 @@ When paper cutting is enabled, the Polar can run before printing, between printi
 
 For a single paper job, placing its production window on the planning calendar imports its route if necessary and books the whole sequence in one transaction. The same check runs when the planner resizes an unbooked window. The operator can use the resulting machine schedule without an extra manager click. The user setting the window is recorded on the sequence confirmation.
 
-Existing bookings, manually edited sequences and explicit machine choices are preserved. If equipment is unavailable, a deadline conflicts, or a route requires review, the calendar keeps the production window and explains why no new bookings were made. Choose a free window to retry. A duration below the minimum press time plus one minute per additional operation is rejected before saving. Previously imported routes without paper timing and quotations spanning multiple jobs require review.
+Existing bookings, manually edited sequences and explicit machine choices are preserved. If equipment is unavailable, a deadline conflicts, or a route requires review, the calendar keeps the production window and explains why no new bookings were made. Choose a free window to retry. The minimum duration includes design and plate making when required, fixed press time, the run estimate and at least one minute for each operation without a specified duration. Previously imported routes without paper timing and quotations spanning multiple jobs require review.
 
 ## Manager-driven automatic scheduling
 

@@ -19,9 +19,13 @@ public static class ProductionJobRouting
     public static int InitialMinutes(int defaultMinutes, IReadOnlyList<SuggestedStage> stages)
     {
         if (!stages.Any(s => PaperPrinting.FixedMinutes(s.Name) > 0)) return defaultMinutes;
-        var shares = ProductionPlanningTime.AllocateOperationMinutes(Math.Max(defaultMinutes, stages.Count),
-            stages.Select(_ => 1m).ToArray());
-        return stages.Select((s, i) => PaperPrinting.FixedMinutes(s.Name) + (s.RunMinutes ?? shares[i])).Sum();
+        // Adding design or lithography must not reduce the estimates for other work.
+        var production = stages.Where(s => s.Name is not (PaperPrinting.Design or PaperPrinting.Lithography)).ToArray();
+        var prepress = stages.Where(s => s.Name is PaperPrinting.Design or PaperPrinting.Lithography)
+            .Sum(s => s.RunMinutes.GetValueOrDefault());
+        var shares = ProductionPlanningTime.AllocateOperationMinutes(Math.Max(defaultMinutes, production.Length),
+            production.Select(_ => 1m).ToArray());
+        return prepress + production.Select((s, i) => PaperPrinting.FixedMinutes(s.Name) + (s.RunMinutes ?? shares[i])).Sum();
     }
 
     public static int[] Allocate(int total, IReadOnlyList<SuggestedStage> stages)
@@ -76,12 +80,25 @@ public static class ProductionJobRouting
                 var hasBack = !root.TryGetProperty("HasBackColors", out var back) || back.ValueKind != JsonValueKind.False;
                 var clean = PaperPrinting.NeedsCleanup(sheet, finish, hasBack);
 
+                if (sheet.DesignRequired)
+                    stages.Add(new(PaperPrinting.Design, Candidates(PaperPrinting.Design), PaperPrinting.DesignMinutes));
+                // Plate manufacture is separate from mounting and cutting plates at the press.
+                if (ReadString(root, "PlateProvider") == "Press")
+                {
+                    var count = sheet.PrintingPlateCountOverride ?? (int.TryParse(sheet.Zinc, out var saved) ? saved : 0);
+                    if (count > int.MaxValue / PaperPrinting.MinutesPerPlate)
+                        throw new InvalidOperationException("Plate making duration exceeds the scheduling range.");
+                    if (count > 0)
+                        stages.Add(new(PaperPrinting.Lithography, Candidates(PaperPrinting.Lithography),
+                            count * PaperPrinting.MinutesPerPlate));
+                }
+
                 if (cut && cutStage is not (PaperPrinting.BeforeLamination or PaperPrinting.AfterLamination))
                     Add("POLAR | Sheet cutting", "POLAR");
 
                 // Varnish is inline. One continuous booking prevents another job from
                 // taking the press between preparation, the run and cleanup.
-                var print = clean ? PaperPrinting.PrintAndClean : PaperPrinting.Print;
+                var print = PaperPrinting.OperationName(sheet.HasInspector, clean);
                 stages.Add(new(print, Candidates(print), sheet.PaperPrintMinutes is > 0 ? sheet.PaperPrintMinutes : null));
                 if (finish.Contains("hybrid", StringComparison.OrdinalIgnoreCase))
                     Add("HEIDELBERG | Cylinder coating", "HEIDELBERG");
@@ -144,6 +161,7 @@ public static class ProductionJobRouting
             .Trim().ToUpperInvariant();
         return prefix switch
         {
+            "DESIGN" or "LITHOGRAPHY" => [prefix],
             "POLAR" => new[] { "POLAR" },
             "HEIDELBERG" => new[] { "HEIDELBERG" },
             "NILPETER" => new[] { "NILPETER-1", "NILPETER-2" },

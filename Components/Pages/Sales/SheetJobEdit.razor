@@ -198,7 +198,7 @@
                                 <div class="order-info-grid mt-3">
                                     <label class="form-label" for="paper-run-minutes">@LocalizationService["JobBoardFieldPaperPrintMinutes"]</label>
                                     <input id="paper-run-minutes" type="number" min="1" step="1" class="form-control"
-                                           placeholder="@LocalizationService["PaperTimeFromPlan"]" aria-describedby="paper-run-help"
+                                           placeholder="@LocalizationService["PaperTimeFromPlan"]"
                                            @bind="spec.PaperPrintMinutes" @bind:event="oninput" @bind:after="DraftChanged" />
                                     @if (SheetsAreCut)
                                     {
@@ -210,9 +210,6 @@
                                         </select>
                                     }
                                 </div>
-                                <small id="paper-run-help" class="text-muted d-block mt-2">@LocalizationService["PaperRunHelp"]</small>
-                                <PaperPressBreakdown Expanded="true" RunMinutes="@spec.PaperPrintMinutes"
-                                                     Cleanup="@PaperPrinting.NeedsCleanup(spec, finishType, hasBackColors)" />
                             }
                         </div>
                     </div>
@@ -391,25 +388,31 @@
                     <div class="card job-section mb-4" id="job-edit-checks">
                         <div class="card-header">
                             <span class="job-edit-section-icon"><i class="bi bi-person-check" aria-hidden="true"></i></span>
-                            <strong>@ToolingText("Inspector / sample", "بازرس / نمونه")</strong>
+                            <strong>@LocalizationService["SheetJobRequirements"]</strong>
                         </div>
                         <div class="card-body">
-                            <div class="row g-3 align-items-center">
-                                <div class="col-12">
-                                    <span class="fw-semibold">@ToolingText("Does this job have an inspector, a sample, or both?", "آیا این کار بازرس، نمونه یا هر دو را دارد؟")</span>
-                                </div>
-                                <div class="col-sm-6">
+                            <div class="row g-2 align-items-center">
+                                <div class="col-sm">
                                     <label class="form-check job-edit-toggle-chip">
-                                        <InputCheckbox class="form-check-input" @bind-Value="spec.HasInspector" @bind-Value:after="DraftChanged" />
+                                        <InputCheckbox id="sheet-inspector" class="form-check-input" @bind-Value="spec.HasInspector" @bind-Value:after="DraftChanged" />
                                         <span class="form-check-label">@ToolingText("Inspector assigned", "ناظر دارد")</span>
                                     </label>
                                 </div>
-                                <div class="col-sm-6">
+                                <div class="col-sm">
                                     <label class="form-check job-edit-toggle-chip">
                                         <InputCheckbox class="form-check-input" @bind-Value="spec.HasSample" @bind-Value:after="DraftChanged" />
                                         <span class="form-check-label">@ToolingText("Sample required", "نمونه دارد")</span>
                                     </label>
                                 </div>
+                                @if (PaperPrinting.IsPaper(spec))
+                                {
+                                    <div class="col-sm">
+                                        <label class="form-check job-edit-toggle-chip">
+                                            <InputCheckbox id="sheet-design-required" class="form-check-input" @bind-Value="spec.DesignRequired" @bind-Value:after="DraftChanged" />
+                                            <span class="form-check-label">@LocalizationService["JobBoardFieldDesignRequired"]</span>
+                                        </label>
+                                    </div>
+                                }
                             </div>
                         </div>
                     </div>
@@ -451,7 +454,11 @@
                                 <label class="form-label" for="plate-provider"><i class="bi bi-person-check app-field-icon" aria-hidden="true"></i> @LocalizationService["PlateProvider"]</label>
                                 <InputSelect id="plate-provider" class="form-select" @bind-Value="plateProvider" @bind-Value:after="DraftChanged">
                                     <option value="">@LocalizationService["SelectPlateProvider"]</option>
-                                    <option value="Press">@LocalizationService["PlateProviderPress"]</option>
+                                    <option value="Press">@LocalizationService[PaperPrinting.IsPaper(spec) ? "PaperNewPlates" : "PlateProviderPress"]</option>
+                                    @if (PaperPrinting.IsPaper(spec))
+                                    {
+                                        <option value="Archive">@LocalizationService["PaperArchive"]</option>
+                                    }
                                     <option value="Customer">@LocalizationService["PlateProviderCustomer"]</option>
                                 </InputSelect>
                                 <label class="form-label" for="sheet-plate-count"><i class="bi bi-grid-3x3 app-field-icon" aria-hidden="true"></i> @ToolingText("Printing plate count", "تعداد زینک")</label>
@@ -463,7 +470,6 @@
                                          <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
                                      </button>
                                  </div>
-
                             </div>
                         </div>
                     </div>
@@ -841,8 +847,13 @@
         savedSpec[nameof(SheetJobSpecification.SheetsAreCut)] = sheetsAreCut;
         if (forSave)
         {
-            if (!PaperPrinting.IsPaper(spec)) savedSpec.Remove(nameof(spec.PaperPrintMinutes));
-            if (PaperPrinting.IsPaper(spec) && sheetsAreCut)
+            var paper = PaperPrinting.IsPaper(spec);
+            if (!paper)
+            {
+                savedSpec.Remove(nameof(spec.PaperPrintMinutes));
+                savedSpec.Remove(nameof(spec.DesignRequired));
+            }
+            if (paper && sheetsAreCut)
                 savedSpec[nameof(spec.PaperCutStage)] = PaperCutStage;
             else
                 savedSpec.Remove(nameof(spec.PaperCutStage));
@@ -874,7 +885,8 @@
         if (!forSave && pendingCellophaneBase is not null)
             savedSpec["PendingCellophaneBase"] = pendingCellophaneBase;
         savedSpec["FinishType"] = finishType;
-        savedSpec["PlateProvider"] = plateProvider;
+        savedSpec["PlateProvider"] = forSave && !PaperPrinting.IsPaper(spec) && plateProvider == "Archive"
+            ? "" : plateProvider;
         return savedSpec;
     }
 
@@ -1022,6 +1034,12 @@
         if (PaperPrinting.IsPaper(spec) && spec.PaperPrintMinutes is <= 0)
         {
             errorMessage = LocalizationService["PaperRunPositive"];
+            return;
+        }
+
+        if (PaperPrinting.IsPaper(spec) && EditablePlateCount is > 0 && plateProvider is not ("Press" or "Archive" or "Customer"))
+        {
+            errorMessage = LocalizationService["SelectPlateProvider"];
             return;
         }
 

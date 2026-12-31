@@ -6,6 +6,8 @@ public sealed class SheetJobSpecification : IPrintMaterial
 
     public bool HasInspector { get; set; }
     public bool HasSample { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DesignRequired { get; set; }
 
     // Reusable finished product in the inventory item master.
     public int? FinishedProductItemId { get; set; }

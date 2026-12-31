@@ -10,6 +10,8 @@ public static class ProductionMachineSeeder
     {
         var defaults = new (string Code, string Name)[]
         {
+            ("DESIGN", "Design team"),
+            ("LITHOGRAPHY", "Lithography"),
             ("POLAR", "Polar Guillotine"),
             ("HEIDELBERG", "Heidelberg"),
             ("NILPETER-1", "Nilpeter 1"),

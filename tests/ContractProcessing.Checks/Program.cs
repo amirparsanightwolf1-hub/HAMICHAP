@@ -59,7 +59,7 @@ foreach (var method in new[] { "Water", "Thermal" })
     IReadOnlyList<ProductionJobRouting.SuggestedStage> Sheet(string json) =>
         ProductionJobRouting.FromJob(SalesJobType.Sheet, json);
     var plain = Sheet("""{"MaterialFamily":"Paper","PaperPrintMinutes":45,"BeforeCutLengthCm":100,"SheetsAreCut":false}""");
-    Check(PaperPrinting.Preparation.Select(x => x.Minutes).SequenceEqual([10, 15, 10, 20]) &&
+    Check(PaperPrinting.Preparation(PaperPrinting.Print).Select(x => x.Minutes).SequenceEqual([10, 15, 10, 20]) &&
         plain is [{ Name: PaperPrinting.Print, MachineCodes: ["HEIDELBERG"] }] &&
         ProductionJobRouting.InitialMinutes(60, plain) == 130 && ProductionJobRouting.Allocate(130, plain).Single() == 130,
         "Uncut paper reserves a single Heidelberg slot for 55 minutes setup, 30 wash and 45 printing");
@@ -75,6 +75,49 @@ foreach (var method in new[] { "Water", "Thermal" })
               ProductionJobRouting.Allocate(60, route).Single() == 160 && PaperPrinting.FromTotal(route[0].Name, 160) == 45,
               "Varnish runs inline and Pantone or varnish adds one 30-minute cleanup without compressing the run");
     }
+    var inspected = Sheet("""{"MaterialFamily":"Paper","HasInspector":true,"PaperPrintMinutes":45}""");
+    Check(PaperPrinting.Preparation(inspected.Single().Name).Select(x => x.Minutes).SequenceEqual([10, 15, 10, 60]) &&
+          ProductionJobRouting.InitialMinutes(60, inspected) == 170 &&
+          ProductionJobRouting.Allocate(170, inspected).Single() == 170,
+          "An inspector extends the test from 20 to 60 minutes, preserving the 45-minute print run");
+    var inspectedClean = Sheet("""{"MaterialFamily":"Paper","HasInspector":true,"PaperPrintMinutes":45,"FinishType":"Clear varnish"}""");
+    Check(ProductionJobRouting.InitialMinutes(60, inspectedClean) == 200 &&
+          PaperPrinting.FromTotal(inspectedClean.Single().Name, 200) == 45,
+          "Inspection and cleanup are each applied once");
+    var designed = Sheet("""{"MaterialFamily":"Paper","HasInspector":true,"DesignRequired":true,"PlateProvider":"Press","Zinc":"4","PaperPrintMinutes":45}""");
+    Check(designed is [{ MachineCodes: ["DESIGN"] }, { MachineCodes: ["LITHOGRAPHY"] }, { MachineCodes: ["HEIDELBERG"] }] &&
+          ProductionJobRouting.InitialMinutes(60, designed) == 270 &&
+          ProductionJobRouting.Allocate(270, designed).SequenceEqual([60, 40, 170]),
+          "Design and four new plates occupy independent resources before the inspected press run");
+    foreach (var provider in new[] { "Archive", "Customer" })
+    {
+        var readyPlates = Sheet(System.Text.Json.JsonSerializer.Serialize(new
+            { MaterialFamily = "Paper", PlateProvider = provider, PrintingPlateCountOverride = 4, PaperPrintMinutes = 45 }));
+        Check(readyPlates.Count == 1 && ProductionJobRouting.InitialMinutes(60, readyPlates) == 130,
+            $"{provider} plates require no plate making");
+    }
+    var overridePlates = Sheet("""{"MaterialFamily":"Paper","PlateProvider":"Press","Zinc":"4","PrintingPlateCountOverride":2}""");
+    Check(ProductionJobRouting.InitialMinutes(60, overridePlates) == 165 &&
+          ProductionJobRouting.Allocate(165, overridePlates).SequenceEqual([20, 145]),
+          "Plate count override takes precedence without shrinking the planned print run");
+    Check(Sheet("""{"MaterialFamily":"Paper","PlateProvider":"Press","Zinc":"0"}""").Count == 1,
+          "Zero plates do not create an empty operation");
+    var prepStart = new DateTime(2030, 6, 1, 8, 0, 0);
+    var prepressOrder = new ProductionOrder { PlannedStartDate = prepStart, PlannedEndDate = prepStart.AddMinutes(270) };
+    var durations = ProductionJobRouting.Allocate(270, designed);
+    var preparedSteps = designed.Select((stage, i) => new ProductionOperation
+        { Id = i + 1, Name = stage.Name, Sequence = i + 1, PlannedHours = Math.Round(durations[i] / 60m, 2) }).ToList();
+    Machine[] resources = [new() { Id = 1, Code = "DESIGN" }, new() { Id = 2, Code = "LITHOGRAPHY" },
+        new() { Id = 3, Code = "HEIDELBERG" }];
+    Check(ProductionAutomaticScheduler.TryBuild(prepressOrder, preparedSteps, resources,
+        [new(3, prepStart, prepStart.AddMinutes(100))], ProductionAutomaticScheduler.IsCompatible, out var parallel, out _) &&
+        parallel.Select(x => x.MachineId).SequenceEqual([1, 2, 3]) &&
+        parallel.Select(x => x.Start).SequenceEqual([prepStart, prepStart.AddHours(1), prepStart.AddMinutes(100)]),
+        "Design and lithography can prepare the next job while Heidelberg runs another");
+    Check(!ProductionAutomaticScheduler.TryBuild(prepressOrder, preparedSteps, resources,
+        [new(2, prepStart.AddHours(1), prepStart.AddMinutes(90))], ProductionAutomaticScheduler.IsCompatible,
+        out var conflict, out _) && conflict.Count == 0,
+        "Lithography conflict cannot double-book equipment or leave a partial plan");
     var inactiveBack = Sheet("""{"MaterialFamily":"Paper","HasBackColors":false,"BackPantoneColors":"186 C","FrontPantoneSwatches":[{"Kind":"Gold"}]}""");
     Check(inactiveBack.Single().Name == PaperPrinting.Print && ProductionJobRouting.Allocate(145, inactiveBack).Single() == 145,
         "A disabled back and non-Pantone ink do not add cleanup, and an unspecified run uses the plan");
